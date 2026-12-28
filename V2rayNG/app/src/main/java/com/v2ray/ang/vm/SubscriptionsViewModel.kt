@@ -10,6 +10,10 @@ import com.v2ray.ang.R
 import com.v2ray.ang.dto.entities.SubscriptionCache
 import com.v2ray.ang.extension.moveItem
 import com.v2ray.ang.handler.SubscriptionCategories
+import com.v2ray.ang.handler.CloudflareDialModePreset
+import com.v2ray.ang.handler.CloudflareDialModeStore
+import com.v2ray.ang.handler.CloudflareSubscriptionSummary
+import com.v2ray.ang.handler.SettingsChangeManager
 import com.v2ray.ang.util.QRCodeDecoder
 import com.v2ray.ang.util.Utils
 import kotlinx.coroutines.Dispatchers
@@ -71,6 +75,10 @@ class SubscriptionsViewModel(
 
     /** PattNG: the number the last refusal got, see [refused]. */
     private val refusals = AtomicInteger()
+
+    /** SaeidPG: the outcome of the last Cloudflare dialMode change, to toast and clear, see [setCloudflareDialMode]. */
+    private val _cloudflareResult = MutableStateFlow<CloudflareSubscriptionSummary?>(null)
+    val cloudflareResult: StateFlow<CloudflareSubscriptionSummary?> = _cloudflareResult.asStateFlow()
 
     /** PattNG: the reads and writes of the stored subscriptions, off the main thread, one at a time, in the order asked for. */
     private val storage = Mutex()
@@ -163,6 +171,39 @@ class SubscriptionsViewModel(
         subscriptions[index] = shown.copy(subscription = shown.subscription.copy(enabled = enabled))
         _subsFlow.value = subscriptions.toList()
         store(changesGroups = false) { source.setSubscriptionEnabled(subId, enabled) }
+    }
+
+    /**
+     * SaeidPG: turns the subscription's reversible Cloudflare dialMode preset on or off (or changes its mode) and
+     * re-applies it to the subscription's eligible profiles, off the main thread. The shown subscription follows at
+     * once and the outcome is published in [cloudflareResult].
+     */
+    fun setCloudflareDialMode(subId: String, enabled: Boolean, mode: String, ipv6: String?) {
+        viewModelScope.launch {
+            val summary = withContext(Dispatchers.IO) {
+                CloudflareDialModeStore.setSubscription(subId, enabled, mode, ipv6)
+            }
+            if (summary.ok) {
+                SettingsChangeManager.makeSetupGroupTab()
+                val index = subscriptions.indexOfFirst { it.guid == subId }
+                if (index >= 0) {
+                    val shown = subscriptions[index]
+                    subscriptions[index] = shown.copy(
+                        subscription = shown.subscription.copy(
+                            cfDialModeEnabled = enabled,
+                            cfDialModeMode = CloudflareDialModePreset.normalizedMode(mode),
+                            cfDialModeIpv6 = CloudflareDialModePreset.normalizeIpv6(ipv6),
+                        )
+                    )
+                    _subsFlow.value = subscriptions.toList()
+                }
+            }
+            _cloudflareResult.value = summary
+        }
+    }
+
+    fun onCloudflareResultShown() {
+        _cloudflareResult.value = null
     }
 
     /**

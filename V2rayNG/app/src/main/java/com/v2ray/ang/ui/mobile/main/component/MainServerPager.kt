@@ -62,12 +62,15 @@ import com.v2ray.ang.extension.isComplexType
 import com.v2ray.ang.extension.moveItem
 import com.v2ray.ang.extension.nullIfBlank
 import com.v2ray.ang.handler.AngConfigManager
+import com.v2ray.ang.handler.CloudflareDialModePreset
+import com.v2ray.ang.ui.mobile.compose.CloudflareBadge
 import com.v2ray.ang.ui.mobile.compose.FavoriteStarButton
 import com.v2ray.ang.ui.mobile.compose.ReorderableGridItem
 import com.v2ray.ang.ui.mobile.compose.ReorderableListItem
 import com.v2ray.ang.ui.mobile.compose.colorConfigType
 import com.v2ray.ang.ui.mobile.compose.colorPing
 import com.v2ray.ang.ui.mobile.compose.colorPingRed
+import com.v2ray.ang.ui.mobile.compose.cloudflareAccent
 import com.v2ray.ang.ui.mobile.compose.verticalScrollbar
 import com.v2ray.ang.ui.mobile.ActiveBadge
 import com.v2ray.ang.ui.mobile.SpeedHistoryBadge
@@ -92,6 +95,8 @@ internal data class ServerRowUiModel(
     val hasSpeedTestHistory: Boolean = false,
     /** SaeidPG: the config's best speed-test total score, for its badge. */
     val speedTestScore: Int? = null,
+    /** SaeidPG: the active Cloudflare dialMode mode ("IPV4_DECOY" / "IPV6_OOB"), or null when the preset is off. */
+    val cfDialMode: String? = null,
 )
 
 internal data class ServerGroupUiState(
@@ -137,6 +142,7 @@ internal fun buildServerRowUiModel(
         isFavorite = isFavorite,
         hasSpeedTestHistory = hasSpeedTestHistory,
         speedTestScore = speedTestScore,
+        cfDialMode = CloudflareDialModePreset.activeMode(profile),
     )
 }
 
@@ -457,7 +463,12 @@ private fun ServerListItem(
     }
     // SaeidPG: each config is a flat charcoal card; the selected one gets an emerald edge and tint,
     // an "Active" pill, and its latency is shown as a small emerald (or red) pill.
+    // SaeidPG 2.4.9-Spg4: a config with the Cloudflare dialMode preset on gets its mode's accent —
+    // warm amber for Mode 1 (CF · Decoy222) or sky cyan for Mode 2 (CF · oob.0): a left stripe,
+    // a ~8% card tint, an accent border and the CF pill. The emerald Active badge stays beside it.
     val colors = MaterialTheme.colorScheme
+    val cfMode = row.cfDialMode
+    val cfAccent = cfMode?.let { cloudflareAccent(it) }
     val cardShape = RoundedCornerShape(14.dp)
     Row(
         modifier = Modifier
@@ -466,9 +477,14 @@ private fun ServerListItem(
             .height(IntrinsicSize.Min)
             .clip(cardShape)
             .background(if (isSelected) colors.primary.copy(alpha = 0.08f) else colors.surfaceContainer)
+            .then(if (cfAccent != null) Modifier.background(cfAccent.copy(alpha = 0.08f)) else Modifier)
             .border(
                 width = 1.dp,
-                color = if (isSelected) colors.primary.copy(alpha = 0.5f) else colors.outlineVariant.copy(alpha = 0.75f),
+                color = when {
+                    isSelected -> colors.primary.copy(alpha = 0.5f)
+                    cfAccent != null -> cfAccent.copy(alpha = 0.55f)
+                    else -> colors.outlineVariant.copy(alpha = 0.75f)
+                },
                 shape = cardShape
             )
             .semantics {
@@ -484,13 +500,13 @@ private fun ServerListItem(
                 .fillMaxHeight()
                 .padding(vertical = 12.dp)
         ) {
-            if (isSelected) {
+            if (isSelected || cfAccent != null) {
                 Box(
                     Modifier
                         .fillMaxHeight()
                         .fillMaxWidth()
                         .clip(CircleShape)
-                        .background(colors.primary)
+                        .background(cfAccent ?: colors.primary)
                 )
             }
         }
@@ -579,6 +595,10 @@ private fun ServerListItem(
             }
             Spacer(modifier = Modifier.height(6.dp))
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                if (cfMode != null) {
+                    CloudflareBadge(cfMode)
+                    Spacer(Modifier.width(6.dp))
+                }
                 Text(
                     row.typeDescription,
                     modifier = Modifier.weight(1f),

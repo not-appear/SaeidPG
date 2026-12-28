@@ -40,6 +40,8 @@ import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
 import com.v2ray.ang.dto.entities.ProfileItem
 import com.v2ray.ang.extension.toastError
+import com.v2ray.ang.handler.CloudflareDialModePreset
+import com.v2ray.ang.ui.mobile.compose.CloudflareDialModeDialog
 import com.v2ray.ang.ui.mobile.compose.LocalDarkTheme
 import com.v2ray.ang.ui.mobile.compose.QRCodeDialog
 import com.v2ray.ang.ui.mobile.compose.SubscriptionUpdateDialog
@@ -184,6 +186,22 @@ fun MainScreen(
     }
     if (shareQRCodeBitmap != null) {
         QRCodeDialog(bitmap = shareQRCodeBitmap, onDismiss = { onAction(MainAction.DismissQRCodeDialog) })
+    }
+    // SaeidPG: the reversible Cloudflare dialMode preset dialog for one config.
+    uiState.cloudflareTarget?.let { target ->
+        CloudflareDialModeDialog(
+            itemName = target.profile.remarks,
+            initialEnabled = target.profile.cfDialModeEnabled == true,
+            initialMode = target.profile.cfDialModeMode,
+            initialIpv6 = target.profile.cfDialModeIpv6,
+            eligible = CloudflareDialModePreset.isEligible(target.profile),
+            switchTitle = stringResource(R.string.cloudflare_profile_switch_title),
+            switchSummary = stringResource(R.string.cloudflare_profile_switch_summary),
+            onApply = { enabled, mode, ipv6 ->
+                onAction(MainAction.SetCloudflareDialMode(target.guid, enabled, mode, ipv6))
+            },
+            onDismiss = { onAction(MainAction.DismissCloudflareDialog) },
+        )
     }
     if (showSubscriptionUpdateDialog) {
         SubscriptionUpdateDialog(
@@ -355,6 +373,7 @@ fun MainScreen(
                     isRunning = isRunning,
                     isDarkTheme = isDarkTheme,
                     onAction = onAction,
+                    connectionState = connectionBarState(isRunning, uiState.status),
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .onSizeChanged { bottomBarHeightPx = it.height }

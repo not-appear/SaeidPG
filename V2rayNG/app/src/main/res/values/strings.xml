@@ -1094,4 +1094,28 @@
     <string name="diag_leak_not_connected">Connect the tunnel first to run the leak check.</string>
     <string name="diag_leak_hidden">hidden in copied report</string>
     <string name="diag_leak_unknown">Could not determine</string>
+    <!-- SaeidPG 2.4.9-Spg4: reversible Cloudflare dialMode preset (per config and per subscription) -->
+    <string name="menu_cloudflare_dial_mode">Cloudflare dialMode</string>
+    <string name="cloudflare_dial_mode_title">Cloudflare dialMode</string>
+    <string name="cloudflare_mode_ipv4_title">Mode 1 — IPv4 Decoy222</string>
+    <string name="cloudflare_mode_ipv4_summary">188.114.99.0 · Decoy222.auto.chatgpt.com · finalMask &amp; ECH cleared · chrome</string>
+    <string name="cloudflare_mode_ipv6_title">Mode 2 — IPv6 oob.0</string>
+    <string name="cloudflare_mode_ipv6_summary">Cloudflare IPv6 · oob.0 · finalMask, ECH &amp; fingerprint kept</string>
+    <string name="cloudflare_ipv6_label">IPv6 address (blank = default 2606:4700:3030::6815:1001)</string>
+    <string name="cloudflare_ipv6_invalid">Enter a valid IPv6 address, e.g. 2606:4700:3030::6815:1001</string>
+    <string name="cloudflare_not_eligible">This preset only applies to Xray outbound configs with a server address (VLESS, VMess, Trojan, Shadowsocks, SOCKS, HTTP).</string>
+    <string name="cloudflare_profile_switch_title">Enable Cloudflare dialMode preset</string>
+    <string name="cloudflare_profile_switch_summary">Turning it off restores the original server, dialMode, finalMask, echConfigList and fingerprint exactly. Switching modes always starts from those original values.</string>
+    <string name="cloudflare_sub_switch_title">Cloudflare dialMode preset</string>
+    <string name="cloudflare_sub_switch_summary">Applies to this subscription\'s eligible configs without a per-config override. Turning it off restores the original values of the configs it covered.</string>
+    <string name="cloudflare_precedence_note">A per-config override is never overwritten by the subscription preset.</string>
+    <string name="cloudflare_badge_decoy">CF · Decoy222</string>
+    <string name="cloudflare_badge_oob">CF · oob.0</string>
+    <string name="cloudflare_profile_applied">Cloudflare dialMode: %1$s applied</string>
+    <string name="cloudflare_profile_restored">Cloudflare dialMode off — original values restored</string>
+    <string name="cloudflare_profile_failed">Could not update the config.</string>
+    <string name="cloudflare_profile_ineligible">This config type cannot use the Cloudflare dialMode preset.</string>
+    <string name="cloudflare_sub_applied">Applied to %1$d configs, skipped %2$d</string>
+    <string name="cloudflare_sub_restored">Restored %1$d configs, skipped %2$d</string>
+    <string name="cloudflare_sub_failed">Could not update the subscription.</string>
 </resources>

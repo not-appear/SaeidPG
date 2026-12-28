@@ -53,8 +53,13 @@ data class MainUiState(
      * PattNG: a move of a profile the storage refused, still to be told, by a number of its own, so that a refusal set
      * again right after the last one was told is told too; null when none, see [MainAction.MoveRefusalShown].
      */
-    val moveRefusal: Int? = null
+    val moveRefusal: Int? = null,
+    /** SaeidPG: the config whose Cloudflare dialMode preset dialog is open; null when closed. */
+    val cloudflareTarget: CloudflareDialogTarget? = null
 )
+
+/** SaeidPG: the config whose Cloudflare dialMode preset dialog is open. */
+data class CloudflareDialogTarget(val guid: String, val profile: ProfileItem)
 
 /**
  * All possible user interaction intents
@@ -121,6 +126,20 @@ sealed interface MainAction {
 
     /** SaeidPG: open the Auto FinalMask Finder for the config [guid] names. */
     data class FinalMaskFinder(val guid: String) : MainAction
+
+    /** SaeidPG: open the Cloudflare dialMode preset dialog for the config [guid] names. */
+    data class CloudflareDialMode(val guid: String, val profile: ProfileItem) : MainAction
+
+    /** SaeidPG: close the Cloudflare dialMode preset dialog. */
+    data object DismissCloudflareDialog : MainAction
+
+    /** SaeidPG: apply the chosen Cloudflare dialMode preset (or turn it off) to [guid]. */
+    data class SetCloudflareDialMode(
+        val guid: String,
+        val enabled: Boolean,
+        val mode: String,
+        val ipv6: String?,
+    ) : MainAction
     data class ShareQRCode(val guid: String) : MainAction
     data class ShareClipboard(val guid: String) : MainAction
     data class ShareFullContent(val guid: String) : MainAction

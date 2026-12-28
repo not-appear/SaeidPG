@@ -14,6 +14,7 @@ import com.v2ray.ang.enums.AetherTor
 import com.v2ray.ang.enums.AetherTransport
 import com.v2ray.ang.enums.EConfigType
 import com.v2ray.ang.fmt.AetherFmt
+import com.v2ray.ang.handler.CloudflareDialModePreset
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotEquals
@@ -23,6 +24,72 @@ import org.junit.jupiter.api.Test
 import com.v2ray.ang.ui.mobile.server.ServerUiState
 
 class ServerUiStateTest {
+
+    @Test
+    fun theCloudflareDialModePresetSurvivesTheEditorRoundTripAndRestoresExactly() {
+        val original = ProfileItem.create(EConfigType.VLESS).apply {
+            server = "cdn.example.com"
+            serverPort = "443"
+            dialMode = "original.dial"
+            finalMask = "ORIGINAL_MASK"
+            echConfigList = "ORIGINAL_ECH"
+            fingerPrint = "firefox"
+        }
+        val state = ServerUiState.from(original)
+        assertFalse(state.cfDialModeEnabled)
+        assertEquals(CloudflareDialModePreset.MODE_IPV4_DECOY, state.cfDialModeMode)
+
+        state.cfDialModeEnabled = true
+        val mode1 = state.toProfileItem(original)
+        assertEquals("188.114.99.0", mode1.server)
+        assertEquals("Decoy222.auto.chatgpt.com", mode1.dialMode)
+        assertEquals("", mode1.finalMask)
+        assertEquals("", mode1.echConfigList)
+        assertEquals("chrome", mode1.fingerPrint)
+        assertEquals("original.dial", mode1.cfDialModeOriginal?.dialMode)
+
+        state.cfDialModeMode = CloudflareDialModePreset.MODE_IPV6_OOB
+        state.cfDialModeIpv6 = "[2a06:98c1:3120::]"
+        val mode2 = state.toProfileItem(original)
+        assertEquals("2a06:98c1:3120::", mode2.server)
+        assertEquals("oob.0", mode2.dialMode)
+        assertEquals("ORIGINAL_MASK", mode2.finalMask)
+        assertEquals("ORIGINAL_ECH", mode2.echConfigList)
+        assertEquals("firefox", mode2.fingerPrint)
+        assertEquals("original.dial", mode2.cfDialModeOriginal?.dialMode)
+
+        // Opening the already-active profile in the editor and saving it unchanged keeps the same saved profile.
+        val reopened = ServerUiState.from(mode2)
+        assertTrue(reopened.cfDialModeEnabled)
+        assertEquals(mode2, reopened.toProfileItem(mode2))
+
+        // Turning the switch off in the editor restores the original five fields exactly.
+        reopened.cfDialModeEnabled = false
+        val restored = reopened.toProfileItem(mode2)
+        assertEquals("cdn.example.com", restored.server)
+        assertEquals("original.dial", restored.dialMode)
+        assertEquals("ORIGINAL_MASK", restored.finalMask)
+        assertEquals("ORIGINAL_ECH", restored.echConfigList)
+        assertEquals("firefox", restored.fingerPrint)
+        assertNull(restored.cfDialModeEnabled)
+        assertNull(restored.cfDialModeOriginal)
+        assertNull(restored.cfDialModeSource)
+    }
+
+    @Test
+    fun anInvalidCustomIpv6IsFlaggedByTheEditorState() {
+        val state = ServerUiState.from(ProfileItem.create(EConfigType.VLESS))
+        assertFalse(state.cfIpv6Invalid)
+        state.cfDialModeEnabled = true
+        state.cfDialModeMode = CloudflareDialModePreset.MODE_IPV6_OOB
+        state.cfDialModeIpv6 = "not-an-ip"
+        assertTrue(state.cfIpv6Invalid)
+        state.cfDialModeIpv6 = "[2606:4700:3030::6815:1001]"
+        assertFalse(state.cfIpv6Invalid)
+        // A blank field is valid: it means the default address.
+        state.cfDialModeIpv6 = "  "
+        assertFalse(state.cfIpv6Invalid)
+    }
 
     @Test
     fun aetherOptionsAreNormalizedToValuesTheDropdownsKnow() {

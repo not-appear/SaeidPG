@@ -51,6 +51,8 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.v2ray.ang.R
+import com.v2ray.ang.ui.mobile.compose.SaeidPGConnectAmber
+import com.v2ray.ang.ui.mobile.compose.SaeidPGConnectAmberText
 import com.v2ray.ang.ui.mobile.compose.SaeidPGEmerald
 import com.v2ray.ang.ui.mobile.compose.SaeidPGEmeraldDeep
 import com.v2ray.ang.ui.mobile.compose.SaeidPGOnEmerald
@@ -58,6 +60,7 @@ import com.v2ray.ang.ui.mobile.compose.colorFabActive
 import com.v2ray.ang.ui.mobile.compose.colorFabInactiveDark
 import com.v2ray.ang.ui.mobile.compose.colorFabInactiveLight
 import com.v2ray.ang.ui.mobile.main.MainAction
+import com.v2ray.ang.ui.mobile.main.MainStatus
 import kotlinx.coroutines.launch
 
 private val KNOB_SIZE = 56.dp
@@ -65,6 +68,22 @@ private val BAR_MAX_WIDTH = 480.dp
 private const val TEXT_MAX_SP = 14f
 private const val TEXT_MIN_SP = 10f
 private const val TEXT_LINE_HEIGHT_FACTOR = 1.3f
+
+/**
+ * SaeidPG: the three looks of the floating connection bar — neutral when stopped, warm amber while connecting
+ * (not connected yet), AMOLED Emerald once connected.
+ */
+enum class ConnectionBarState { Disconnected, Connecting, Connected }
+
+/**
+ * Maps the service state to the bar's look: only a running tunnel that is still in [MainStatus.Connecting] shows the
+ * amber "connecting" state; once it reports running/connected (including while testing over it) it is green.
+ */
+internal fun connectionBarState(isRunning: Boolean, status: MainStatus): ConnectionBarState = when {
+    !isRunning -> ConnectionBarState.Disconnected
+    status is MainStatus.Connecting -> ConnectionBarState.Connecting
+    else -> ConnectionBarState.Connected
+}
 
 /**
  * Connection status bar: a rounded track with the status message and the round connect button.
@@ -80,11 +99,34 @@ fun MainBottomBar(
     isRunning: Boolean,
     isDarkTheme: Boolean,
     onAction: (MainAction) -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    connectionState: ConnectionBarState = if (isRunning) ConnectionBarState.Connected else ConnectionBarState.Disconnected,
 ) {
     val scope = rememberCoroutineScope()
     val rotationAnim = remember { Animatable(0f) }
     val textLayoutDirection = LocalLayoutDirection.current
+    val isConnecting = connectionState == ConnectionBarState.Connecting
+    val isActiveVisual = connectionState != ConnectionBarState.Disconnected
+    val barAccent = when (connectionState) {
+        ConnectionBarState.Connecting -> SaeidPGConnectAmber
+        ConnectionBarState.Connected -> MaterialTheme.colorScheme.primary
+        ConnectionBarState.Disconnected -> null
+    }
+    val statusTextColor = when (connectionState) {
+        ConnectionBarState.Connecting -> SaeidPGConnectAmberText
+        ConnectionBarState.Connected -> MaterialTheme.colorScheme.primary
+        ConnectionBarState.Disconnected -> MaterialTheme.colorScheme.onSurfaceVariant
+    }
+    val knobColor = when (connectionState) {
+        ConnectionBarState.Connecting -> SaeidPGConnectAmber
+        ConnectionBarState.Connected -> colorFabActive
+        ConnectionBarState.Disconnected -> if (isDarkTheme) colorFabInactiveDark else colorFabInactiveLight
+    }
+    val knobContentColor = when (connectionState) {
+        ConnectionBarState.Connecting -> Color(0xFF231A02)
+        ConnectionBarState.Connected -> SaeidPGOnEmerald
+        ConnectionBarState.Disconnected -> if (isDarkTheme) SaeidPGEmerald else SaeidPGEmeraldDeep
+    }
 
     LaunchedEffect(isRunning) {
         if (!isRunning) {
@@ -118,17 +160,24 @@ fun MainBottomBar(
                     .height(trackHeight)
             ) {
                 // The clipped layer is separate from the button so its shadow is never cut off.
-                // SaeidPG: flat charcoal card with a hairline border that turns emerald while connected.
-                val accent = MaterialTheme.colorScheme.primary
+                // SaeidPG: flat charcoal card with a hairline border and subtle tint: amber while connecting,
+                // AMOLED Emerald once connected, neutral when stopped.
                 Box(
                     modifier = Modifier
                         .matchParentSize()
                         .shadow(elevation = 2.dp, shape = CircleShape)
                         .clip(CircleShape)
                         .background(MaterialTheme.colorScheme.surfaceContainer)
+                        .then(
+                            if (barAccent != null) {
+                                Modifier.background(barAccent.copy(alpha = if (isConnecting) 0.10f else 0.08f))
+                            } else {
+                                Modifier
+                            }
+                        )
                         .border(
                             width = 1.dp,
-                            color = if (isRunning) accent.copy(alpha = 0.45f) else MaterialTheme.colorScheme.outlineVariant,
+                            color = barAccent?.copy(alpha = 0.5f) ?: MaterialTheme.colorScheme.outlineVariant,
                             shape = CircleShape
                         )
                         .clickable(onClick = { onAction(MainAction.TestCurrentServer) })
@@ -145,9 +194,9 @@ fun MainBottomBar(
                         // At most two lines of a fixed line height, shrinking the font if needed, so a longer
                         // message (for example a ping result in Persian) never makes the bar taller.
                         var fontSizeSp by remember(displayText) { mutableFloatStateOf(TEXT_MAX_SP) }
-                        val statusAccent = MaterialTheme.colorScheme.primary
+                        val statusAccent = barAccent ?: MaterialTheme.colorScheme.primary
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            if (isRunning) {
+                            if (isActiveVisual) {
                                 Box(
                                     modifier = Modifier
                                         .size(8.dp)
@@ -165,8 +214,8 @@ fun MainBottomBar(
                                         alignment = LineHeightStyle.Alignment.Center,
                                         trim = LineHeightStyle.Trim.None
                                     ),
-                                    fontWeight = if (isRunning) FontWeight.SemiBold else FontWeight.Normal,
-                                    color = if (isRunning) statusAccent else MaterialTheme.colorScheme.onSurface
+                                    fontWeight = if (isActiveVisual) FontWeight.SemiBold else FontWeight.Normal,
+                                    color = statusTextColor
                                 ),
                                 textAlign = TextAlign.Start,
                                 maxLines = 2,
@@ -198,12 +247,8 @@ fun MainBottomBar(
                         .padding(end = knobInset)
                         .size(KNOB_SIZE),
                     shape = CircleShape,
-                    containerColor = if (isRunning) colorFabActive
-                    else if (isDarkTheme) colorFabInactiveDark
-                    else colorFabInactiveLight,
-                    contentColor = if (isRunning) SaeidPGOnEmerald
-                    else if (isDarkTheme) SaeidPGEmerald
-                    else SaeidPGEmeraldDeep
+                    containerColor = knobColor,
+                    contentColor = knobContentColor
                 ) {
                     Icon(
                         painter = if (isRunning) painterResource(R.drawable.ic_stop_24dp)
@@ -211,9 +256,7 @@ fun MainBottomBar(
                         contentDescription = stringResource(
                             if (isRunning) R.string.acc_stop else R.string.acc_start
                         ),
-                        tint = if (isRunning) SaeidPGOnEmerald
-                        else if (isDarkTheme) SaeidPGEmerald
-                        else SaeidPGEmeraldDeep,
+                        tint = knobContentColor,
                         modifier = Modifier
                             .size(24.dp)
                             .graphicsLayer { rotationZ = rotationAnim.value }

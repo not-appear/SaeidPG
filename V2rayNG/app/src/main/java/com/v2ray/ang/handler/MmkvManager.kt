@@ -376,7 +376,7 @@ object MmkvManager {
             // SaeidPG: a subscription update reuses matched GUIDs, preserving ping/speed history and,
             // where the match identifies a manual edit, the stored profile itself; see ProfileReplacement.
             val merged = if (append) {
-                ProfileReplacement.MergedProfiles(profiles, rawConfigs, emptySet())
+                ProfileReplacement.MergedProfiles(profiles, rawConfigs, emptySet(), incomingByGuid = profiles)
             } else {
                 ProfileReplacement.mergeReplacement(
                     replacedProfiles = replacedProfiles,
@@ -390,6 +390,12 @@ object MmkvManager {
             }
             val effectiveProfiles = merged.profiles
             val effectiveRawConfigs = merged.rawConfigs
+            // SaeidPG: a subscription update refreshes the Cloudflare dialMode preset — freshly fetched values become
+            // the new original snapshot and any active override (subscription or per-config) is re-applied cleanly.
+            val subscriptionItem = if (subscriptionId.isNotBlank()) decodeSubscription(subscriptionId) else null
+            val finalProfiles = if (subscriptionItem == null) effectiveProfiles else {
+                CloudflareDialModePreset.refreshProfiles(effectiveProfiles, merged.incomingByGuid, subscriptionItem)
+            }
             val previousSelection = getSelectServer()
             val selectedProfile = if (!append &&
                 previousSelection != null &&
@@ -411,7 +417,7 @@ object MmkvManager {
 
             effectiveProfiles.forEach { (guid, profile) ->
                 requireStorageWrite(
-                    profileFullStorage.encode(guid, JsonUtil.toJson(profile)),
+                    profileFullStorage.encode(guid, JsonUtil.toJson(finalProfiles[guid] ?: profile)),
                     "Failed to save profile payload",
                 )
                 effectiveRawConfigs[guid]?.let { raw ->

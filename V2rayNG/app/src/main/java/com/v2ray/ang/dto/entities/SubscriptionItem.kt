@@ -19,5 +19,15 @@ data class SubscriptionItem(
     var usageInfo: SubscriptionUsageInfo? = null,
     /** SaeidPG: the user-named category this subscription is grouped under; null = uncategorized. See SubscriptionCategories. */
     var category: String? = null,
+    /**
+     * SaeidPG: whether the reversible Cloudflare dialMode preset is on for the eligible profiles of this
+     * subscription. It covers profiles without a per-config (PROFILE) override; turning it off restores those it
+     * covered to their exact original snapshot. See CloudflareDialModePreset.
+     */
+    var cfDialModeEnabled: Boolean = false,
+    /** SaeidPG: "IPV4_DECOY" (Mode 1, the default) or "IPV6_OOB" (Mode 2) for this subscription's preset. */
+    var cfDialModeMode: String? = null,
+    /** SaeidPG: the custom IPv6 address for Mode 2; null or blank means the default Cloudflare IPv6 address. */
+    var cfDialModeIpv6: String? = null,
 )
 

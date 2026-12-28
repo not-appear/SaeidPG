@@ -8,6 +8,8 @@ import com.v2ray.ang.dto.entities.SubscriptionCache
 import com.v2ray.ang.dto.entities.SubscriptionItem
 import com.v2ray.ang.enums.EConfigType
 import com.v2ray.ang.handler.MmkvManager
+import com.v2ray.ang.handler.CloudflareDialModeStore
+import com.v2ray.ang.handler.CloudflareSubscriptionSummary
 import com.v2ray.ang.handler.SettingsChangeManager
 import com.v2ray.ang.handler.SettingsManager
 import com.v2ray.ang.handler.SubscriptionUpdater
@@ -40,6 +42,12 @@ interface SubEditSource : ProfileNameSource {
 
     /** Deletes the subscription [subId] names, with its profiles. False, with nothing deleted, when the storage refused it. */
     suspend fun deleteSubscription(subId: String): Boolean
+
+    /**
+     * SaeidPG: re-applies the subscription's stored Cloudflare dialMode preset to its profiles, off the main thread;
+     * null when the source does not apply it (in-memory test sources) or the subscription is gone.
+     */
+    suspend fun applyCloudflareDialMode(subId: String): CloudflareSubscriptionSummary? = null
 }
 
 /** PattNG: an option of an update of the subscriptions the list starts, by the setting that holds it. */
@@ -180,6 +188,10 @@ class SubEditRepository : SubEditSource, SubscriptionListSource {
                 if (removed) SettingsChangeManager.makeSetupGroupTab()
             }
         }
+
+    // SaeidPG: the Cloudflare dialMode preset the subscription editor saved is applied to its profiles here.
+    override suspend fun applyCloudflareDialMode(subId: String): CloudflareSubscriptionSummary? =
+        withContext(Dispatchers.IO) { CloudflareDialModeStore.applySavedSubscription(subId) }
 
     // A refusal is logged by MmkvManager.trySetSubscriptionEnabled.
     override suspend fun setSubscriptionEnabled(subId: String, enabled: Boolean): Boolean =

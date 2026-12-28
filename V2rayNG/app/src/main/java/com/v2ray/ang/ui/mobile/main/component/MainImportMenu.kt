@@ -70,6 +70,9 @@ internal enum class ServerMenuAction(
     SpeedTestHistory(R.string.speed_test_history_for_config, isShareAction = false, supportsComplexProfiles = true),
     // SaeidPG: Auto FinalMask Finder for this config (normal/Aether profiles only; not custom JSON profiles).
     FinalMaskFinder(R.string.menu_final_mask_finder, isShareAction = false, supportsComplexProfiles = false),
+    // SaeidPG: reversible Cloudflare dialMode preset (hidden for complex JSON/group profiles, like FinalMask Finder;
+    // other non-eligible types show the option and explain why it cannot apply).
+    CloudflareDialMode(R.string.menu_cloudflare_dial_mode, isShareAction = false, supportsComplexProfiles = false),
     Edit(R.string.action_edit, isShareAction = false, supportsComplexProfiles = true),
     Delete(R.string.action_delete, isShareAction = false, supportsComplexProfiles = true),
 }
@@ -148,6 +151,7 @@ internal fun ServerMenuAction.dispatch(guid: String, profile: ProfileItem, onAct
         ServerMenuAction.SpeedTest -> onAction(MainAction.SpeedTestServer(guid))
         ServerMenuAction.SpeedTestHistory -> onAction(MainAction.SpeedTestHistoryServer(guid))
         ServerMenuAction.FinalMaskFinder -> onAction(MainAction.FinalMaskFinder(guid))
+        ServerMenuAction.CloudflareDialMode -> onAction(MainAction.CloudflareDialMode(guid, profile))
         ServerMenuAction.Edit -> onAction(MainAction.EditServer(guid, profile))
         ServerMenuAction.Delete -> onRemove(guid, profile.remarks)
     }

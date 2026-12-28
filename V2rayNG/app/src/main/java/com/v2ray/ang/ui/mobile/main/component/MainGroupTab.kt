@@ -47,6 +47,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.v2ray.ang.dto.GroupMapItem
 import com.v2ray.ang.dto.entities.ServersCache
+import com.v2ray.ang.ui.mobile.compose.CloudflareDot
 import com.v2ray.ang.vm.MainViewModel
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
@@ -206,6 +207,11 @@ private fun GroupTabItem(
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically
     ) {
+        // SaeidPG: a tiny accent dot when this subscription's Cloudflare dialMode preset is on.
+        if (group.cfDialMode != null) {
+            CloudflareDot(group.cfDialMode)
+            Spacer(Modifier.width(4.dp))
+        }
         Text(
             modifier = Modifier.weight(1f, fill = false),
             text = group.remarks,

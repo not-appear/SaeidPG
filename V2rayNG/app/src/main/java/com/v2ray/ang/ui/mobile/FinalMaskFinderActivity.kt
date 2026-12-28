@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -255,6 +256,8 @@ fun FinalMaskFinderScreen(guid: String, onBackClick: () -> Unit) {
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
+                // SaeidPG 2.4.9-Spg4: the scroll ends clear of the system navigation bar.
+                .navigationBarsPadding()
                 .padding(16.dp)
                 .verticalScrollbar(scrollState)
                 .verticalScroll(scrollState),

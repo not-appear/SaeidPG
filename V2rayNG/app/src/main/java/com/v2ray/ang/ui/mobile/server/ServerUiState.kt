@@ -22,6 +22,7 @@ import com.v2ray.ang.core.AetherCore
 import com.v2ray.ang.core.AetherCoreManager
 import com.v2ray.ang.core.CoreOutboundBuilder
 import com.v2ray.ang.core.TcpUserTimeoutRule
+import com.v2ray.ang.dto.entities.CfDialModeSnapshot
 import com.v2ray.ang.dto.entities.ProfileItem
 import com.v2ray.ang.enums.AetherFingerprint
 import com.v2ray.ang.enums.AetherIpVersion
@@ -40,6 +41,7 @@ import com.v2ray.ang.enums.AetherTransport
 import com.v2ray.ang.enums.EConfigType
 import com.v2ray.ang.enums.NetworkType
 import com.v2ray.ang.extension.nullIfBlank
+import com.v2ray.ang.handler.CloudflareDialModePreset
 import com.v2ray.ang.util.JsonUtil
 
 class ServerUiState(
@@ -144,7 +146,13 @@ class ServerUiState(
     aetherTorBridges: String = AetherTorBridges.AUTO.type,
     aetherTorBridgeLines: String = "",
     aetherTorRelays: String = AetherTorRelays.AUTO.type,
-    aetherCommand: String = ""
+    aetherCommand: String = "",
+    // SaeidPG: the reversible Cloudflare dialMode preset of this profile.
+    cfDialModeEnabled: Boolean = false,
+    cfDialModeMode: String = CloudflareDialModePreset.MODE_IPV4_DECOY,
+    cfDialModeIpv6: String = "",
+    cfDialModeSource: String? = null,
+    cfDialModeOriginal: CfDialModeSnapshot? = null
 ) {
     var configType by mutableStateOf(configType)
     var remarks by mutableStateOf(remarks)
@@ -265,6 +273,19 @@ class ServerUiState(
     var aetherTorBridgeLines by mutableStateOf(aetherTorBridgeLines)
     var aetherTorRelays by mutableStateOf(aetherTorRelays)
     var aetherCommand by mutableStateOf(aetherCommand)
+
+    /** SaeidPG: the Cloudflare dialMode preset controls of this profile's editor. */
+    var cfDialModeEnabled by mutableStateOf(cfDialModeEnabled)
+    var cfDialModeMode by mutableStateOf(cfDialModeMode)
+    var cfDialModeIpv6 by mutableStateOf(cfDialModeIpv6)
+    var cfDialModeSource by mutableStateOf(cfDialModeSource)
+    var cfDialModeOriginal by mutableStateOf(cfDialModeOriginal)
+
+    /** Whether the custom IPv6 field holds an invalid value for Mode 2 (blocks saving, shown as an error). */
+    val cfIpv6Invalid: Boolean
+        get() = cfDialModeEnabled &&
+            CloudflareDialModePreset.normalizedMode(cfDialModeMode) == CloudflareDialModePreset.MODE_IPV6_OOB &&
+            cfDialModeIpv6.trim().isNotEmpty() && !CloudflareDialModePreset.isValidIpv6(cfDialModeIpv6)
 
     /**
      * Whether an Aether setting the editor keeps folded away holds a value of its own, so that the
@@ -491,7 +512,50 @@ class ServerUiState(
         }
         // The profile's default is stored as none, so that the profile follows it, as Tor and Psiphon move it; anything
         // else as it is.
-        return built.copy(targetStrategy = targetStrategy.takeUnless { it.isBlank() || it == CoreOutboundBuilder.defaultTargetStrategy(built) })
+        val withStrategy = built.copy(targetStrategy = targetStrategy.takeUnless { it.isBlank() || it == CoreOutboundBuilder.defaultTargetStrategy(built) })
+        return applyCloudflareDialModeState(withStrategy, initialConfig)
+    }
+
+    /**
+     * SaeidPG: folds the editor's Cloudflare dialMode preset controls into the profile being saved. The true original
+     * snapshot is kept (captured on OFF → ON only), every mode change starts from it, and turning the preset off
+     * restores the five original fields byte-for-byte.
+     */
+    private fun applyCloudflareDialModeState(built: ProfileItem, initialConfig: ProfileItem): ProfileItem {
+        val snapshot = cfDialModeOriginal ?: initialConfig.cfDialModeOriginal
+        val stripped = built.copy(
+            cfDialModeEnabled = null,
+            cfDialModeMode = null,
+            cfDialModeIpv6 = null,
+            cfDialModeSource = null,
+            cfDialModeOriginal = null,
+        )
+        if (!cfDialModeEnabled) {
+            return if (snapshot != null) {
+                CloudflareDialModePreset.restore(stripped, snapshot)
+            } else {
+                stripped
+            }
+        }
+        if (!CloudflareDialModePreset.isEligible(built)) {
+            // A type that cannot take the preset keeps the profile as the editor built it.
+            return stripped
+        }
+        val source = if (initialConfig.cfDialModeEnabled == true &&
+            initialConfig.cfDialModeSource == CloudflareDialModePreset.SOURCE_SUBSCRIPTION &&
+            CloudflareDialModePreset.normalizedMode(initialConfig.cfDialModeMode) == CloudflareDialModePreset.normalizedMode(cfDialModeMode) &&
+            CloudflareDialModePreset.normalizeIpv6(initialConfig.cfDialModeIpv6) == CloudflareDialModePreset.normalizeIpv6(cfDialModeIpv6)
+        ) {
+            CloudflareDialModePreset.SOURCE_SUBSCRIPTION
+        } else {
+            CloudflareDialModePreset.SOURCE_PROFILE
+        }
+        val effectiveSnapshot = snapshot ?: CloudflareDialModePreset.snapshotOf(stripped)
+        val base = CloudflareDialModePreset.restore(stripped, effectiveSnapshot).copy(cfDialModeOriginal = effectiveSnapshot)
+        return when (val outcome = CloudflareDialModePreset.setProfile(base, true, cfDialModeMode, cfDialModeIpv6, source)) {
+            is CloudflareDialModePreset.ProfileOutcome.Updated -> outcome.profile
+            is CloudflareDialModePreset.ProfileOutcome.Skipped -> stripped
+        }
     }
 
     // Preserve temporarily hidden fields without changing what a permanent save writes.
@@ -514,6 +578,11 @@ class ServerUiState(
         draft.aetherTorBridges = aetherTorBridges
         draft.aetherTorBridgeLines = aetherTorBridgeLines
         draft.aetherTorRelays = aetherTorRelays
+        draft.cfDialModeEnabled = cfDialModeEnabled
+        draft.cfDialModeMode = cfDialModeMode
+        draft.cfDialModeIpv6 = cfDialModeIpv6
+        draft.cfDialModeSource = cfDialModeSource
+        draft.cfDialModeOriginal = cfDialModeOriginal
     }
 
     companion object {
@@ -626,7 +695,12 @@ class ServerUiState(
                 aetherTorBridges = AetherTorBridges.fromString(initialConfig.aetherTorBridges).type,
                 aetherTorBridgeLines = initialConfig.aetherTorBridgeLines ?: "",
                 aetherTorRelays = AetherTorRelays.fromString(initialConfig.aetherTorRelays).type,
-                aetherCommand = initialConfig.aetherCommand ?: ""
+                aetherCommand = initialConfig.aetherCommand ?: "",
+                cfDialModeEnabled = initialConfig.cfDialModeEnabled == true,
+                cfDialModeMode = CloudflareDialModePreset.normalizedMode(initialConfig.cfDialModeMode),
+                cfDialModeIpv6 = initialConfig.cfDialModeIpv6 ?: "",
+                cfDialModeSource = initialConfig.cfDialModeSource,
+                cfDialModeOriginal = initialConfig.cfDialModeOriginal
             )
 
         fun from(

@@ -12,4 +12,7 @@ data class GroupMapItem(
     // Favorites and "All" tabs, which belong to no category. See
     // SubscriptionCategories.tabCategoryShades.
     var categoryShade: Int = -1,
+    // SaeidPG: the active Cloudflare dialMode mode of this subscription ("IPV4_DECOY" / "IPV6_OOB"),
+    // or null when the subscription's preset is off. Shown as a tiny accent dot on the tab.
+    var cfDialMode: String? = null,
 )

@@ -37,6 +37,11 @@ val SaeidPGEmerald = Color(0xFF2DD4A0)
 val SaeidPGEmeraldDeep = Color(0xFF0E9F77)
 val SaeidPGOnEmerald = Color(0xFF04231A)
 
+// SaeidPG 2.4.9-Spg4: the connection bar's "connecting" state — warm amber border/accent with gold text.
+// Connected keeps the AMOLED Emerald; disconnected stays neutral.
+val SaeidPGConnectAmber = Color(0xFFF59E0B)
+val SaeidPGConnectAmberText = Color(0xFFFBBF24)
+
 private val LightColor = lightColorScheme(
     primary = SaeidPGEmeraldDeep,
     onPrimary = Color(0xFFFFFFFF),

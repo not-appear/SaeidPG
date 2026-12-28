@@ -5,6 +5,7 @@ import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
 import com.v2ray.ang.dto.entities.SubscriptionItem
 import com.v2ray.ang.enums.EConfigType
+import com.v2ray.ang.handler.CloudflareSubscriptionSummary
 import com.v2ray.ang.ui.mobile.server.ProxyChainProblem
 import com.v2ray.ang.ui.mobile.server.proxyChainProblem
 import com.v2ray.ang.util.Utils
@@ -36,8 +37,7 @@ class SubEditViewModel(
 ) : EditorViewModel(application) {
 
     /** What the screen opened on, read off the main thread, see [openedWith]: the subscription the screen was opened on. */
-    val opened: StateFlow<SubEditOpening?> = subId.let { opening ->
-        openedWith {
+    val opened: StateFlow<SubEditOpening?> = subId.let { opening ->        openedWith {
             SubEditOpening(
                 subscription = source.loadSubscription(opening) ?: SubscriptionItem(),
                 profileNames = source.profileNames(
@@ -68,8 +68,14 @@ class SubEditViewModel(
         }
 
         subId = source.saveSubscription(subId, edits) ?: return@launchSave WRITE_REFUSED
+        // SaeidPG: re-apply the subscription's Cloudflare dialMode preset to its profiles now that it is stored.
+        cloudflareSummary = source.applyCloudflareDialMode(subId)
         EditorOutcome.Saved(subId)
     }
+
+    /** SaeidPG: the outcome of re-applying the subscription's Cloudflare dialMode preset on the last save, if any. */
+    var cloudflareSummary: CloudflareSubscriptionSummary? = null
+        private set
 
     /**
      * Deletes the subscription, see [EditorViewModel.launchDelete]; a new one, never stored, has none to delete. A delete

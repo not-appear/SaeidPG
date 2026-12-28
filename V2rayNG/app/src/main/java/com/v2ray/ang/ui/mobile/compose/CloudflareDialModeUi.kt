@@ -1,0 +1,295 @@
+package com.v2ray.ang.ui.mobile.compose
+
+import androidx.compose.foundation.border
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
+import com.v2ray.ang.R
+import com.v2ray.ang.handler.CloudflareDialModePreset
+
+/** SaeidPG: Mode 1 (IPv4 Decoy222) accent — warm amber. */
+val CloudflareDecoyAmber = Color(0xFFF59E0B)
+
+/** SaeidPG: Mode 2 (IPv6 oob.0) accent — sky cyan. */
+val CloudflareOobCyan = Color(0xFF38BDF8)
+
+/** The accent colour for an active Cloudflare dialMode mode (never null-prohibited: null falls back to Mode 1). */
+fun cloudflareAccent(mode: String?): Color =
+    if (CloudflareDialModePreset.normalizedMode(mode) == CloudflareDialModePreset.MODE_IPV6_OOB) {
+        CloudflareOobCyan
+    } else {
+        CloudflareDecoyAmber
+    }
+
+/** Compact `CF · Decoy222` / `CF · oob.0` pill, tinted with the mode's accent colour. */
+@Composable
+fun CloudflareBadge(mode: String?, modifier: Modifier = Modifier) {
+    val accent = cloudflareAccent(mode)
+    val label = stringResource(
+        if (CloudflareDialModePreset.normalizedMode(mode) == CloudflareDialModePreset.MODE_IPV6_OOB) {
+            R.string.cloudflare_badge_oob
+        } else {
+            R.string.cloudflare_badge_decoy
+        }
+    )
+    val shape = RoundedCornerShape(999.dp)
+    Box(
+        modifier = modifier
+            .clip(shape)
+            .background(accent.copy(alpha = 0.16f))
+            .border(1.dp, accent.copy(alpha = 0.35f), shape)
+            .padding(horizontal = 7.dp, vertical = 2.dp)
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.Bold,
+            color = accent,
+            maxLines = 1,
+            softWrap = false,
+        )
+    }
+}
+
+/** Tiny matching dot for subscription tabs/rows that have the Cloudflare dialMode preset on. */
+@Composable
+fun CloudflareDot(mode: String?, modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(999.dp))
+            .background(cloudflareAccent(mode))
+            .width(7.dp)
+            .height(7.dp)
+    )
+}
+
+/**
+ * The reusable controls of the preset: the on/off switch, the two mode choices (Mode 1 is the default), and the
+ * optional custom IPv6 field for Mode 2. Used by the subscription editor and both quick dialogs; the labels come
+ * from string resources so the screen stays consistent.
+ */
+@Composable
+fun CloudflareDialModeFields(
+    enabled: Boolean,
+    mode: String?,
+    ipv6: String,
+    onEnabledChange: (Boolean) -> Unit,
+    onModeChange: (String) -> Unit,
+    onIpv6Change: (String) -> Unit,
+    switchTitle: String,
+    switchSummary: String,
+    isIpv6Error: Boolean = false,
+    ipv6SupportingText: String? = null,
+) {
+    val normalized = CloudflareDialModePreset.normalizedMode(mode)
+    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        SettingsSwitchItem(
+            title = switchTitle,
+            summary = switchSummary,
+            checked = enabled,
+            onCheckedChange = onEnabledChange,
+        )
+        CloudflareModeOption(
+            title = stringResource(R.string.cloudflare_mode_ipv4_title),
+            summary = stringResource(R.string.cloudflare_mode_ipv4_summary),
+            accent = CloudflareDecoyAmber,
+            selected = normalized == CloudflareDialModePreset.MODE_IPV4_DECOY,
+            enabled = enabled,
+            onClick = { onModeChange(CloudflareDialModePreset.MODE_IPV4_DECOY) },
+        )
+        CloudflareModeOption(
+            title = stringResource(R.string.cloudflare_mode_ipv6_title),
+            summary = stringResource(R.string.cloudflare_mode_ipv6_summary),
+            accent = CloudflareOobCyan,
+            selected = normalized == CloudflareDialModePreset.MODE_IPV6_OOB,
+            enabled = enabled,
+            onClick = { onModeChange(CloudflareDialModePreset.MODE_IPV6_OOB) },
+        )
+        if (enabled && normalized == CloudflareDialModePreset.MODE_IPV6_OOB) {
+            FormTextField(
+                label = stringResource(R.string.cloudflare_ipv6_label),
+                value = ipv6,
+                onValueChange = onIpv6Change,
+                keyboardType = KeyboardType.Uri,
+                maxLines = 1,
+                isError = isIpv6Error,
+                supportingText = ipv6SupportingText,
+                placeholder = CloudflareDialModePreset.DEFAULT_IPV6,
+            )
+        }
+    }
+}
+
+@Composable
+private fun CloudflareModeOption(
+    title: String,
+    summary: String,
+    accent: Color,
+    selected: Boolean,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    val shape = RoundedCornerShape(10.dp)
+    val colors = MaterialTheme.colorScheme
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(if (selected && enabled) accent.copy(alpha = 0.10f) else Color.Transparent)
+            .border(
+                width = 1.dp,
+                color = when {
+                    !enabled -> colors.outlineVariant.copy(alpha = 0.4f)
+                    selected -> accent.copy(alpha = 0.55f)
+                    else -> colors.outlineVariant.copy(alpha = 0.75f)
+                },
+                shape = shape
+            )
+            .clickable(enabled = enabled, role = Role.RadioButton, onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        RadioButton(selected = selected, onClick = null, enabled = enabled)
+        Spacer(Modifier.width(6.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                color = if (enabled) colors.onSurface else colors.onSurfaceVariant,
+            )
+            Text(
+                text = summary,
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.onSurfaceVariant,
+            )
+        }
+    }
+}
+
+/**
+ * Quick dialog of the per-config preset (from the config menu) and of the per-subscription preset (from the
+ * subscription row menu). Validate the IPv6 field before calling [onApply]; blank means the default Cloudflare
+ * IPv6 address.
+ */
+@Composable
+fun CloudflareDialModeDialog(
+    itemName: String?,
+    initialEnabled: Boolean,
+    initialMode: String?,
+    initialIpv6: String?,
+    eligible: Boolean,
+    switchTitle: String,
+    switchSummary: String,
+    note: String? = null,
+    onApply: (enabled: Boolean, mode: String, ipv6: String?) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var enabled by remember(initialEnabled) { mutableStateOf(initialEnabled) }
+    var mode by remember(initialMode) { mutableStateOf(CloudflareDialModePreset.normalizedMode(initialMode)) }
+    var ipv6 by remember(initialIpv6) { mutableStateOf(initialIpv6.orEmpty()) }
+    val normalized = CloudflareDialModePreset.normalizedMode(mode)
+    val ipv6Invalid = enabled && normalized == CloudflareDialModePreset.MODE_IPV6_OOB &&
+        ipv6.trim().isNotEmpty() && !CloudflareDialModePreset.isValidIpv6(ipv6)
+    val scrollState = rememberScrollState()
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Column {
+                Text(stringResource(R.string.cloudflare_dial_mode_title))
+                if (!itemName.isNullOrBlank()) {
+                    Text(
+                        text = itemName,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                    )
+                }
+            }
+        },
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(scrollState),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                if (!eligible) {
+                    Text(
+                        text = stringResource(R.string.cloudflare_not_eligible),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+                CloudflareDialModeFields(
+                    enabled = enabled,
+                    mode = mode,
+                    ipv6 = ipv6,
+                    onEnabledChange = { enabled = it },
+                    onModeChange = { mode = it },
+                    onIpv6Change = { ipv6 = it },
+                    switchTitle = switchTitle,
+                    switchSummary = switchSummary,
+                    isIpv6Error = ipv6Invalid,
+                    ipv6SupportingText = if (ipv6Invalid) stringResource(R.string.cloudflare_ipv6_invalid) else null,
+                )
+                if (!note.isNullOrBlank()) {
+                    Text(
+                        text = note,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                enabled = eligible && !ipv6Invalid,
+                onClick = {
+                    onApply(
+                        enabled,
+                        CloudflareDialModePreset.normalizedMode(mode),
+                        CloudflareDialModePreset.normalizeIpv6(ipv6),
+                    )
+                },
+            ) {
+                Text(stringResource(R.string.action_ok))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
+        },
+        containerColor = MaterialTheme.colorScheme.surface,
+    )
+}

@@ -10,6 +10,8 @@ internal object ProfileReplacement {
         val profiles: Map<String, ProfileItem>,
         val rawConfigs: Map<String, String>,
         val reusedGuids: Set<String>,
+        /** SaeidPG: the freshly fetched profile behind each final GUID, for the Cloudflare dialMode refresh. */
+        val incomingByGuid: Map<String, ProfileItem> = emptyMap(),
     )
 
     /**
@@ -27,6 +29,9 @@ internal object ProfileReplacement {
     ): MergedProfiles {
         val oldByGuid = replacedProfiles.filterValues { it != null }
             .mapValues { (_, profile) -> profile!! }
+        // SaeidPG: a profile carrying the Cloudflare dialMode preset is matched by its original (pre-preset) values,
+        // so a refreshed subscription still reuses its GUID and keeps its override snapshot up to date.
+        val oldForMatchByGuid = oldByGuid.mapValues { (_, profile) -> matchIdentity(profile) }
         val unmatchedOld = oldByGuid.keys.toMutableSet()
         val matches = mutableMapOf<String, String>() // incoming GUID -> replaced GUID
 
@@ -34,10 +39,10 @@ internal object ProfileReplacement {
             listOf(profile.configType, profile.duplicateIdentity(), raw?.takeIf { it.isNotBlank() })
 
         // Exact duplicates can legitimately occur more than once; pair them in stored/incoming order.
-        val oldExact = unmatchedOld.groupBy { guid -> exactKey(oldByGuid.getValue(guid), replacedRawConfigs[guid]) }
+        val oldExact = unmatchedOld.groupBy { guid -> exactKey(oldForMatchByGuid.getValue(guid), replacedRawConfigs[guid]) }
             .mapValues { (_, guids) -> ArrayDeque(guids) }
         profiles.forEach { (guid, profile) ->
-            val queue = oldExact[exactKey(profile, rawConfigs[guid])]
+            val queue = oldExact[exactKey(matchIdentity(profile), rawConfigs[guid])]
             if (!queue.isNullOrEmpty()) {
                 val oldGuid = queue.removeFirst()
                 matches[guid] = oldGuid
@@ -56,10 +61,10 @@ internal object ProfileReplacement {
         )
         fuzzyKeys.forEach { keyOfProfile ->
             val oldGroups = unmatchedOld.mapNotNull { guid ->
-                keyOfProfile(oldByGuid.getValue(guid))?.let { key -> key to guid }
+                keyOfProfile(oldForMatchByGuid.getValue(guid))?.let { key -> key to guid }
             }.groupBy({ it.first }, { it.second })
             val incomingGroups = profiles.keys.filter { it !in matches }.mapNotNull { guid ->
-                keyOfProfile(profiles.getValue(guid))?.let { key -> key to guid }
+                keyOfProfile(matchIdentity(profiles.getValue(guid)))?.let { key -> key to guid }
             }.groupBy({ it.first }, { it.second })
             incomingGroups.forEach { (key, incomingGuids) ->
                 val oldGuids = oldGroups[key].orEmpty()
@@ -73,19 +78,22 @@ internal object ProfileReplacement {
         val mergedProfiles = linkedMapOf<String, ProfileItem>()
         val mergedRawConfigs = mutableMapOf<String, String>()
         val reusedGuids = linkedSetOf<String>()
+        val incomingByGuid = linkedMapOf<String, ProfileItem>()
         profiles.forEach { (incomingGuid, incoming) ->
             val oldGuid = matches[incomingGuid]
             if (oldGuid == null) {
                 mergedProfiles[incomingGuid] = incoming
+                incomingByGuid[incomingGuid] = incoming
                 rawConfigs[incomingGuid]?.let { mergedRawConfigs[incomingGuid] = it }
                 return@forEach
             }
             reusedGuids += oldGuid
+            incomingByGuid[oldGuid] = incoming
             val old = oldByGuid.getValue(oldGuid)
             val oldRaw = replacedRawConfigs[oldGuid]
             val incomingRaw = rawConfigs[incomingGuid]
             val keepStored = when {
-                old.duplicateIdentity() == incoming.duplicateIdentity() && oldRaw == incomingRaw -> false
+                matchIdentity(old).duplicateIdentity() == matchIdentity(incoming).duplicateIdentity() && oldRaw == incomingRaw -> false
                 oldRaw != null || incomingRaw != null ->
                     sameText(old.remarks, incoming.remarks) && old.configType == incoming.configType
                 else ->
@@ -102,17 +110,43 @@ internal object ProfileReplacement {
                     remarks = old.remarks.ifBlank { incoming.remarks },
                     description = old.description ?: incoming.description,
                     addedTime = old.addedTime,
+                    // SaeidPG: carry the Cloudflare dialMode preset state over; saveServerProfiles refreshes its
+                    // snapshot from the freshly fetched values and re-applies the active mode right after.
+                    cfDialModeEnabled = old.cfDialModeEnabled,
+                    cfDialModeMode = old.cfDialModeMode,
+                    cfDialModeIpv6 = old.cfDialModeIpv6,
+                    cfDialModeSource = old.cfDialModeSource,
+                    cfDialModeOriginal = old.cfDialModeOriginal,
                 )
             }
             val raw = if (keepStored) oldRaw else incomingRaw
             raw?.let { mergedRawConfigs[oldGuid] = it }
         }
-        return MergedProfiles(mergedProfiles, mergedRawConfigs, reusedGuids)
+        return MergedProfiles(mergedProfiles, mergedRawConfigs, reusedGuids, incomingByGuid)
     }
 
     private fun keyOf(vararg values: Any?): List<Any?>? {
         if (values.any { it == null || (it is String && it.isBlank()) }) return null
         return values.toList()
+    }
+
+    /** The profile without any Cloudflare dialMode preset mutations, for matching against freshly fetched profiles. */
+    private fun matchIdentity(profile: ProfileItem): ProfileItem {
+        val base = if (profile.cfDialModeEnabled == true && profile.cfDialModeOriginal != null) {
+            CloudflareDialModePreset.restore(profile, profile.cfDialModeOriginal!!)
+        } else {
+            profile
+        }
+        if (profile.cfDialModeEnabled != true && profile.cfDialModeOriginal == null &&
+            profile.cfDialModeSource == null && profile.cfDialModeMode == null && profile.cfDialModeIpv6 == null
+        ) return base
+        return base.copy(
+            cfDialModeEnabled = null,
+            cfDialModeMode = null,
+            cfDialModeIpv6 = null,
+            cfDialModeSource = null,
+            cfDialModeOriginal = null,
+        )
     }
 
     private fun sameText(left: String?, right: String?): Boolean =

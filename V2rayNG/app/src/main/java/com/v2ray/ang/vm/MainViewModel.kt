@@ -30,7 +30,10 @@ import com.v2ray.ang.extension.matchesPattern
 import com.v2ray.ang.extension.moveItem
 import com.v2ray.ang.dto.UrlContentRequest
 import com.v2ray.ang.fmt.CustomConfigImport
+import com.v2ray.ang.core.LauncherManager
 import com.v2ray.ang.handler.AngConfigManager
+import com.v2ray.ang.handler.CloudflareDialModePreset
+import com.v2ray.ang.handler.CloudflareDialModeStore
 import com.v2ray.ang.handler.IranPreset
 import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.handler.SettingsManager
@@ -38,6 +41,7 @@ import com.v2ray.ang.handler.SmartSelect
 import com.v2ray.ang.handler.SubscriptionCategories
 import com.v2ray.ang.util.HttpUtil
 import com.v2ray.ang.ui.mobile.main.MainAction
+import com.v2ray.ang.ui.mobile.main.CloudflareDialogTarget
 import com.v2ray.ang.ui.mobile.main.MainServiceEvent
 import com.v2ray.ang.ui.mobile.main.MainStatus
 import com.v2ray.ang.ui.mobile.main.MainTestRequests
@@ -454,6 +458,12 @@ class MainViewModel(
             is MainAction.SpeedTestHistoryServer -> Unit
             // SaeidPG: handled in MainActivity, which opens the FinalMask Finder.
             is MainAction.FinalMaskFinder -> Unit
+            // SaeidPG: the reversible Cloudflare dialMode preset dialog and its apply.
+            is MainAction.CloudflareDialMode -> _uiState.update {
+                it.copy(cloudflareTarget = CloudflareDialogTarget(action.guid, action.profile))
+            }
+            MainAction.DismissCloudflareDialog -> _uiState.update { it.copy(cloudflareTarget = null) }
+            is MainAction.SetCloudflareDialMode -> applyCloudflareDialMode(action.guid, action.enabled, action.mode, action.ipv6)
             MainAction.RemoveAllServers -> removeAllServerAsync()
             MainAction.RemoveDuplicateServers -> removeDuplicateServerAsync()
             MainAction.RemoveInvalidServers -> removeInvalidServerAsync()
@@ -545,6 +555,37 @@ class MainViewModel(
                     if (row.hasSpeedTestHistory == has && row.speedTestScore == score) row
                     else row.copy(hasSpeedTestHistory = has, speedTestScore = score)
                 })
+            }
+        }
+    }
+
+    /**
+     * SaeidPG: applies (or turns off) the reversible Cloudflare dialMode preset on one config, refreshes the groups
+     * so the card's accent/badge follows at once, and restarts the tunnel when the connected config changed.
+     */
+    private fun applyCloudflareDialMode(guid: String, enabled: Boolean, mode: String, ipv6: String?) {
+        _uiState.update { it.copy(cloudflareTarget = null) }
+        viewModelScope.launch(ioDispatcher) {
+            val summary = CloudflareDialModeStore.setProfile(guid, enabled, mode, ipv6)
+            withContext(Dispatchers.Main.immediate) {
+                when {
+                    summary.notFound -> toastError(R.string.final_mask_finder_not_found)
+                    summary.skippedIneligible -> toastError(R.string.cloudflare_profile_ineligible)
+                    !summary.ok -> toastError(R.string.cloudflare_profile_failed)
+                    summary.activeMode != null -> toastSuccess(
+                        getString(
+                            R.string.cloudflare_profile_applied,
+                            CloudflareDialModePreset.modeLabel(summary.activeMode),
+                        )
+                    )
+                    else -> toast(getString(R.string.cloudflare_profile_restored))
+                }
+            }
+            if (summary.ok && summary.changed) {
+                setupGroupTab(forceRefresh = true).join()
+                if (summary.selectedChanged) {
+                    withContext(Dispatchers.Main.immediate) { LauncherManager.restartService(app) }
+                }
             }
         }
     }
@@ -887,6 +928,10 @@ class MainViewModel(
                         remarks = subscription.subscription.remarks,
                         serverCount = dataSource.getServerCount(subscription.guid),
                         categoryShade = tabShades.getOrElse(index) { -1 },
+                        cfDialMode = CloudflareDialModePreset.activeMode(
+                            subscription.subscription.cfDialModeEnabled,
+                            subscription.subscription.cfDialModeMode,
+                        ),
                     )
                 }
                 val selectedGroup = resolveSelectedGroup(groups)

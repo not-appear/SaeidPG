@@ -55,10 +55,15 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.v2ray.ang.R
 import com.v2ray.ang.dto.entities.SubscriptionCache
 import com.v2ray.ang.extension.toTrafficString
+import com.v2ray.ang.extension.toast
 import com.v2ray.ang.extension.toastError
+import com.v2ray.ang.core.LauncherManager
+import com.v2ray.ang.handler.CloudflareDialModePreset
 import com.v2ray.ang.handler.SubscriptionCategories
 import com.v2ray.ang.ui.mobile.base.BaseComponentActivity
 import com.v2ray.ang.ui.mobile.compose.AppTopBar
+import com.v2ray.ang.ui.mobile.compose.CloudflareBadge
+import com.v2ray.ang.ui.mobile.compose.CloudflareDialModeDialog
 import com.v2ray.ang.ui.mobile.compose.ConfirmDialog
 import com.v2ray.ang.ui.mobile.compose.DeleteConfirmDialog
 import com.v2ray.ang.ui.mobile.compose.InputDialog
@@ -171,7 +176,27 @@ fun SubSettingScreen(
     var showNewCategory by remember { mutableStateOf(false) }
     var renameTarget by remember { mutableStateOf<String?>(null) }
     var deleteCategoryTarget by remember { mutableStateOf<String?>(null) }
+    // SaeidPG: the subscription whose Cloudflare dialMode preset dialog is open.
+    var cloudflareTarget by remember { mutableStateOf<SubscriptionCache?>(null) }
     val context = LocalContext.current
+
+    // SaeidPG: feedback (Applied to X, skipped Y) and tunnel restart when the connected config changed.
+    val cloudflareResult by viewModel.cloudflareResult.collectAsStateWithLifecycle()
+    LaunchedEffect(cloudflareResult) {
+        val result = cloudflareResult ?: return@LaunchedEffect
+        if (!result.ok) {
+            context.toastError(R.string.cloudflare_sub_failed)
+        } else {
+            val message = if (result.enabled) {
+                context.getString(R.string.cloudflare_sub_applied, result.applied, result.skipped)
+            } else {
+                context.getString(R.string.cloudflare_sub_restored, result.restored, result.skipped)
+            }
+            context.toast(message)
+            if (result.selectedChanged) LauncherManager.restartService(context)
+        }
+        viewModel.onCloudflareResultShown()
+    }
 
     val searching = query.isNotBlank()
     val sections = remember(subscriptions, categories, query) {
@@ -336,6 +361,7 @@ fun SubSettingScreen(
                                         },
                                         onEnabledChange = { checked -> viewModel.setEnabled(subCache.guid, checked) },
                                         onCategoryClick = { categoryTarget = subCache },
+                                        onCloudflareClick = { cloudflareTarget = subCache },
                                         // Move within the category, to the shown neighbour's place
                                         // (also while searching, where hidden ones are jumped over).
                                         onMoveUp = if (indexInSection > 0) {
@@ -471,6 +497,26 @@ fun SubSettingScreen(
                 viewModel.deleteCategory(name)
             },
             onDismiss = { deleteCategoryTarget = null }
+        )
+    }
+
+    // SaeidPG: the reversible Cloudflare dialMode preset for one subscription.
+    cloudflareTarget?.let { target ->
+        val subscription = target.subscription
+        CloudflareDialModeDialog(
+            itemName = subscription.remarks,
+            initialEnabled = subscription.cfDialModeEnabled,
+            initialMode = subscription.cfDialModeMode,
+            initialIpv6 = subscription.cfDialModeIpv6,
+            eligible = true,
+            switchTitle = stringResource(R.string.cloudflare_sub_switch_title),
+            switchSummary = stringResource(R.string.cloudflare_sub_switch_summary),
+            note = stringResource(R.string.cloudflare_precedence_note),
+            onApply = { enabled, mode, ipv6 ->
+                cloudflareTarget = null
+                viewModel.setCloudflareDialMode(target.guid, enabled, mode, ipv6)
+            },
+            onDismiss = { cloudflareTarget = null },
         )
     }
 
@@ -641,6 +687,7 @@ private fun SubscriptionRow(
     onRemove: () -> Unit,
     onEnabledChange: (Boolean) -> Unit,
     onCategoryClick: () -> Unit,
+    onCloudflareClick: () -> Unit,
     onMoveUp: (() -> Unit)?,
     onMoveDown: (() -> Unit)?,
     onMoveToTop: (() -> Unit)?,
@@ -674,6 +721,14 @@ private fun SubscriptionRow(
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
+                }
+                // SaeidPG: the Cloudflare dialMode badge when this subscription's preset is on.
+                CloudflareDialModePreset.activeMode(
+                    subCache.subscription.cfDialModeEnabled,
+                    subCache.subscription.cfDialModeMode,
+                )?.let { mode ->
+                    Spacer(modifier = Modifier.height(4.dp))
+                    CloudflareBadge(mode)
                 }
                 // SaeidPG: the subscription's category, tap to change it. The chip says so
                 // ("Category: X" / "Set category", with a dropdown mark), and the row's
@@ -718,6 +773,13 @@ private fun SubscriptionRow(
                             onDismissRequest = { showMenu = false },
                             containerColor = MaterialTheme.colorScheme.surface
                         ) {
+                            DropdownMenuItem(
+                                text = { Text(stringResource(R.string.menu_cloudflare_dial_mode)) },
+                                onClick = {
+                                    showMenu = false
+                                    onCloudflareClick()
+                                }
+                            )
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.action_set_category)) },
                                 onClick = {

@@ -37,13 +37,16 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
+import com.v2ray.ang.core.LauncherManager
 import com.v2ray.ang.dto.entities.SubscriptionItem
 import com.v2ray.ang.extension.toLongEx
 import com.v2ray.ang.extension.toast
+import com.v2ray.ang.handler.CloudflareDialModePreset
 import com.v2ray.ang.ui.mobile.base.BaseComponentActivity
 import com.v2ray.ang.ui.mobile.base.EditorLoading
 import com.v2ray.ang.ui.mobile.base.EditorOutcomeEffect
 import com.v2ray.ang.ui.mobile.compose.AppTopBar
+import com.v2ray.ang.ui.mobile.compose.CloudflareDialModeFields
 import com.v2ray.ang.ui.mobile.compose.DeleteConfirmDialog
 import com.v2ray.ang.ui.mobile.compose.FormTextField
 import com.v2ray.ang.ui.mobile.compose.NavigationBarsSpacer
@@ -67,9 +70,26 @@ class SubEditActivity : BaseComponentActivity() {
     @Composable
     override fun ScreenContent() {
         val opened by viewModel.opened.collectAsStateWithLifecycle()
+        val context = LocalContext.current
         EditorOutcomeEffect(
             viewModel = viewModel,
-            onSaved = { finish() },
+            onSaved = {
+                // SaeidPG: tell how the Cloudflare dialMode preset went and restart the tunnel if the active config changed.
+                viewModel.cloudflareSummary?.let { summary ->
+                    if (summary.ok) {
+                        val message = if (summary.enabled) {
+                            context.getString(R.string.cloudflare_sub_applied, summary.applied, summary.skipped)
+                        } else {
+                            context.getString(R.string.cloudflare_sub_restored, summary.restored, summary.skipped)
+                        }
+                        context.toast(message)
+                        if (summary.selectedChanged) LauncherManager.restartService(context)
+                    } else {
+                        context.toast(R.string.cloudflare_sub_failed)
+                    }
+                }
+                finish()
+            },
             onDeleted = { finish() }
         )
         // PattNG: the subscription, the names of the profiles and whether a delete is confirmed first are read off the
@@ -152,6 +172,13 @@ fun SubEditScreen(
     var allowInsecureUrl by rememberSaveable { mutableStateOf(initial.allowInsecureUrl) }
     var prevProfile by rememberSaveable { mutableStateOf(initial.prevProfile ?: "") }
     var nextProfile by rememberSaveable { mutableStateOf(initial.nextProfile ?: "") }
+    // SaeidPG: the reversible Cloudflare dialMode preset of this subscription.
+    var cfEnabled by rememberSaveable { mutableStateOf(initial.cfDialModeEnabled) }
+    var cfMode by rememberSaveable { mutableStateOf(CloudflareDialModePreset.normalizedMode(initial.cfDialModeMode)) }
+    var cfIpv6 by rememberSaveable { mutableStateOf(initial.cfDialModeIpv6.orEmpty()) }
+    val cfIpv6Invalid = cfEnabled &&
+        CloudflareDialModePreset.normalizedMode(cfMode) == CloudflareDialModePreset.MODE_IPV6_OOB &&
+        cfIpv6.trim().isNotEmpty() && !CloudflareDialModePreset.isValidIpv6(cfIpv6)
 
     var showDeleteConfirm by rememberSaveable { mutableStateOf(false) }
     var showPrevProfileDialog by rememberSaveable { mutableStateOf(false) }
@@ -180,6 +207,15 @@ fun SubEditScreen(
         val newNextProfile = nextProfile
         val newAllowInsecureUrl = allowInsecureUrl
         val newOverrideAddress = overrideAddress.trim().ifEmpty { null }
+        val newCfEnabled = cfEnabled
+        val newCfMode = CloudflareDialModePreset.normalizedMode(cfMode)
+        val newCfIpv6 = cfIpv6.trim()
+        if (newCfEnabled && newCfMode == CloudflareDialModePreset.MODE_IPV6_OOB &&
+            newCfIpv6.isNotEmpty() && !CloudflareDialModePreset.isValidIpv6(newCfIpv6)
+        ) {
+            context.toast(R.string.cloudflare_ipv6_invalid)
+            return null
+        }
         return { subItem ->
             subItem.remarks = newRemarks
             subItem.url = newUrl
@@ -194,6 +230,9 @@ fun SubEditScreen(
             subItem.allowInsecureUrl = newAllowInsecureUrl
             subItem.overrideAddress = newOverrideAddress
             subItem.overridePort = overridePortValue
+            subItem.cfDialModeEnabled = newCfEnabled
+            subItem.cfDialModeMode = newCfMode
+            subItem.cfDialModeIpv6 = CloudflareDialModePreset.normalizeIpv6(newCfIpv6)
         }
     }
 
@@ -284,6 +323,30 @@ fun SubEditScreen(
                 checked = autoUpdate,
                 onCheckedChange = { autoUpdate = it }
             )
+
+            // SaeidPG: the reversible Cloudflare dialMode preset of this subscription's profiles.
+            Column(
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                CloudflareDialModeFields(
+                    enabled = cfEnabled,
+                    mode = cfMode,
+                    ipv6 = cfIpv6,
+                    onEnabledChange = { cfEnabled = it },
+                    onModeChange = { cfMode = it },
+                    onIpv6Change = { cfIpv6 = it },
+                    switchTitle = stringResource(R.string.cloudflare_sub_switch_title),
+                    switchSummary = stringResource(R.string.cloudflare_sub_switch_summary),
+                    isIpv6Error = cfIpv6Invalid,
+                    ipv6SupportingText = if (cfIpv6Invalid) stringResource(R.string.cloudflare_ipv6_invalid) else null,
+                )
+                Text(
+                    text = stringResource(R.string.cloudflare_precedence_note),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
 
             FormTextField(
                 label = stringResource(R.string.title_pref_auto_update_interval),

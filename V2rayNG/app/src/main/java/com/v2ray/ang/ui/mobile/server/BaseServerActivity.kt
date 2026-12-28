@@ -40,10 +40,13 @@ import com.v2ray.ang.R
 import com.v2ray.ang.dto.entities.ProfileItem
 import com.v2ray.ang.enums.EConfigType
 import com.v2ray.ang.enums.NetworkType
+import com.v2ray.ang.extension.toastError
+import com.v2ray.ang.handler.CloudflareDialModePreset
 import com.v2ray.ang.ui.mobile.base.BaseComponentActivity
 import com.v2ray.ang.ui.mobile.base.EditorLoading
 import com.v2ray.ang.ui.mobile.base.EditorOutcomeEffect
 import com.v2ray.ang.ui.mobile.compose.AppTopBar
+import com.v2ray.ang.ui.mobile.compose.CloudflareDialModeFields
 import com.v2ray.ang.ui.mobile.compose.DeleteConfirmDialog
 import com.v2ray.ang.ui.mobile.compose.FormDropdownField
 import com.v2ray.ang.ui.mobile.compose.FormTextField
@@ -171,6 +174,21 @@ abstract class BaseServerActivity : BaseComponentActivity() {
                 keyboardType = KeyboardType.Number,
                 isError = state.isPortError
             )
+            // SaeidPG: the reversible Cloudflare dialMode preset, on the config types it applies to.
+            if (state.configType in CloudflareDialModePreset.ELIGIBLE_TYPES) {
+                CloudflareDialModeFields(
+                    enabled = state.cfDialModeEnabled,
+                    mode = state.cfDialModeMode,
+                    ipv6 = state.cfDialModeIpv6,
+                    onEnabledChange = { state.cfDialModeEnabled = it },
+                    onModeChange = { state.cfDialModeMode = it },
+                    onIpv6Change = { state.cfDialModeIpv6 = it },
+                    switchTitle = stringResource(R.string.cloudflare_profile_switch_title),
+                    switchSummary = stringResource(R.string.cloudflare_profile_switch_summary),
+                    isIpv6Error = state.cfIpv6Invalid,
+                    ipv6SupportingText = if (state.cfIpv6Invalid) stringResource(R.string.cloudflare_ipv6_invalid) else null,
+                )
+            }
         }
     }
 
@@ -562,6 +580,10 @@ abstract class BaseServerActivity : BaseComponentActivity() {
      */
     protected fun saveServer(state: ServerUiState) {
         if (!validateBasicConfig(state)) return
+        if (state.cfIpv6Invalid) {
+            toastError(R.string.cloudflare_ipv6_invalid)
+            return
+        }
         val config = state.toProfileItem(initialConfig, aetherListenPort)
         if (!validateCommonConfig(state, config)) return
         if (!validateProtocolConfig(config)) return

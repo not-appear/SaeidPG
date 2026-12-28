@@ -207,6 +207,31 @@ data class ProfileItem(
 
     /** The command line of this profile's core, written by hand in place of the one built from the settings; null follows the settings. */
     var aetherCommand: String? = null,
+
+    /**
+     * SaeidPG: whether the reversible Cloudflare dialMode preset is active on this profile; null or false = off.
+     * See [com.v2ray.ang.handler.CloudflareDialModePreset] and [cfDialModeOriginal].
+     */
+    var cfDialModeEnabled: Boolean? = null,
+
+    /** SaeidPG: "IPV4_DECOY" (Mode 1) or "IPV6_OOB" (Mode 2) while the Cloudflare dialMode preset is active. */
+    var cfDialModeMode: String? = null,
+
+    /** SaeidPG: the custom IPv6 address chosen for Mode 2; null or blank means the default Cloudflare IPv6 address. */
+    var cfDialModeIpv6: String? = null,
+
+    /**
+     * SaeidPG: who turned the Cloudflare dialMode preset on — "PROFILE" for a per-config switch, "SUBSCRIPTION" for
+     * the preset of the profile's subscription; null when it is off. A subscription override leaves explicit
+     * per-config (PROFILE) overrides intact.
+     */
+    var cfDialModeSource: String? = null,
+
+    /**
+     * SaeidPG: the five fields as they were before the Cloudflare dialMode preset was first turned on; restored
+     * byte-for-byte when the preset is turned off, and used as the base when switching Mode 1 ↔ Mode 2.
+     */
+    var cfDialModeOriginal: CfDialModeSnapshot? = null,
 ) {
 
     companion object {
