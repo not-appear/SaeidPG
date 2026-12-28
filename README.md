@@ -1,3 +1,14 @@
+# SaeidPG
+
+نسخهٔ شخصی سعید بر پایهٔ **PattNG** (فورک v2rayNG برای ایران) با طراحی **AMOLED Emerald** (`#0B0F14` پس‌زمینه، `#131922` کارت‌ها، `#2DD4A0` سبز نعنایی) و آپدیتر داخلی متصل به همین مخزن.
+
+- بسته: `com.saeid.saeidpg` (نصب کنار `PattNG` و `SaeidNG`)
+- نسخه بر پایه: PattNG `2.4.9` · نسخه‌گذاری SaeidPG: `2.4.9-Spg1`
+- انتشارها و آپدیت داخلی: https://github.com/not-appear/SaeidPG/releases
+- پایه اصلی: https://github.com/patterniha/PattNG
+
+---
+
 # PattNG
 
 **v2rayNG fork for Iranians**
