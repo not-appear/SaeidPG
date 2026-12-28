@@ -109,6 +109,11 @@ android {
         jniLibs {
             useLegacyPackaging = true
         }
+        dex {
+            // SaeidPG: compress classes*.dex in the APK so the arm64 package stays under the
+            // 64 MiB asset upload ceiling of the release pipeline; Android extracts it on install.
+            useLegacyPackaging = true
+        }
     }
 
     testOptions {
