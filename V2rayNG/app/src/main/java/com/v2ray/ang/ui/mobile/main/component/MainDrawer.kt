@@ -39,6 +39,10 @@ enum class MainDestination(@DrawableRes val iconRes: Int, @StringRes val labelRe
     // PattNG: the PattNG Telegram channel, moved here from About, takes the place of upstream's Promotion.
     TelegramChannel(R.drawable.ic_telegram_24dp, R.string.title_tg_channel),
     Logcat(R.drawable.ic_logcat_24dp, R.string.title_logcat),
+    // SaeidPG: network diagnostics ported from SaeidN.
+    Diagnostics(R.drawable.ic_flash_on_24dp, R.string.menu_diagnostics),
+    // SaeidPG: in-app speed test through a config's own tunnel.
+    SpeedTest(R.drawable.ic_stopwatch_24dp, R.string.menu_speed_test),
     CheckUpdate(R.drawable.ic_check_update_24dp, R.string.update_check_for_update),
     BackupRestore(R.drawable.ic_restore_24dp, R.string.title_configuration_backup_restore),
     About(R.drawable.ic_about_24dp, R.string.title_about)
@@ -55,6 +59,8 @@ internal val primaryDrawerItems = listOf(
 internal val drawerItems = primaryDrawerItems + listOf(
     MainDestination.TelegramChannel,
     MainDestination.Logcat,
+    MainDestination.Diagnostics,
+    MainDestination.SpeedTest,
     MainDestination.CheckUpdate,
     MainDestination.BackupRestore,
     MainDestination.About

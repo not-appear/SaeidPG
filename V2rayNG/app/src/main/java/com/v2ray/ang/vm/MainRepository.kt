@@ -148,12 +148,44 @@ class MainRepository(
     override fun getSubscriptionItem(id: String): SubscriptionItem? =
         MmkvManager.decodeSubscription(id)
 
+    override fun getHiddenSubscriptionCategories(): List<String> =
+        MmkvManager.decodeHiddenSubscriptionCategories()
+
+    override fun getSubscriptionCategories(): List<String> =
+        MmkvManager.decodeSubscriptionCategories()
+
     override fun getServerGuidList(groupId: String): List<String> =
-        if (groupId.isEmpty()) {
-            MmkvManager.decodeAllServerList()
-        } else {
-            MmkvManager.decodeServerList(groupId)
+        when {
+            // SaeidPG: the virtual Favorites group, in starred order; a starred
+            // config in a hidden category still shows here, that is its point.
+            groupId == AppConfig.FAVORITES_GROUP_ID -> MmkvManager.decodeFavoriteGuids()
+            groupId.isEmpty() -> {
+                // SaeidPG: the "All" tab leaves out hidden categories' configs too.
+                MmkvManager.decodeVisibleAllServerList()
+            }
+            else -> MmkvManager.decodeServerList(groupId)
         }
+
+    override fun getServerCount(groupId: String): Int =
+        when {
+            groupId == AppConfig.FAVORITES_GROUP_ID -> MmkvManager.decodeFavoriteGuids().size
+            groupId.isEmpty() -> 0
+            else -> MmkvManager.decodeServerList(groupId).size
+        }
+
+    override fun getFavoritesGroupName(): String =
+        localizedContext.getString(R.string.favorites_group)
+
+    override fun getFavoriteGuids(): List<String> = MmkvManager.decodeFavoriteGuids()
+
+    override fun setFavorite(guid: String, favorite: Boolean): Boolean =
+        MmkvManager.trySetFavorite(guid, favorite)
+
+    override fun clearFavorites(): Int = MmkvManager.tryClearFavorites()
+
+    override fun sortFavoritesByTestResults() {
+        MmkvManager.trySortFavoritesByTestResults()
+    }
 
     override fun decodeServerConfig(guid: String): ProfileItem? =
         MmkvManager.decodeServerConfig(guid)
@@ -172,7 +204,11 @@ class MainRepository(
         MmkvManager.removeInvalidServer(guid)
 
     override fun removeInvalidServersInGroup(groupId: String): Int =
-        if (groupId.isEmpty()) {
+        if (groupId == AppConfig.FAVORITES_GROUP_ID) {
+            // SaeidPG: Favorites is a virtual view; bulk removal there must not
+            // delete the underlying configs, see MainViewModel.
+            0
+        } else if (groupId.isEmpty()) {
             MmkvManager.removeInvalidServer("")
         } else {
             getServerGuidList(groupId).sumOf(::removeInvalidServerByGuid)
@@ -181,8 +217,21 @@ class MainRepository(
     override fun clearAllTestDelayResults(guids: List<String>) =
         MmkvManager.clearAllTestDelayResults(guids)
 
+    // SaeidPG: stores one server's measured delay, the same value the test service
+    // persists for its results.
+    override fun recordServerTestDelay(guid: String, delayMillis: Long) =
+        MmkvManager.encodeServerTestDelayMillis(guid, delayMillis)
+
     override fun sortByTestResultsForSub(subId: String) {
         AngConfigManager.sortByTestResultsForSub(subId)
+    }
+
+    override fun sortBySpeedScoreForSub(subId: String) {
+        AngConfigManager.sortBySpeedScoreForSub(subId)
+    }
+
+    override fun sortFavoritesBySpeedScore() {
+        MmkvManager.trySortFavoritesBySpeedScore()
     }
 
     override fun getSubsList(): List<String> = MmkvManager.decodeSubsList()

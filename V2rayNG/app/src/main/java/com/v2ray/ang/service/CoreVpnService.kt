@@ -246,25 +246,17 @@ class CoreVpnService : VpnService(), ServiceControl {
         builder.setMtu(SettingsManager.getVpnMtu())
         builder.addAddress(vpnConfig.ipv4Client, 30)
 
-        // Configure routing rules
-        if (bypassLan) {
-            AppConfig.ROUTED_IP_LIST.forEach {
-                val addr = it.split('/')
-                builder.addRoute(addr[0], addr[1].toInt())
-            }
-        } else {
-            builder.addRoute("0.0.0.0", 0)
-        }
+        // Configure routing rules (see vpnRoutes: no allowBypass() — every public IPv4 and,
+        // with IPv6 on, every global IPv6 address is captured by the VPN interface)
+        val routePlan = vpnRoutes(ipv6, bypassLan)
+        routePlan.ipv4Routes.forEach { (address, prefix) -> builder.addRoute(address, prefix) }
 
-        // Configure IPv6 if enabled
+        // Configure IPv6 if enabled: ::/0 (or 2000::/3 with LAN bypass) goes into the TUN, so
+        // IPv6 can never leak out of the tunnel.
         if (ipv6) {
             builder.addAddress(vpnConfig.ipv6Client, 126)
-            if (bypassLan) {
-                builder.addRoute("2000::", 3) // Currently only 1/8 of total IPv6 is in use
-            } else {
-                builder.addRoute("::", 0)
-            }
         }
+        routePlan.ipv6Routes.forEach { (address, prefix) -> builder.addRoute(address, prefix) }
 
         // Configure DNS servers
         //if (MmkvManager.decodeSettingsBool(AppConfig.PREF_LOCAL_DNS_ENABLED) == true) {
@@ -300,34 +292,22 @@ class CoreVpnService : VpnService(), ServiceControl {
      * @param builder The VPN Builder to configure.
      */
     private fun configurePerAppProxy(builder: Builder) {
-        val selfPackageName = BuildConfig.APPLICATION_ID
-
-        // If per-app proxy is not enabled, disallow the VPN service's own package and return
-        if (MmkvManager.decodeSettingsBool(AppConfig.PREF_PER_APP_PROXY) == false) {
-            builder.addDisallowedApplication(selfPackageName)
-            return
-        }
-
-        // If no apps are selected, disallow the VPN service's own package and return
-        val apps = MmkvManager.decodeSettingsStringSet(AppConfig.PREF_PER_APP_PROXY_SET)
-        if (apps.isNullOrEmpty()) {
-            builder.addDisallowedApplication(selfPackageName)
-            return
-        }
-
-        val bypassApps = MmkvManager.decodeSettingsBool(AppConfig.PREF_BYPASS_APPS)
-        // Handle the VPN service's own package according to the mode
-        if (bypassApps) apps.add(selfPackageName) else apps.remove(selfPackageName)
-
-        apps.forEach {
+        val policy = vpnAppPolicy(
+            selfPackageName = BuildConfig.APPLICATION_ID,
+            perAppProxy = MmkvManager.decodeSettingsBool(AppConfig.PREF_PER_APP_PROXY),
+            selectedApps = MmkvManager.decodeSettingsStringSet(AppConfig.PREF_PER_APP_PROXY_SET),
+            bypassApps = MmkvManager.decodeSettingsBool(AppConfig.PREF_BYPASS_APPS),
+        )
+        policy.disallowed.forEach {
             try {
-                if (bypassApps) {
-                    // In bypass mode, disallow the selected apps
-                    builder.addDisallowedApplication(it)
-                } else {
-                    // In proxy mode, only allow the selected apps
-                    builder.addAllowedApplication(it)
-                }
+                builder.addDisallowedApplication(it)
+            } catch (e: PackageManager.NameNotFoundException) {
+                LogUtil.e(AppConfig.TAG, "StartCore-VPN: Failed to configure app", e)
+            }
+        }
+        policy.allowed.forEach {
+            try {
+                builder.addAllowedApplication(it)
             } catch (e: PackageManager.NameNotFoundException) {
                 LogUtil.e(AppConfig.TAG, "StartCore-VPN: Failed to configure app", e)
             }
@@ -460,4 +440,71 @@ internal fun addVpnDnsServers(
     }
     add(AppConfig.DNS_VPN)
     return listOf(AppConfig.DNS_VPN)
+}
+
+
+/**
+ * SaeidPG: the routes the VPN interface takes. Pure and testable so the leak
+ * invariants stay guarded:
+ *  - IPv4: every public address (the complement of LAN, [bypassLan]) or 0.0.0.0/0;
+ *  - IPv6 (on by default): every global unicast address (::/0, or 2000::/3 with
+ *    LAN bypass) goes into the TUN. With IPv6 turned off the VPN network carries
+ *    no IPv6 at all, so apps cannot reach raw carrier IPv6 outside the tunnel.
+ * The builder never calls allowBypass().
+ */
+internal data class VpnRoutePlan(
+    val ipv4Routes: List<Pair<String, Int>>,
+    val ipv6Routes: List<Pair<String, Int>>,
+)
+
+internal fun vpnRoutes(
+    ipv6: Boolean,
+    bypassLan: Boolean,
+    routedIpList: List<String> = AppConfig.ROUTED_IP_LIST,
+): VpnRoutePlan {
+    val ipv4 = if (bypassLan) {
+        routedIpList.mapNotNull { entry ->
+            val parts = entry.split('/')
+            val prefix = parts.getOrNull(1)?.toIntOrNull() ?: return@mapNotNull null
+            parts[0] to prefix
+        }
+    } else {
+        listOf("0.0.0.0" to 0)
+    }
+    val ipv6Routes = when {
+        !ipv6 -> emptyList()
+        bypassLan -> listOf("2000::" to 3) // all global unicast IPv6
+        else -> listOf("::" to 0)
+    }
+    return VpnRoutePlan(ipv4, ipv6Routes)
+}
+
+/**
+ * SaeidPG: which apps the VPN covers. By default only our own package
+ * ([selfPackageName], com.saeid.saeidpg) is excluded so the core's own sockets
+ * do not loop back into the TUN, while every other app stays inside the tunnel.
+ * With per-app proxy on: in bypass mode the selected apps (plus self) are
+ * excluded; in proxy mode only the selected apps (self excluded) are carried.
+ */
+internal data class VpnAppPolicy(
+    val allowed: List<String>,
+    val disallowed: List<String>,
+)
+
+internal fun vpnAppPolicy(
+    selfPackageName: String,
+    perAppProxy: Boolean,
+    selectedApps: Set<String>?,
+    bypassApps: Boolean,
+): VpnAppPolicy {
+    if (!perAppProxy || selectedApps.isNullOrEmpty()) {
+        return VpnAppPolicy(allowed = emptyList(), disallowed = listOf(selfPackageName))
+    }
+    val apps = selectedApps.toMutableSet()
+    if (bypassApps) apps.add(selfPackageName) else apps.remove(selfPackageName)
+    return if (bypassApps) {
+        VpnAppPolicy(allowed = emptyList(), disallowed = apps.toList())
+    } else {
+        VpnAppPolicy(allowed = apps.toList(), disallowed = listOf(selfPackageName))
+    }
 }

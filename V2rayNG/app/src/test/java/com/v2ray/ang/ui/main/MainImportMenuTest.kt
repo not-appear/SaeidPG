@@ -11,7 +11,7 @@ class MainImportMenuTest {
 
     @Test
     fun tvMoreMenuLeavesRestartToTheToolbarAndOmitsDeleteAll() {
-        assertEquals(listOf(MainMoreMenuAction.RestartService, MainMoreMenuAction.DeleteAll, MainMoreMenuAction.UpdateSubscriptionsMore),
+        assertEquals(listOf(MainMoreMenuAction.RestartService, MainMoreMenuAction.DeleteAll, MainMoreMenuAction.Diagnostics, MainMoreMenuAction.SpeedTest, MainMoreMenuAction.UpdateSubscriptionsMore),
             MainMoreMenuAction.entries - tvMoreMenuActions.toSet())
     }
 
@@ -45,6 +45,8 @@ class MainImportMenuTest {
     fun complexMoreMenuRetainsManagementActions() {
         val expected = listOf(
             ServerMenuAction.ShareFullContent,
+            ServerMenuAction.SpeedTest,
+            ServerMenuAction.SpeedTestHistory,
             ServerMenuAction.Edit,
             ServerMenuAction.Delete,
         )

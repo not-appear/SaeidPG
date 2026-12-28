@@ -59,7 +59,7 @@ import com.v2ray.ang.ui.tv.compose.dpadTopBarFocusNavigation
 import com.v2ray.ang.ui.tv.compose.dpadVerticalFocusNavigation
 import com.v2ray.ang.ui.tv.compose.rememberTvTextFieldState
 
-internal val tvMoreMenuActions = MainMoreMenuAction.entries - setOf(MainMoreMenuAction.RestartService, MainMoreMenuAction.DeleteAll, MainMoreMenuAction.UpdateSubscriptionsMore)
+internal val tvMoreMenuActions = MainMoreMenuAction.entries - setOf(MainMoreMenuAction.RestartService, MainMoreMenuAction.DeleteAll, MainMoreMenuAction.UpdateSubscriptionsMore, MainMoreMenuAction.Diagnostics, MainMoreMenuAction.SpeedTest)
 
 internal enum class TvToolbarAction {
     Start, Test, Search, Add, Restart, More;
@@ -89,7 +89,8 @@ internal fun TvMainTopBar(
     onOpenDrawer: () -> Unit,
     onMoveDown: () -> Boolean,
     onAction: (MainAction) -> Unit,
-    onBulkDelete: (TvBulkDeleteTarget) -> Unit
+    onBulkDelete: (TvBulkDeleteTarget) -> Unit,
+    onUpdateSubscriptions: () -> Unit
 ) {
     val statusBarHeight = WindowInsets.statusBars.asPaddingValues().calculateTopPadding()
     val navBarHeight = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
@@ -212,7 +213,7 @@ internal fun TvMainTopBar(
                                     painterResource(R.drawable.ic_more_vert_24dp), stringResource(R.string.action_more), focus
                                 ) { close ->
                                     tvMoreMenuActions.forEach { item ->
-                                        TvMenuItem(item.labelRes) { close(); item.dispatch(onAction, onBulkDelete) }
+                                        TvMenuItem(item.labelRes) { close(); item.dispatch(onAction, onBulkDelete, onUpdateSubscriptions) }
                                     }
                                     TvMenuItem(R.string.action_exit) { close(); onAction(MainAction.Exit) }
                                 }
@@ -245,7 +246,11 @@ private fun TvMenuItem(labelRes: Int, onClick: () -> Unit) {
     )
 }
 
-private fun MainMoreMenuAction.dispatch(onAction: (MainAction) -> Unit, onBulkDelete: (TvBulkDeleteTarget) -> Unit) {
+private fun MainMoreMenuAction.dispatch(
+    onAction: (MainAction) -> Unit,
+    onBulkDelete: (TvBulkDeleteTarget) -> Unit,
+    onUpdateSubscriptions: () -> Unit
+) {
     when (this) {
         MainMoreMenuAction.RestartService, MainMoreMenuAction.DeleteAll, MainMoreMenuAction.UpdateSubscriptionsMore -> Unit // Not shown in the TV menu.
         MainMoreMenuAction.DeleteDuplicate -> onBulkDelete(TvBulkDeleteTarget.Duplicate)
@@ -253,8 +258,13 @@ private fun MainMoreMenuAction.dispatch(onAction: (MainAction) -> Unit, onBulkDe
         MainMoreMenuAction.ExportAll -> onAction(MainAction.ExportAll)
         MainMoreMenuAction.LocateSelected -> onAction(MainAction.LocateSelectedServer)
         MainMoreMenuAction.SortByTestResults -> onAction(MainAction.SortByTestResults)
+        MainMoreMenuAction.SortBySpeedScore -> onAction(MainAction.SortBySpeedScore)
         MainMoreMenuAction.TestAll -> onAction(MainAction.TestAllServers)
         MainMoreMenuAction.TestAllRealPing -> onAction(MainAction.TestRealAllServers)
-        MainMoreMenuAction.UpdateSubscriptions -> onAction(MainAction.UpdateSubscriptions)
+        MainMoreMenuAction.UpdateSubscriptions -> onUpdateSubscriptions()
+        MainMoreMenuAction.SmartSelect -> onAction(MainAction.SmartSelect)
+        MainMoreMenuAction.IranPresetToggle -> onAction(MainAction.ToggleIranPreset)
+        MainMoreMenuAction.Diagnostics -> Unit // Not shown in the TV menu.
+        MainMoreMenuAction.SpeedTest -> Unit // Not shown in the TV menu.
     }
 }

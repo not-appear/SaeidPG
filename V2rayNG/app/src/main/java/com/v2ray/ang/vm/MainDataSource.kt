@@ -30,9 +30,33 @@ interface MainDataSource : Closeable {
     fun getStringArray(resId: Int): List<String>
 
     fun getSubscriptions(): List<SubscriptionCache>
+
+    /** SaeidPG: categories hidden from the top tabs; their subscriptions get no tab. */
+    fun getHiddenSubscriptionCategories(): List<String> = emptyList()
+
+    /** SaeidPG: the created categories in the user's order; that order drives the top tab order. */
+    fun getSubscriptionCategories(): List<String> = emptyList()
     fun getSubscriptionItem(id: String): SubscriptionItem?
 
     fun getServerGuidList(groupId: String): List<String>
+
+    /** SaeidPG: stable tab count without loading the group's page; see GroupMapItem.serverCount. */
+    fun getServerCount(groupId: String): Int = 0
+
+    /** SaeidPG: the Favorites tab's name, as the app's language has it. */
+    fun getFavoritesGroupName(): String = "Favorites"
+
+    /** SaeidPG: the favorite configs' guids in starred order, re-matched after an update; see Favorites. */
+    fun getFavoriteGuids(): List<String> = emptyList()
+
+    /** SaeidPG: stars or unstars the config [guid] names; false when the storage refused it. */
+    fun setFavorite(guid: String, favorite: Boolean): Boolean = false
+
+    /** SaeidPG: unstars every favorite, configs untouched; how many entries went. */
+    fun clearFavorites(): Int = 0
+
+    /** SaeidPG: orders the favorites by measured delay, fastest first. */
+    fun sortFavoritesByTestResults() = Unit
     fun decodeServerConfig(guid: String): ProfileItem?
     fun decodeAffiliationInfo(guid: String): ServerAffiliationInfo?
 
@@ -49,7 +73,12 @@ interface MainDataSource : Closeable {
     fun removeInvalidServersInGroup(groupId: String): Int
 
     fun clearAllTestDelayResults(guids: List<String>)
+    // SaeidPG: stores one server's measured delay, the same value the test service
+    // persists for its results, so a later group read shows it.
+    fun recordServerTestDelay(guid: String, delayMillis: Long)
     fun sortByTestResultsForSub(subId: String)
+    fun sortBySpeedScoreForSub(subId: String) = Unit
+    fun sortFavoritesBySpeedScore() = Unit
     fun getSubsList(): List<String>
 
     suspend fun importBatchConfig(

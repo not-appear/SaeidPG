@@ -28,6 +28,12 @@
         android:name="android.permission.QUERY_ALL_PACKAGES"
         tools:ignore="PackageVisibilityPolicy,QueryAllPackagesPermission" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <!-- SaeidPG: SSID hash for per-network smart-select memory; normal permission. -->
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <!-- SaeidPG: only requested from the speed-test screen, with an
+         explanation, so a result can record the Wi-Fi name (SSID);
+         Android treats the SSID as location information. -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.CHANGE_NETWORK_STATE" />
     <uses-permission android:name="android.permission.ACCESS_LOCAL_NETWORK" />
     <uses-permission android:name="android.permission.INTERNET" />
@@ -40,6 +46,8 @@
     <!-- <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" /> -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- SaeidPG in-app update: download the new APK in-app and hand it to the system installer. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <application
         android:name=".AngApplication"
@@ -180,6 +188,15 @@
         <activity
             android:name=".ui.tv.logcat.TvLogcatActivity"
             android:windowSoftInputMode="stateUnchanged|adjustResize"
+            android:exported="false" />
+        <activity
+            android:name=".ui.mobile.DiagnosticsActivity"
+            android:exported="false" />
+        <!-- SaeidPG: configChanges keeps a running speed test alive across
+             rotation instead of recreating the activity and cancelling it. -->
+        <activity
+            android:name=".ui.mobile.SpeedTestActivity"
+            android:configChanges="orientation|screenSize|screenLayout|keyboardHidden"
             android:exported="false" />
         <activity
             android:name=".ui.mobile.RoutingSettingActivity"
@@ -381,7 +398,7 @@
             android:name=".service.QSTileService"
             android:exported="true"
             android:foregroundServiceType="specialUse"
-            android:icon="@drawable/ic_stat_name"
+            android:icon="@drawable/ic_stat_saeidpg"
             android:label="@string/app_tile_name"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE"
             android:process=":daemon">

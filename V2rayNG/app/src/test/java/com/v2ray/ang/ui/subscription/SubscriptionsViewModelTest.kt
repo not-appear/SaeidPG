@@ -86,6 +86,68 @@ class SubscriptionsViewModelTest {
             return true
         }
 
+        var categories: List<String> = emptyList()
+
+        override suspend fun loadCategories(): List<String> = categories
+
+        override suspend fun setSubscriptionCategory(subId: String, category: String?): Boolean =
+            write("category $subId $category") {
+                if (category != null && category !in categories) categories = categories + category
+                stored = stored.map {
+                    if (it.guid == subId) it.copy(subscription = it.subscription.copy(category = category)) else it
+                }
+            }
+
+        override suspend fun createCategory(name: String): Boolean = write("createCategory $name") {
+            if (name !in categories) categories = categories + name
+        }
+
+        override suspend fun saveCategoryOrder(categories: List<String>): Boolean =
+            write("categoryOrder ${categories.joinToString(",")}") { this.categories = categories }
+
+        var hiddenCategories: List<String> = emptyList()
+
+        override suspend fun loadHiddenCategories(): List<String> = hiddenCategories
+
+        override suspend fun setCategoryHidden(name: String, hidden: Boolean): Boolean =
+            write("categoryHidden $name $hidden") {
+                hiddenCategories = if (hidden) hiddenCategories + name else hiddenCategories - name
+                // As the real storage: hiding collapses the section, showing expands it.
+                collapsedCategories = if (hidden) {
+                    if (name in collapsedCategories) collapsedCategories else collapsedCategories + name
+                } else collapsedCategories - name
+            }
+
+        var collapsedCategories: List<String> = emptyList()
+
+        override suspend fun loadCollapsedCategories(): List<String> = collapsedCategories
+
+        override suspend fun setCategoryCollapsed(name: String?, collapsed: Boolean): Boolean =
+            write("categoryCollapsed $name $collapsed") {
+                val key = name ?: ""
+                collapsedCategories = if (collapsed) {
+                    if (key in collapsedCategories) collapsedCategories else collapsedCategories + key
+                } else collapsedCategories - key
+            }
+
+        override suspend fun renameCategory(old: String, new: String): Boolean = write("renameCategory $old $new") {
+            categories = categories.map { if (it == old) new else it }
+            hiddenCategories = hiddenCategories.map { if (it == old) new else it }
+            collapsedCategories = collapsedCategories.map { if (it == old) new else it }
+            stored = stored.map {
+                if (it.subscription.category == old) it.copy(subscription = it.subscription.copy(category = new)) else it
+            }
+        }
+
+        override suspend fun deleteCategory(name: String): Boolean = write("deleteCategory $name") {
+            categories = categories - name
+            hiddenCategories = hiddenCategories - name
+            collapsedCategories = collapsedCategories - name
+            stored = stored.map {
+                if (it.subscription.category == name) it.copy(subscription = it.subscription.copy(category = null)) else it
+            }
+        }
+
         override suspend fun loadSubscriptions(): List<SubscriptionCache> {
             loads++
             loadGate?.await()
@@ -398,7 +460,7 @@ class SubscriptionsViewModelTest {
     }
 
     @Test
-    fun aDeleteOrAMoveStoredWhileTheScreenIsOutOfSightIsToldToTheMainScreenOnceTheLastWriteIsDone() {
+    fun aDeleteOrAMoveStoredIsToldToTheMainScreenOnceTheLastWriteIsDone() {
         val viewModel = viewModel()
         viewModel.reload()
         val gate = CompletableDeferred<Unit>()
@@ -407,7 +469,6 @@ class SubscriptionsViewModelTest {
         viewModel.remove("a")
         viewModel.moveById("c", "b")
         viewModel.setEnabled("b", false)
-        viewModel.onScreenHidden()
         assertEquals(0, source.announcements)
         gate.complete(Unit)
 
@@ -418,34 +479,33 @@ class SubscriptionsViewModelTest {
     }
 
     @Test
-    fun aWriteStoredOnceTheScreenIsInSightAgainIsLeftToItsReturn() {
+    fun aGroupChangeStoredWhileTheListIsStillOpenIsToldAtOnce() {
+        // SaeidPG: the main screen is told as soon as the write lands, not
+        // left to the list's return — that return consumes its refresh flag
+        // whenever the list closes, which can be before a queued write lands,
+        // and then nothing would tell it the tabs changed.
         val viewModel = viewModel()
         viewModel.reload()
         val gate = CompletableDeferred<Unit>()
         source.writeGate = gate
 
         viewModel.remove("a")
-        viewModel.onScreenHidden()
-        viewModel.onScreenShown()
+        assertEquals(0, source.announcements)
         gate.complete(Unit)
 
         assertEquals(listOf("delete a"), source.done)
-        assertEquals(0, source.announcements)
+        assertEquals(1, source.announcements)
     }
 
     @Test
-    fun nothingIsToldForWhatIsStoredWhileTheScreenIsOpenForASwitchOrForARefusal() {
+    fun nothingIsToldForASwitchOrForARefusal() {
         val viewModel = viewModel()
         viewModel.reload()
 
-        // Stored while the screen is open: its return reports it.
-        viewModel.remove("a")
-        viewModel.moveById("c", "b")
+        // A switch changes no group.
         val gate = CompletableDeferred<Unit>()
         source.writeGate = gate
-        // A switch changes no group.
         viewModel.setEnabled("b", false)
-        viewModel.onScreenHidden()
         gate.complete(Unit)
         assertEquals(0, source.announcements)
 
@@ -456,7 +516,6 @@ class SubscriptionsViewModelTest {
         source.writeGate = held
         source.refuseWrites = true
         refusal.remove("b")
-        refusal.onScreenHidden()
         held.complete(Unit)
         assertEquals(0, source.announcements)
     }
@@ -593,5 +652,194 @@ class SubscriptionsViewModelTest {
         gate.complete(Unit)
 
         assertEquals(SubscriptionUpdateOptions(), stored.await())
+    }
+
+    @Test
+    fun categoriesAreAssignedCreatedRenamedAndDeletedWithoutDeletingSubscriptions() {
+        val viewModel = viewModel()
+        viewModel.reload()
+
+        viewModel.setCategory("a", "Cloudflare Subs")
+        assertEquals(listOf("Cloudflare Subs"), viewModel.categoriesFlow.value)
+        assertEquals("Cloudflare Subs", viewModel.subsFlow.value.first { it.guid == "a" }.subscription.category)
+        assertEquals("Cloudflare Subs", source.stored.first { it.guid == "a" }.subscription.category)
+
+        viewModel.createCategory("My Host")
+        viewModel.setCategory("b", "My Host")
+        viewModel.renameCategory("My Host", "My Server")
+        assertEquals(listOf("Cloudflare Subs", "My Server"), viewModel.categoriesFlow.value)
+        assertEquals("My Server", source.stored.first { it.guid == "b" }.subscription.category)
+
+        viewModel.deleteCategory("Cloudflare Subs")
+        assertEquals(listOf("My Server"), viewModel.categoriesFlow.value)
+        // The subscription stays, uncategorized.
+        assertEquals(listOf("a", "b", "c"), viewModel.shown())
+        assertEquals(null, source.stored.first { it.guid == "a" }.subscription.category)
+    }
+
+    @Test
+    fun categoriesMoveUpAndDownAndTheOrderIsStored() {
+        source.categories = listOf("Cloudflare Subs", "My Host", "Free Subs")
+        val viewModel = viewModel()
+        viewModel.reload()
+
+        viewModel.moveCategory("Free Subs", -1)
+        assertEquals(listOf("Cloudflare Subs", "Free Subs", "My Host"), viewModel.categoriesFlow.value)
+        assertEquals(listOf("Cloudflare Subs", "Free Subs", "My Host"), source.categories)
+
+        viewModel.moveCategory("Cloudflare Subs", 1)
+        assertEquals(listOf("Free Subs", "Cloudflare Subs", "My Host"), source.categories)
+
+        // At either end nothing is stored again.
+        val writes = source.done.size
+        viewModel.moveCategory("Free Subs", -1)
+        viewModel.moveCategory("My Host", 1)
+        assertEquals(writes, source.done.size)
+        assertEquals(listOf("Free Subs", "Cloudflare Subs", "My Host"), viewModel.categoriesFlow.value)
+    }
+
+    @Test
+    fun aSubscriptionMovesWithinItsCategoryOnly() {
+        source.categories = listOf("Cloudflare Subs", "My Host")
+        source.stored = listOf(
+            SubscriptionCache("a", SubscriptionItem(remarks = "Alpha", category = "Cloudflare Subs")),
+            SubscriptionCache("b", SubscriptionItem(remarks = "Beta", category = "My Host")),
+            SubscriptionCache("c", SubscriptionItem(remarks = "Gamma", category = "Cloudflare Subs")),
+        )
+        val viewModel = viewModel()
+        viewModel.reload()
+
+        // Onto another category's subscription: nothing moves, nothing is stored.
+        viewModel.moveById("c", "b")
+        assertEquals(listOf("a", "b", "c"), viewModel.shown())
+        assertTrue(source.done.isEmpty())
+
+        // Within the category (the shown neighbour, past the other category's row): stored.
+        viewModel.moveById("c", "a")
+        assertEquals(listOf("c", "a", "b"), viewModel.shown())
+        assertEquals(listOf("c", "a", "b"), source.stored.map { it.guid })
+        assertEquals(listOf("move c a"), source.done)
+    }
+
+    @Test
+    fun aSubscriptionMovesToTheTopAndBottomOfItsCategoryOnly() {
+        source.categories = listOf("Cloudflare Subs", "My Host")
+        source.stored = listOf(
+            SubscriptionCache("a", SubscriptionItem(remarks = "Alpha", category = "Cloudflare Subs")),
+            SubscriptionCache("b", SubscriptionItem(remarks = "Beta", category = "My Host")),
+            SubscriptionCache("c", SubscriptionItem(remarks = "Gamma", category = "Cloudflare Subs")),
+            SubscriptionCache("d", SubscriptionItem(remarks = "Delta", category = "Cloudflare Subs")),
+            SubscriptionCache("e", SubscriptionItem(remarks = "Epsilon")),
+            SubscriptionCache("f", SubscriptionItem(remarks = "Zeta")),
+        )
+        val viewModel = viewModel()
+        viewModel.reload()
+
+        // Bottom of Cloudflare Subs: past c and d, the other rows untouched.
+        viewModel.moveWithinCategoryToEdge("a", top = false)
+        assertEquals(listOf("b", "c", "d", "a", "e", "f"), viewModel.shown())
+        assertEquals(listOf("b", "c", "d", "a", "e", "f"), source.stored.map { it.guid })
+
+        // Top of Cloudflare Subs again, from the bottom: first among its
+        // category again (b, of another category, keeps its stored place).
+        viewModel.moveWithinCategoryToEdge("a", top = true)
+        assertEquals(listOf("b", "a", "c", "d", "e", "f"), viewModel.shown())
+        assertEquals(listOf("b", "a", "c", "d", "e", "f"), source.stored.map { it.guid })
+
+        // Already at that end, or alone in its category: nothing is stored.
+        val writes = source.done.size
+        viewModel.moveWithinCategoryToEdge("a", top = true)
+        viewModel.moveWithinCategoryToEdge("d", top = false)
+        viewModel.moveWithinCategoryToEdge("b", top = true)
+        viewModel.moveWithinCategoryToEdge("b", top = false)
+        viewModel.moveWithinCategoryToEdge("gone", top = true)
+        assertEquals(writes, source.done.size)
+        assertEquals(listOf("b", "a", "c", "d", "e", "f"), viewModel.shown())
+
+        // The uncategorized section is its own: top/bottom works among them.
+        viewModel.moveWithinCategoryToEdge("f", top = true)
+        assertEquals(listOf("b", "a", "c", "d", "f", "e"), viewModel.shown())
+        assertEquals(listOf("b", "a", "c", "d", "f", "e"), source.stored.map { it.guid })
+    }
+
+    @Test
+    fun aCategoryReorderOrAssignmentStoredIsToldToTheMainScreenWithoutWaitingForTheReturn() {
+        // SaeidPG: the category order is the tab order, so a reorder or a
+        // category change must reach the main screen as soon as it is stored,
+        // open list or closed, or the tabs keep the old order until restart.
+        source.categories = listOf("Cloudflare Subs", "My Host")
+        val viewModel = viewModel()
+        viewModel.reload()
+        val gate = CompletableDeferred<Unit>()
+        source.writeGate = gate
+
+        viewModel.moveCategory("My Host", -1)
+        viewModel.setCategory("a", "My Host")
+        assertEquals(0, source.announcements)
+        gate.complete(Unit)
+
+        assertEquals(listOf("My Host", "Cloudflare Subs"), source.categories)
+        assertEquals("My Host", source.stored.first { it.guid == "a" }.subscription.category)
+        assertEquals(1, source.announcements)
+    }
+
+    @Test
+    fun aCategoryIsHiddenAndShownAgainAndRenameAndDeleteFollowIt() {
+        source.categories = listOf("Cloudflare Subs", "Suspended CF Subs")
+        val viewModel = viewModel()
+        viewModel.reload()
+        assertTrue(viewModel.hiddenCategoriesFlow.value.isEmpty())
+
+        viewModel.setCategoryHidden("Suspended CF Subs", hidden = true)
+        assertEquals(listOf("Suspended CF Subs"), viewModel.hiddenCategoriesFlow.value)
+        assertEquals(listOf("Suspended CF Subs"), source.hiddenCategories)
+        // Its subscriptions stay in this list.
+        assertEquals(listOf("a", "b", "c"), viewModel.shown())
+
+        // Renaming a hidden category keeps it hidden under the new name.
+        viewModel.renameCategory("Suspended CF Subs", "Suspended")
+        assertEquals(listOf("Suspended"), viewModel.hiddenCategoriesFlow.value)
+        assertEquals(listOf("Suspended"), source.hiddenCategories)
+
+        viewModel.setCategoryHidden("Suspended", hidden = false)
+        assertTrue(viewModel.hiddenCategoriesFlow.value.isEmpty())
+        assertTrue(source.hiddenCategories.isEmpty())
+
+        // Deleting a hidden category forgets the hidden state with it.
+        viewModel.setCategoryHidden("Cloudflare Subs", hidden = true)
+        viewModel.deleteCategory("Cloudflare Subs")
+        assertTrue(viewModel.hiddenCategoriesFlow.value.isEmpty())
+        assertTrue(source.hiddenCategories.isEmpty())
+    }
+
+    @Test
+    fun collapsedCategoriesPersistAndHidingCollapsesTheSection() {
+        source.categories = listOf("Cloudflare Subs", "Free Subs")
+        source.collapsedCategories = listOf("Free Subs")
+        val viewModel = viewModel()
+        viewModel.reload()
+        // Read back as stored: the section starts collapsed on a fresh visit.
+        assertEquals(listOf("Free Subs"), viewModel.collapsedCategoriesFlow.value)
+
+        viewModel.setCategoryCollapsed("Cloudflare Subs", collapsed = true)
+        viewModel.setCategoryCollapsed(null, collapsed = true)
+        assertEquals(listOf("Free Subs", "Cloudflare Subs", ""), source.collapsedCategories)
+
+        viewModel.setCategoryCollapsed("Free Subs", collapsed = false)
+        assertEquals(listOf("Cloudflare Subs", ""), viewModel.collapsedCategoriesFlow.value)
+
+        // Hiding a category collapses its section here too; showing it expands it again.
+        viewModel.setCategoryHidden("Free Subs", hidden = true)
+        assertEquals(listOf("Cloudflare Subs", "", "Free Subs"), viewModel.collapsedCategoriesFlow.value)
+        assertEquals(viewModel.collapsedCategoriesFlow.value, source.collapsedCategories)
+        viewModel.setCategoryHidden("Free Subs", hidden = false)
+        assertEquals(listOf("Cloudflare Subs", ""), source.collapsedCategories)
+
+        // Rename and delete carry the collapsed state with the category.
+        viewModel.renameCategory("Cloudflare Subs", "CF")
+        assertEquals(listOf("CF", ""), source.collapsedCategories)
+        viewModel.deleteCategory("CF")
+        assertEquals(listOf(""), source.collapsedCategories)
+        assertEquals(listOf(""), viewModel.collapsedCategoriesFlow.value)
     }
 }

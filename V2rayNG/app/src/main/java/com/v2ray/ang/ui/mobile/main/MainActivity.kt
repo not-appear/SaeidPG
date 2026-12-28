@@ -127,6 +127,7 @@ open class MainActivity : HelperBaseComponentActivity() {
         super.onStart()
         // The service can have gone away while the screen was not shown, without a word if its process died.
         mainViewModel.onAction(MainAction.RefreshServiceState)
+        mainViewModel.refreshSpeedTestBadges()
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -172,6 +173,32 @@ open class MainActivity : HelperBaseComponentActivity() {
                 finishAndRemoveTask()
             }
 
+            is MainAction.SpeedTestServer -> settingsActivityLauncher.launch(
+                Intent(this, com.v2ray.ang.ui.mobile.SpeedTestActivity::class.java)
+                    .putExtra(
+                        com.v2ray.ang.ui.mobile.SpeedTestActivity.EXTRA_GROUP_ID,
+                        mainViewModel.uiState.value.selectedGroupId
+                    )
+                    .putExtra(
+                        com.v2ray.ang.ui.mobile.SpeedTestActivity.EXTRA_GUID,
+                        action.guid
+                    )
+            )
+            is MainAction.SpeedTestHistoryServer -> settingsActivityLauncher.launch(
+                Intent(this, com.v2ray.ang.ui.mobile.SpeedTestActivity::class.java)
+                    .putExtra(
+                        com.v2ray.ang.ui.mobile.SpeedTestActivity.EXTRA_GROUP_ID,
+                        mainViewModel.uiState.value.selectedGroupId
+                    )
+                    .putExtra(
+                        com.v2ray.ang.ui.mobile.SpeedTestActivity.EXTRA_GUID,
+                        action.guid
+                    )
+                    .putExtra(
+                        com.v2ray.ang.ui.mobile.SpeedTestActivity.EXTRA_HISTORY_GUID,
+                        action.guid
+                    )
+            )
             is MainAction.SelectServer -> setSelectServer(action.guid)
             is MainAction.EditServer -> editServer(action.guid, action.profile)
             is MainAction.CopyDonationAddress -> copyDonationAddress(action.address)
@@ -194,6 +221,18 @@ open class MainActivity : HelperBaseComponentActivity() {
             MainDestination.UserAssets -> Intent(this, UserAssetActivity::class.java)
             MainDestination.Settings -> Intent(this, SettingsActivity::class.java)
             MainDestination.Logcat -> Intent(this, LogcatActivity::class.java)
+            MainDestination.Diagnostics -> Intent(this, com.v2ray.ang.ui.mobile.DiagnosticsActivity::class.java)
+            // SaeidPG: the speed test starts from the group and config on
+            // screen, so testing what he is looking at is one tap.
+            MainDestination.SpeedTest -> Intent(
+                this, com.v2ray.ang.ui.mobile.SpeedTestActivity::class.java
+            ).putExtra(
+                com.v2ray.ang.ui.mobile.SpeedTestActivity.EXTRA_GROUP_ID,
+                mainViewModel.uiState.value.selectedGroupId
+            ).putExtra(
+                com.v2ray.ang.ui.mobile.SpeedTestActivity.EXTRA_GUID,
+                mainViewModel.uiState.value.selectedGuid
+            )
             MainDestination.CheckUpdate -> Intent(this, CheckUpdateActivity::class.java)
             MainDestination.BackupRestore -> Intent(this, BackupActivity::class.java)
             MainDestination.About -> Intent(this, AboutActivity::class.java)
@@ -228,6 +267,11 @@ open class MainActivity : HelperBaseComponentActivity() {
     private fun handleLayoutTestClick() {
         if (mainViewModel.uiState.value.isRunning) {
             mainViewModel.testCurrentServerRealPing()
+        } else {
+            // SaeidPG: the iOS connection bar's ping pill must test the current server
+            // even while disconnected — the real-ping path above only runs through the
+            // running service and silently does nothing otherwise.
+            mainViewModel.testSelectedServerDelay()
         }
     }
 
@@ -242,6 +286,13 @@ open class MainActivity : HelperBaseComponentActivity() {
         }
         LauncherManager.startService(this)
     }
+
+    // SaeidPG: the subscription a config created or edited from the main
+    // screen belongs to; the virtual Favorites group holds no configs, so
+    // from there it is the default group, as from "All".
+    private fun editorSubscriptionId(): String =
+        mainViewModel.uiState.value.selectedGroupId
+            .takeIf { it != AppConfig.FAVORITES_GROUP_ID }.orEmpty()
 
     private fun importManually(createConfigType: Int) {
         val intent = when (createConfigType) {
@@ -261,7 +312,7 @@ open class MainActivity : HelperBaseComponentActivity() {
                 putExtra("createConfigType", createConfigType)
             }
         }.apply {
-            putExtra("subscriptionId", mainViewModel.uiState.value.selectedGroupId)
+            putExtra("subscriptionId", editorSubscriptionId())
         }
         profileEditorLauncher.launch(intent)
     }
@@ -300,7 +351,7 @@ open class MainActivity : HelperBaseComponentActivity() {
             putExtra("guid", guid)
             putExtra("isRunning", mainViewModel.uiState.value.isRunning)
             putExtra("createConfigType", profile.configType.value)
-            putExtra("subscriptionId", mainViewModel.uiState.value.selectedGroupId)
+            putExtra("subscriptionId", editorSubscriptionId())
         }
         profileEditorLauncher.launch(intent)
     }

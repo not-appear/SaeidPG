@@ -154,6 +154,18 @@ class RealPingWorkerService(
             if (tcpTime <= -1L) {
                 return retFailure
             }
+            // SaeidPG: TCP answered, so a failed real request is the Silent Tunnel
+            // failure mode (reachable port, dead payload). Record it for smart
+            // auto-select; a success clears the record.
+            val delay = RealPingExecutionLimiter.run(config.configType) {
+                CoreNativeManager.measureOutboundDelay(configResult.content, SettingsManager.getDelayTestUrl(), batch)
+            }
+            if (delay < 0L) {
+                SettingsManager.recordSilentTunnelFailure(guid)
+            } else {
+                SettingsManager.clearSilentTunnelFailure(guid)
+            }
+            return delay
         }
 
         return RealPingExecutionLimiter.run(config.configType) {

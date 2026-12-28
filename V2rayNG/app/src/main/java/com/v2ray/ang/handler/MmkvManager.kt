@@ -12,6 +12,7 @@ import com.tencent.mmkv.MMKV
 import com.tencent.mmkv.MMKVHandler
 import com.tencent.mmkv.MMKVLogLevel
 import com.tencent.mmkv.MMKVRecoverStrategic
+import com.v2ray.ang.AppConfig
 import com.v2ray.ang.AppConfig.DEFAULT_SUBSCRIPTION_ID
 import com.v2ray.ang.AppConfig.PREF_IS_BOOTED
 import com.v2ray.ang.AppConfig.PREF_ROUTING_RULESET
@@ -371,27 +372,49 @@ object MmkvManager {
             } else {
                 decodeServerList(subscriptionId).toList()
             }
+            val replacedProfiles = replacedServers.associateWith(::decodeServerConfig)
+            // SaeidPG: a subscription update reuses matched GUIDs, preserving ping/speed history and,
+            // where the match identifies a manual edit, the stored profile itself; see ProfileReplacement.
+            val merged = if (append) {
+                ProfileReplacement.MergedProfiles(profiles, rawConfigs, emptySet())
+            } else {
+                ProfileReplacement.mergeReplacement(
+                    replacedProfiles = replacedProfiles,
+                    profiles = profiles,
+                    replacedRawConfigs = replacedServers.mapNotNull { guid ->
+                        if (replacedProfiles[guid]?.configType != EConfigType.CUSTOM) null
+                        else decodeServerRaw(guid)?.let { guid to it }
+                    }.toMap(),
+                    rawConfigs = rawConfigs,
+                )
+            }
+            val effectiveProfiles = merged.profiles
+            val effectiveRawConfigs = merged.rawConfigs
             val previousSelection = getSelectServer()
             val selectedProfile = if (!append &&
                 previousSelection != null &&
                 previousSelection in replacedServers
             ) {
-                decodeServerConfig(previousSelection)
+                replacedProfiles[previousSelection]
             } else {
                 null
             }
-            val replacementSelection = ProfileReplacement.findSelectedReplacement(
-                profiles = profiles,
-                currentSelection = previousSelection,
-                selectedProfile = selectedProfile,
-            )
+            val replacementSelection = if (previousSelection != null && previousSelection in effectiveProfiles) {
+                null // The selected GUID was reused; the stored selection already names it.
+            } else {
+                ProfileReplacement.findSelectedReplacement(
+                    profiles = effectiveProfiles,
+                    currentSelection = previousSelection,
+                    selectedProfile = selectedProfile,
+                )
+            }
 
-            profiles.forEach { (guid, profile) ->
+            effectiveProfiles.forEach { (guid, profile) ->
                 requireStorageWrite(
                     profileFullStorage.encode(guid, JsonUtil.toJson(profile)),
                     "Failed to save profile payload",
                 )
-                rawConfigs[guid]?.let { raw ->
+                effectiveRawConfigs[guid]?.let { raw ->
                     requireStorageWrite(
                         serverRawStorage.encode(guid, raw),
                         "Failed to save raw profile payload",
@@ -403,12 +426,12 @@ object MmkvManager {
                 decodeServerList(subscriptionId)
             } else {
                 ProfileReplacement.findKeptGroups(
-                    replacedProfiles = replacedServers.associateWith(::decodeServerConfig),
-                    profiles = profiles.values,
+                    replacedProfiles = replacedProfiles,
+                    profiles = effectiveProfiles.values,
                 ).toMutableList()
             }
             val indexedServers = serverList.toHashSet()
-            profiles.keys.forEach { guid ->
+            effectiveProfiles.keys.forEach { guid ->
                 if (indexedServers.add(guid)) {
                     serverList.add(0, guid)
                 }
@@ -423,6 +446,9 @@ object MmkvManager {
                     "Failed to update selected profile",
                 )
             }
+            // A reused GUID whose incoming profile has no raw payload must not keep the replaced raw payload.
+            merged.reusedGuids.filter { it !in effectiveRawConfigs }
+                .forEach { serverRawStorage.removeValueForKey(it) }
             if (replacedServers.isEmpty()) return@withProfileIndexLock
 
             val protectedServer = replacementSelection ?: previousSelection
@@ -475,6 +501,8 @@ object MmkvManager {
                 mainStorage.remove(KEY_SELECTED_SERVER)
             }
             removeProfilePayloads(listOf(guid))
+            // SaeidPG: a deleted config leaves Favorites with it.
+            removeFavoriteEntriesLocked { it.guid == guid }
             true
         }
     }
@@ -505,6 +533,8 @@ object MmkvManager {
                 mainStorage.remove(KEY_SELECTED_SERVER)
             }
             removeProfilePayloads(removed)
+            // SaeidPG: deleted configs leave Favorites with them.
+            removeFavoriteEntriesLocked { it.guid in removed }
             true
         }
     }
@@ -616,6 +646,8 @@ object MmkvManager {
         decodeSubscriptions().forEach { sub ->
             encodeServerList(mutableListOf(), sub.guid)
         }
+        // SaeidPG: no config left, no favorites left.
+        encodeFavoriteEntries(emptyList())
         return count
     }
 
@@ -855,6 +887,8 @@ object MmkvManager {
         }
         removeProfilePayloads(serverList)
         subStorage.remove(subid)
+        // SaeidPG: the subscription's favorites go with it.
+        removeFavoriteEntriesLocked { it.subscriptionId == subId }
         true
     }
 
@@ -933,6 +967,8 @@ object MmkvManager {
             return@withProfileIndexLock false
         }
         removeProfilePayloads(serverList)
+        // SaeidPG: the removed subscription's favorites go with it.
+        removeFavoriteEntriesLocked { it.subscriptionId == getSubscriptionId(subId) }
         false
     }
 
@@ -951,6 +987,423 @@ object MmkvManager {
         }
         true
     }
+
+    //region Subscription categories (SaeidPG, see SubscriptionCategories)
+
+    /**
+     * SaeidPG: the categories the user created, in the user's order, as stored in settings storage. The first read
+     * seeds the presets once (see [SubscriptionCategories.seed]) and remembers that it did, in the same storage,
+     * so backup/restore carries the seeded state and a deleted preset never comes back.
+     */
+    fun decodeSubscriptionCategories(): List<String> {
+        val stored = SubscriptionCategories.parse(decodeSettingsString(AppConfig.PREF_SUBSCRIPTION_CATEGORIES))
+        if (decodeSettingsBool(AppConfig.PREF_SUBSCRIPTION_CATEGORIES_SEEDED, false)) return stored
+        val seeded = SubscriptionCategories.seed(stored, seeded = false)
+        if (seeded != stored) encodeSubscriptionCategories(seeded)
+        if (!encodeSettings(AppConfig.PREF_SUBSCRIPTION_CATEGORIES_SEEDED, true)) {
+            LogUtil.e(TAG, "MmkvManager: the storage refused the subscription categories seeded mark")
+        }
+        return seeded
+    }
+
+    /**
+     * SaeidPG: stores [categories] as the created categories; whether the storage took it, a refusal logged.
+     * Called under the profile index lock.
+     */
+    private fun encodeSubscriptionCategories(categories: List<String>): Boolean =
+        encodeSettings(AppConfig.PREF_SUBSCRIPTION_CATEGORIES, SubscriptionCategories.serialize(categories)).also { taken ->
+            if (!taken) LogUtil.e(TAG, "MmkvManager: the storage refused the subscription categories")
+        }
+
+    /**
+     * SaeidPG: rewrites every stored subscription whose category [matches], setting its category to [category]
+     * (null = uncategorized), on it as stored then, under the profile index lock. All or nothing: a refused write
+     * puts the ones already rewritten back as they were stored, which, refused too, is logged. The keys rewritten,
+     * or null when the storage refused it. A payload that cannot be read is left as it is.
+     */
+    private fun rewriteSubscriptionCategories(matches: (String?) -> Boolean, category: String?): List<String>? {
+        val rewritten = mutableListOf<Pair<String, String>>()
+        for (subId in decodeSubsList()) {
+            val json = subStorage.decodeString(subId) ?: continue
+            val item = JsonUtil.fromJsonSafe(json, SubscriptionItem::class.java) ?: continue
+            if (!matches(SubscriptionCategories.normalize(item.category))) continue
+            item.category = category
+            if (!subStorage.encode(subId, JsonUtil.toJson(item))) {
+                LogUtil.e(TAG, "MmkvManager: the storage refused subscription $subId with its category changed")
+                for ((id, previous) in rewritten) {
+                    if (!subStorage.encode(id, previous)) {
+                        LogUtil.e(TAG, "MmkvManager: the storage refused subscription $id back as it was stored")
+                    }
+                }
+                return null
+            }
+            rewritten += subId to json
+        }
+        return rewritten.map { it.first }
+    }
+
+    /** SaeidPG: puts exactly the subscriptions [subIds] names back into [category], as stored then; a refusal is logged. */
+    private fun restoreSubscriptionCategories(subIds: List<String>, category: String?) {
+        for (subId in subIds) {
+            val json = subStorage.decodeString(subId) ?: continue
+            val item = JsonUtil.fromJsonSafe(json, SubscriptionItem::class.java) ?: continue
+            item.category = category
+            if (!subStorage.encode(subId, JsonUtil.toJson(item))) {
+                LogUtil.e(TAG, "MmkvManager: the storage refused subscription $subId with its category restored")
+            }
+        }
+    }
+
+    /**
+     * SaeidPG: puts the subscription [subId] names into [category] (null or blank = uncategorized), as stored then,
+     * creating the category first when it is new; nothing when the subscription is gone. False, with nothing
+     * written, when the storage refused it.
+     */
+    fun trySetSubscriptionCategory(subId: String, category: String?): Boolean = withProfileIndexLock {
+        val normalized = SubscriptionCategories.normalize(category)
+        val categories = decodeSubscriptionCategories()
+        val created = normalized != null && !SubscriptionCategories.contains(categories, normalized)
+        if (created && !encodeSubscriptionCategories(categories + normalized)) return@withProfileIndexLock false
+        // The spelling already created wins over a differently cased one.
+        val stored = normalized?.let { name -> categories.firstOrNull { it.equals(name, ignoreCase = true) } ?: name }
+        val taken = changeStoredSubscription(subId, "with its category", newIfUnreadable = true) { item ->
+            (item.category != stored).also { changed -> if (changed) item.category = stored }
+        } ?: true
+        if (!taken && created && !encodeSubscriptionCategories(categories)) {
+            LogUtil.e(TAG, "MmkvManager: the storage refused the subscription categories back as they were")
+        }
+        taken
+    }
+
+    /**
+     * SaeidPG: stores [categories] as the created categories in that order — a category reorder.
+     * Names are normalized and de-duplicated as [SubscriptionCategories.parse] reads them, so what
+     * is stored is exactly what a later read (or a backup/restore of the whole settings store)
+     * gives back. False, with nothing written, when the storage refused it.
+     */
+    fun trySaveSubscriptionCategoryOrder(categories: List<String>): Boolean = withProfileIndexLock {
+        // Read first, so a first reorder still seeds the presets and marks them seeded.
+        decodeSubscriptionCategories()
+        encodeSubscriptionCategories(SubscriptionCategories.parse(SubscriptionCategories.serialize(categories)))
+    }
+
+    /** SaeidPG: the categories hidden from the main screen's top tabs, as stored in settings storage. */
+    fun decodeHiddenSubscriptionCategories(): List<String> =
+        SubscriptionCategories.parse(decodeSettingsString(AppConfig.PREF_HIDDEN_SUBSCRIPTION_CATEGORIES))
+
+    /** SaeidPG: stores [hidden] as the hidden categories; whether the storage took it, a refusal logged. */
+    private fun encodeHiddenSubscriptionCategories(hidden: List<String>): Boolean =
+        encodeSettings(
+            AppConfig.PREF_HIDDEN_SUBSCRIPTION_CATEGORIES,
+            SubscriptionCategories.serialize(hidden)
+        ).also { taken ->
+            if (!taken) LogUtil.e(TAG, "MmkvManager: the storage refused the hidden subscription categories")
+        }
+
+    /**
+     * SaeidPG: hides the category [name] from the main screen's top tabs, or shows it again.
+     * Display only: its subscriptions, their profiles, and a selected config among them are
+     * untouched. False, with nothing written, when the storage refused it.
+     */
+    fun trySetSubscriptionCategoryHidden(name: String, hidden: Boolean): Boolean = withProfileIndexLock {
+        val current = decodeHiddenSubscriptionCategories()
+        val updated = SubscriptionCategories.withHidden(current, name, hidden)
+        if (updated != current && !encodeHiddenSubscriptionCategories(updated)) {
+            return@withProfileIndexLock false
+        }
+        // Hiding a category also collapses it in the subscription list, showing it expands
+        // it again; either can still be changed by hand afterwards.
+        val collapsed = decodeCollapsedSubscriptionCategories()
+        val collapsedUpdated = SubscriptionCategories.withCollapsed(collapsed, name, collapse = hidden)
+        if (collapsedUpdated == collapsed || encodeCollapsedSubscriptionCategories(collapsedUpdated)) {
+            return@withProfileIndexLock true
+        }
+        if (updated != current && !encodeHiddenSubscriptionCategories(current)) {
+            LogUtil.e(TAG, "MmkvManager: the storage refused the hidden subscription categories back as they were")
+        }
+        false
+    }
+
+    /** SaeidPG: the categories collapsed in the subscription list ("" = uncategorized), as stored. */
+    fun decodeCollapsedSubscriptionCategories(): List<String> =
+        SubscriptionCategories.parseCollapsed(
+            decodeSettingsString(AppConfig.PREF_COLLAPSED_SUBSCRIPTION_CATEGORIES)
+        )
+
+    /** SaeidPG: stores [collapsed] as the collapsed categories; whether the storage took it. */
+    private fun encodeCollapsedSubscriptionCategories(collapsed: List<String>): Boolean =
+        encodeSettings(
+            AppConfig.PREF_COLLAPSED_SUBSCRIPTION_CATEGORIES,
+            SubscriptionCategories.serialize(collapsed)
+        ).also { taken ->
+            if (!taken) LogUtil.e(TAG, "MmkvManager: the storage refused the collapsed subscription categories")
+        }
+
+    /**
+     * SaeidPG: collapses the category [name] in the subscription list, or expands it
+     * (null = the uncategorized section). Persisted, so it survives leaving the list and
+     * restarting the app, and rides in backup/restore with the settings store.
+     */
+    fun trySetSubscriptionCategoryCollapsed(name: String?, collapsed: Boolean): Boolean =
+        withProfileIndexLock {
+            val current = decodeCollapsedSubscriptionCategories()
+            val updated = SubscriptionCategories.withCollapsed(current, name, collapsed)
+            updated == current || encodeCollapsedSubscriptionCategories(updated)
+        }
+
+    /**
+     * SaeidPG: every server guid but those of subscriptions in a hidden category, for the
+     * main screen's "All" tab, so hiding a category hides its configs there too. The full
+     * list ([decodeAllServerList]) is unchanged for the core, diagnostics, and tests.
+     */
+    fun decodeVisibleAllServerList(): MutableList<String> {
+        val hidden = decodeHiddenSubscriptionCategories()
+        if (hidden.isEmpty()) return decodeAllServerList()
+        val hiddenServers = decodeSubscriptions()
+            .filter { SubscriptionCategories.isHidden(hidden, it.subscription.category) }
+            .flatMapTo(HashSet()) { decodeServerList(it.guid) }
+        return decodeAllServerList().filterNotTo(mutableListOf()) { it in hiddenServers }
+    }
+
+    /** SaeidPG: creates the category [name] names, empty; one already there (ignoring case) is left as it is. */
+    fun tryCreateSubscriptionCategory(name: String): Boolean = withProfileIndexLock {
+        val categories = decodeSubscriptionCategories()
+        val added = SubscriptionCategories.add(categories, name)
+        added == categories || encodeSubscriptionCategories(added)
+    }
+
+    /**
+     * SaeidPG: renames the category [old] to [new] everywhere: the created list keeps its place, and every
+     * subscription in it follows. A blank [new], or one another category already has, changes nothing. False,
+     * with nothing written, when the storage refused it.
+     */
+    fun tryRenameSubscriptionCategory(old: String, new: String): Boolean = withProfileIndexLock {
+        val normalized = SubscriptionCategories.normalize(new) ?: return@withProfileIndexLock true
+        val categories = decodeSubscriptionCategories()
+        val renamed = SubscriptionCategories.rename(categories, old, normalized)
+        // Refused only when another created category already has the new name; a category found only on
+        // subscriptions (as a restored backup could hold) renames on them and joins the created list.
+        if (renamed == categories && normalized != old &&
+            SubscriptionCategories.contains(categories, normalized)
+        ) return@withProfileIndexLock true
+        val stored = if (old in renamed) renamed else SubscriptionCategories.add(renamed, normalized)
+        val hidden = decodeHiddenSubscriptionCategories()
+        val hiddenRenamed = hidden.map { if (SubscriptionCategories.same(it, old)) normalized else it }
+        val collapsed = decodeCollapsedSubscriptionCategories()
+        val collapsedRenamed = collapsed.map { if (SubscriptionCategories.same(it, old)) normalized else it }
+        val rewritten = rewriteSubscriptionCategories({ SubscriptionCategories.same(it, old) }, normalized) ?: return@withProfileIndexLock false
+        if (!encodeSubscriptionCategories(stored)) {
+            // The list refused the new name: the subscriptions go back to the old one.
+            restoreSubscriptionCategories(rewritten, old)
+            return@withProfileIndexLock false
+        }
+        val hiddenTaken = hiddenRenamed == hidden || encodeHiddenSubscriptionCategories(hiddenRenamed)
+        val collapsedTaken = hiddenTaken &&
+            (collapsedRenamed == collapsed || encodeCollapsedSubscriptionCategories(collapsedRenamed))
+        if (collapsedTaken) return@withProfileIndexLock true
+        // A name list refused the new name: everything goes back to the old one.
+        if (hiddenTaken && hiddenRenamed != hidden && !encodeHiddenSubscriptionCategories(hidden)) {
+            LogUtil.e(TAG, "MmkvManager: the storage refused the hidden subscription categories back as they were")
+        }
+        if (!encodeSubscriptionCategories(categories)) {
+            LogUtil.e(TAG, "MmkvManager: the storage refused the subscription categories back as they were")
+        }
+        restoreSubscriptionCategories(rewritten, old)
+        false
+    }
+
+    /**
+     * SaeidPG: deletes the category [name]: it leaves the created list and its subscriptions become
+     * uncategorized — no subscription is deleted. False, with nothing written, when the storage refused it.
+     */
+    fun tryDeleteSubscriptionCategory(name: String): Boolean = withProfileIndexLock {
+        val categories = decodeSubscriptionCategories()
+        val hidden = decodeHiddenSubscriptionCategories()
+        val collapsed = decodeCollapsedSubscriptionCategories()
+        val rewritten = rewriteSubscriptionCategories({ SubscriptionCategories.same(it, name) }, null) ?: return@withProfileIndexLock false
+        if (!encodeSubscriptionCategories(SubscriptionCategories.remove(categories, name))) {
+            restoreSubscriptionCategories(rewritten, name)
+            return@withProfileIndexLock false
+        }
+        val hiddenTaken = !SubscriptionCategories.isHidden(hidden, name) ||
+            encodeHiddenSubscriptionCategories(hidden.filterNot { SubscriptionCategories.same(it, name) })
+        val collapsedTaken = hiddenTaken &&
+            (!SubscriptionCategories.isCollapsed(collapsed, name) ||
+                encodeCollapsedSubscriptionCategories(collapsed.filterNot { SubscriptionCategories.same(it, name) }))
+        if (collapsedTaken) return@withProfileIndexLock true
+        // A name list refused: the category and its subscriptions go back as they were.
+        if (hiddenTaken && SubscriptionCategories.isHidden(hidden, name) && !encodeHiddenSubscriptionCategories(hidden)) {
+            LogUtil.e(TAG, "MmkvManager: the storage refused the hidden subscription categories back as they were")
+        }
+        if (!encodeSubscriptionCategories(categories)) {
+            LogUtil.e(TAG, "MmkvManager: the storage refused the subscription categories back as they were")
+        }
+        restoreSubscriptionCategories(rewritten, name)
+        false
+    }
+
+    //endregion
+
+    //region Favorites (SaeidPG, see Favorites)
+
+    /** SaeidPG: the stored favorite entries, as written; see [Favorites.parse]. */
+    private fun decodeFavoriteEntries(): List<Favorites.Entry> =
+        Favorites.parse(decodeSettingsString(AppConfig.PREF_FAVORITE_CONFIGS))
+
+    /** SaeidPG: stores [entries] as the favorites; whether the storage took it, a refusal logged. */
+    private fun encodeFavoriteEntries(entries: List<Favorites.Entry>): Boolean =
+        encodeSettings(AppConfig.PREF_FAVORITE_CONFIGS, Favorites.serialize(entries)).also { taken ->
+            if (!taken) LogUtil.e(TAG, "MmkvManager: the storage refused the favorite configs")
+        }
+
+    /** SaeidPG: drops the favorite entries [matches] names; a refusal is logged, resolve prunes later. */
+    private fun removeFavoriteEntriesLocked(matches: (Favorites.Entry) -> Boolean) {
+        val entries = decodeFavoriteEntries()
+        val kept = entries.filterNot(matches)
+        if (kept != entries) encodeFavoriteEntries(kept)
+    }
+
+    /**
+     * SaeidPG: the favorite entries as they now stand and the guids they
+     * resolve to, in starred order. An entry whose guid still exists keeps
+     * it, its fingerprint refreshed from the profile as stored (an edit
+     * since it was starred must not break the next re-match). An entry
+     * whose guid is gone — a subscription update replaced it — is
+     * re-matched within its subscription by [Favorites.match] and its guid
+     * rewritten; one matching nothing stays stored, unresolved, in case the
+     * config returns. An entry whose subscription itself is gone is
+     * dropped. Changes are written back. Called under the profile index lock.
+     */
+    private fun resolveFavoritesLocked(): Pair<List<Favorites.Entry>, List<String>> {
+        val entries = decodeFavoriteEntries()
+        if (entries.isEmpty()) return entries to emptyList()
+        // A subscription counts as present while its payload is stored, even
+        // if the id list is damaged; only a deleted subscription (payload
+        // gone) drops its favorites.
+        fun subscriptionExists(id: String): Boolean =
+            id == DEFAULT_SUBSCRIPTION_ID || subStorage.decodeString(id) != null
+        val claimed = mutableSetOf<String>()
+        val resolved = mutableListOf<String>()
+        val updated = mutableListOf<Favorites.Entry>()
+        // One subscription's candidates, read once however many favorites it holds.
+        val candidatesBySubscription = mutableMapOf<String, List<Pair<String, ProfileItem>>>()
+        val identityByGuid = mutableMapOf<String, String>()
+        fun identityOf(guid: String, profile: ProfileItem): String =
+            identityByGuid.getOrPut(guid) {
+                Favorites.identityOf(
+                    profile,
+                    if (profile.configType == EConfigType.CUSTOM) {
+                        decodeServerRaw(guid)
+                    } else {
+                        null
+                    }
+                )
+            }
+        fun entryOf(guid: String, profile: ProfileItem): Favorites.Entry =
+            Favorites.entryOf(guid, profile).copy(identity = identityOf(guid, profile))
+
+        for (entry in entries) {
+            val current = decodeServerConfig(entry.guid)
+            if (current != null && entry.guid !in claimed &&
+                Favorites.subscriptionIdOf(current) == entry.subscriptionId
+            ) {
+                claimed += entry.guid
+                resolved += entry.guid
+                updated += entryOf(entry.guid, current)
+                continue
+            }
+            if (!subscriptionExists(entry.subscriptionId)) continue // subscription deleted: drop
+            val candidates = candidatesBySubscription.getOrPut(entry.subscriptionId) {
+                decodeServerList(entry.subscriptionId).mapNotNull { guid ->
+                    decodeServerConfig(guid)?.let { guid to it }
+                }
+            }.filter { it.first !in claimed }
+            val matched = Favorites.match(entry, candidates, ::identityOf)
+            if (matched == null) {
+                updated += entry
+            } else {
+                val profile = candidates.first { it.first == matched }.second
+                claimed += matched
+                resolved += matched
+                updated += entryOf(matched, profile)
+            }
+        }
+        if (updated != entries) encodeFavoriteEntries(updated)
+        return updated to resolved
+    }
+
+    /**
+     * SaeidPG: the favorite configs' guids in starred order, re-matched
+     * after a subscription update replaced them, see [resolveFavoritesLocked].
+     * Unresolved entries (their config is absent for now) are left out.
+     */
+    fun decodeFavoriteGuids(): List<String> = withProfileIndexLock {
+        resolveFavoritesLocked().second
+    }
+
+    /**
+     * SaeidPG: stars the config [guid] names, or unstars it. Starring
+     * appends it to the favorites in starred order, fingerprinted as stored
+     * now; one already starred keeps its place. False, with nothing
+     * written, when the config is gone or the storage refused it.
+     */
+    fun trySetFavorite(guid: String, favorite: Boolean): Boolean = withProfileIndexLock {
+        val (entries, _) = resolveFavoritesLocked()
+        if (!favorite) {
+            val kept = entries.filterNot { it.guid == guid }
+            return@withProfileIndexLock kept == entries || encodeFavoriteEntries(kept)
+        }
+        val profile = decodeServerConfig(guid) ?: return@withProfileIndexLock false
+        if (entries.any { it.guid == guid }) return@withProfileIndexLock true
+        val raw = if (profile.configType == EConfigType.CUSTOM) {
+            decodeServerRaw(guid)
+        } else {
+            null
+        }
+        encodeFavoriteEntries(entries + Favorites.entryOf(guid, profile, raw))
+    }
+
+    /** SaeidPG: unstars every favorite, the configs themselves untouched; how many entries went. */
+    fun tryClearFavorites(): Int = withProfileIndexLock {
+        val entries = decodeFavoriteEntries()
+        if (entries.isEmpty() || encodeFavoriteEntries(emptyList())) entries.size else 0
+    }
+
+    /**
+     * SaeidPG: orders the favorites by their measured delay, fastest first,
+     * untested/failed and unresolved entries last in their starred order.
+     * Only the entry order changes; no subscription list is touched.
+     */
+    fun trySortFavoritesByTestResults(): Boolean = withProfileIndexLock {
+        val (entries, resolved) = resolveFavoritesLocked()
+        val resolvedSet = resolved.toSet()
+        val sorted = entries.sortedBy { entry ->
+            if (entry.guid !in resolvedSet) {
+                Long.MAX_VALUE
+            } else {
+                val delay = decodeServerAffiliationInfo(entry.guid)?.testDelayMillis ?: 0L
+                if (delay <= 0L) Long.MAX_VALUE else delay
+            }
+        }
+        sorted == entries || encodeFavoriteEntries(sorted)
+    }
+
+    /**
+     * SaeidPG: orders the favorites by best speed-test score, highest
+     * first, untested last in starred order. Only entry order changes.
+     */
+    fun trySortFavoritesBySpeedScore(): Boolean = withProfileIndexLock {
+        val (entries, resolved) = resolveFavoritesLocked()
+        val resolvedSet = resolved.toSet()
+        val scores = ConfigSpeedTest.storedBestScores()
+        val sorted = entries.sortedBy { entry ->
+            if (entry.guid !in resolvedSet) Long.MAX_VALUE
+            else scores[entry.guid]?.let { -it.toLong() } ?: Long.MAX_VALUE
+        }
+        sorted == entries || encodeFavoriteEntries(sorted)
+    }
+
+    //endregion
 
     /**
      * Decodes the subscription.

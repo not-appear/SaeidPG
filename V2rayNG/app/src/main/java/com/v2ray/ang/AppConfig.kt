@@ -19,6 +19,9 @@ object AppConfig {
     // Default subscription ID for ungrouped servers
     const val DEFAULT_SUBSCRIPTION_ID = "__default_subscription__"
 
+    /** SaeidPG: the virtual Favorites group's id; never a stored subscription, see Favorites. */
+    const val FAVORITES_GROUP_ID = "__favorites__"
+
     /** Preferences mapped to MMKV storage. */
     const val PREF_SNIFFING_ENABLED = "pref_sniffing_enabled"
     const val PREF_ROUTE_ONLY_ENABLED = "pref_route_only_enabled"
@@ -109,6 +112,47 @@ object AppConfig {
     const val PREF_AUTO_SORT_AFTER_TEST = "pref_auto_sort_after_test"
     const val PREF_REAL_PING_CONCURRENCY = "pref_real_ping_concurrency"
 
+    // SaeidPG: features ported from SaeidN (Windows), see SaeidNgLogic.
+    /** Iran preset mode: "own" (user's routing sets; also unset), "iran", or "global"; see IranPreset. */
+    const val PREF_IRAN_PRESET_MODE = "pref_iran_preset_mode"
+    /** Own List: direct exceptions, one domain/IP per line; see DirectExceptions. */
+    const val PREF_DIRECT_EXCEPTIONS = "pref_direct_exceptions"
+    /** Own List on/off; unset means on, so existing lists keep applying. */
+    const val PREF_DIRECT_EXCEPTIONS_ENABLED = "pref_direct_exceptions_enabled"
+    /** Smart auto-select: switch away from a failing server while connected. Default off. */
+    const val PREF_AUTO_FALLBACK_ENABLED = "pref_auto_fallback_enabled"
+    /**
+     * Master switch for background subscription auto-update; unset means off, so no
+     * subscription refreshes itself (or auto-tests) in the background until turned on.
+     * Per-subscription autoUpdate flags are kept and apply again once this is on.
+     * Manual updates are unaffected. See SubscriptionAutoUpdate.
+     */
+    const val PREF_AUTO_UPDATE_SUBSCRIPTIONS_MASTER = "pref_auto_update_subscriptions_master"
+    /** Backup encryption password (separate from the WebDAV password); unset/empty = plain backup. See BackupCrypto. */
+    const val PREF_BACKUP_PASSWORD = "pref_backup_password"
+    /** Last smart-select winner per network, key suffix is the network key hash. */
+    const val PREF_SMART_WINNER_PREFIX = "pref_smart_winner_"
+    /** Diagnostics verdicts that deprioritize families in smart auto-select. */
+    const val PREF_DIAG_UDP_SUSPECTED = "pref_diag_udp_suspected"
+    const val PREF_DIAG_PLAIN_SUSPECTED = "pref_diag_plain_suspected"
+    /** Subscription categories the user created, JSON array of names in the user's order; see SubscriptionCategories. */
+    const val PREF_SUBSCRIPTION_CATEGORIES = "pref_subscription_categories"
+    /** Categories hidden from the main screen's top tabs, JSON array of names; see SubscriptionCategories. */
+    const val PREF_HIDDEN_SUBSCRIPTION_CATEGORIES = "pref_hidden_subscription_categories"
+    /** Categories collapsed in the subscription list, JSON array of names ("" = uncategorized). */
+    const val PREF_COLLAPSED_SUBSCRIPTION_CATEGORIES = "pref_collapsed_subscription_categories"
+    /** Whether the preset subscription categories were seeded once; set forever after, so a deleted preset stays deleted. */
+    const val PREF_SUBSCRIPTION_CATEGORIES_SEEDED = "pref_subscription_categories_seeded"
+    /** Favorite configs, JSON array of fingerprint entries in starred order; see Favorites. */
+    const val PREF_FAVORITE_CONFIGS = "pref_favorite_configs"
+    /** Speed-test history, JSON array of result entries, newest first; see ConfigSpeedTest. */
+    const val PREF_SPEED_TEST_HISTORY = "pref_speed_test_history"
+    const val PREF_SPEED_TEST_WIFI_NAME_ASKED = "pref_speed_test_wifi_name_asked"
+    /** SaeidPG: keep subscriptions sorted by best speed-test score, untested last. */
+    const val PREF_SORT_BY_SPEED_SCORE = "pref_sort_by_speed_score"
+    /** SaeidPG: per-config Silent Tunnel failure records (JSON guid -> epoch millis), see SilentTunnelRecords. */
+    const val PREF_SILENT_TUNNEL_GUIDS = "pref_silent_tunnel_guids"
+
     /** Cache keys. */
     const val CACHE_SUBSCRIPTION_ID = "cache_subscription_id"
 
@@ -159,8 +203,8 @@ object AppConfig {
     const val APP_API_URL = "https://api.github.com/repos/not-appear/SaeidPG/releases"
     const val APP_ISSUES_URL = "$APP_URL/issues"
     const val AETHER_URL = "$GITHUB_URL/CluvexStudio/aether"
-    const val APP_WIKI_MODE = "$APP_URL/wiki/Mode"
-    const val APP_PRIVACY_POLICY = "$GITHUB_RAW_URL/2dust/v2rayNG/master/CR.md"
+    const val APP_WIKI_MODE = "$APP_URL/blob/saeidpg/README.md"
+    const val APP_PRIVACY_POLICY = "$APP_URL/blob/saeidpg/README.md"
     const val APP_PROMOTION_URL = "aHR0cHM6Ly85LjIzNDQ1Ni54eXovYWJjLmh0bWw="
     const val TG_CHANNEL_URL = "https://t.me/patt_channel_x"
 

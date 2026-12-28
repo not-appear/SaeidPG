@@ -6,7 +6,7 @@ data class SubscriptionItem(
     var enabled: Boolean = true,
     val addedTime: Long = System.currentTimeMillis(),
     var lastUpdated: Long = -1,
-    var autoUpdate: Boolean = false,
+    var autoUpdate: Boolean = true, // SaeidPG: subscriptions refresh themselves by default
     var updateInterval: Long = 1440, // in minutes, default to 24 hours
     var prevProfile: String? = null,
     var nextProfile: String? = null,
@@ -17,5 +17,7 @@ data class SubscriptionItem(
     var overrideAddress: String? = null,
     var overridePort: Int? = null,
     var usageInfo: SubscriptionUsageInfo? = null,
+    /** SaeidPG: the user-named category this subscription is grouped under; null = uncategorized. See SubscriptionCategories. */
+    var category: String? = null,
 )
 

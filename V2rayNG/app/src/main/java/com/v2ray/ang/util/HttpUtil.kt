@@ -163,7 +163,7 @@ object HttpUtil {
             if (currentUrl == null) continue
             val client = buildOkHttpClient(request.timeout, request.httpPort, request.proxyUsername, request.proxyPassword, followRedirects = false)
             val finalUserAgent = if (request.userAgent.isNullOrBlank()) {
-                "v2rayNG/${BuildConfig.VERSION_NAME}"
+                "SaeidPG/${BuildConfig.VERSION_NAME}"
             } else {
                 request.userAgent
             }
@@ -250,7 +250,10 @@ object HttpUtil {
             .followRedirects(followRedirects)
             .followSslRedirects(followRedirects)
 
-        if (httpPort != 0) {
+        if (httpPort == 0) {
+            // SaeidPG: a direct fetch is direct; do not let a system proxy selector reroute it.
+            builder.proxy(Proxy.NO_PROXY)
+        } else {
             builder.proxy(Proxy(Proxy.Type.HTTP, InetSocketAddress(LOOPBACK, httpPort)))
             if (!proxyUsername.isNullOrBlank() && !proxyPassword.isNullOrBlank()) {
                 builder.proxyAuthenticator { _, response ->

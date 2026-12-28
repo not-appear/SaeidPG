@@ -18,6 +18,8 @@ import com.v2ray.ang.enums.EConfigType
 import com.v2ray.ang.enums.NetworkType
 import com.v2ray.ang.extension.isNotNullEmpty
 import com.v2ray.ang.fmt.CustomOutboundFmt
+import com.v2ray.ang.handler.DnsLeakGuard
+import com.v2ray.ang.handler.LegacyOutboundFlattener
 import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.handler.SettingsManager
 import com.v2ray.ang.util.HttpUtil
@@ -147,6 +149,10 @@ object CoreConfigManager {
         val result = ConfigResult(true, configContext.guid, raw)
 
         val json = JsonUtil.parseString(raw)?.takeIf { it.isJsonObject }?.asJsonObject ?: return result
+
+        // SaeidPG: the current core refuses legacy nested vnext/servers outbound
+        // settings (Hiddify Custom configs); hand it the flat form instead.
+        LegacyOutboundFlattener.flattenConfig(json)
 
         val dependency = AetherDependency.ofCustom(json)
         aetherFailure(context, configContext.guid, dependency)?.let { return it }
@@ -1006,7 +1012,7 @@ object CoreConfigManager {
     private fun collectUserRuleDomainsByTag(tag: String): ArrayList<String> {
         val domain = ArrayList<String>()
 
-        val rulesetItems = MmkvManager.decodeRoutingRulesets()
+        val rulesetItems = SettingsManager.effectiveRoutingRulesets()
         rulesetItems?.forEach { key ->
             if (key.appliesToAllApps && key.outboundTag == tag && !key.domain.isNullOrEmpty()) {
                 key.domain?.forEach {
@@ -1024,7 +1030,7 @@ object CoreConfigManager {
     private fun collectCustomOutboundDomains(): ArrayList<String> {
         val domain = ArrayList<String>()
 
-        val rulesetItems = MmkvManager.decodeRoutingRulesets()
+        val rulesetItems = SettingsManager.effectiveRoutingRulesets()
         rulesetItems?.forEach { key ->
             if (key.appliesToAllApps && !AppConfig.BUILTIN_OUTBOUND_TAGS.contains(key.outboundTag)
                 && !key.domain.isNullOrEmpty()
@@ -1041,24 +1047,39 @@ object CoreConfigManager {
     /**
      * Configure local DNS inbounds, outbounds, and routing rules.
      */
-    private fun configureLocalDns(configContext: CoreConfigContext, v2rayConfig: V2rayConfig) {
-        if (!MmkvManager.decodeSettingsBool(AppConfig.PREF_LOCAL_DNS_ENABLED, true)) {
-            return
-        }
-
-        if (MmkvManager.decodeSettingsBool(AppConfig.PREF_FAKE_DNS_ENABLED, true)) {
-            val routingDomains = fakeDnsDomains(configContext)
+    internal fun configureLocalDns(
+        configContext: CoreConfigContext,
+        v2rayConfig: V2rayConfig,
+        // SaeidPG: injectable so the leak guard can be tested with "local DNS" switched off too.
+        localDnsEnabled: Boolean = MmkvManager.decodeSettingsBool(AppConfig.PREF_LOCAL_DNS_ENABLED, true),
+        fakeDnsEnabled: Boolean = MmkvManager.decodeSettingsBool(AppConfig.PREF_FAKE_DNS_ENABLED, true),
+        presetMode: String = SettingsManager.getIranPresetMode(),
+    ) {
+        // SaeidPG leak guard: in "Everything via tunnel" no direct domain is handed to fakedns
+        // either — fakedns answers a matched domain without letting the remote DoH resolve it,
+        // so excluding the direct-listed domains makes every lookup resolve through the remote
+        // DoH over the proxy (see DnsLeakGuard).
+        val tunnelOnly = !DnsLeakGuard.allowsDirectDns(presetMode)
+        if (localDnsEnabled && fakeDnsEnabled) {
+            val routingDomains = fakeDnsDomains(configContext, tunnelOnly)
             // fakedns with all domains to make it always top priority
             // PattNG: no "fakedns" block, so Xray-core applies its default fake IP pools
-            v2rayConfig.dns?.servers?.add(
-                0,
-                V2rayConfig.DnsBean.ServersBean(
-                    address = "fakedns",
-                    domains = routingDomains,
+            // SaeidPG: an empty domain list would match every domain, so skip fakedns when
+            // nothing is left (global mode with no proxy domain rule).
+            if (routingDomains.isNotEmpty()) {
+                v2rayConfig.dns?.servers?.add(
+                    0,
+                    V2rayConfig.DnsBean.ServersBean(
+                        address = "fakedns",
+                        domains = routingDomains,
+                    )
                 )
-            )
+            }
         }
 
+        // SaeidPG leak guard: every port-53 DNS packet that enters the TUN (or the local proxy) is
+        // ALWAYS hijacked into the DNS module, even with "local DNS" switched off, so a DNS query
+        // can never escape directly to the carrier/ISP resolver.
         if (SettingsManager.isVpnMode()) {
             //hev-socks5-tunnel dns routing
             // PattNG: kept with Xray-core's TUN too, for the root LAN sharing and the clients of the local proxy,
@@ -1104,10 +1125,11 @@ object CoreConfigManager {
      * IP rules), so that it found no server and such a profile dropped the connection. Unmatched, it goes to the remote
      * servers, and an app still gets a fake IP first, as fakedns heads the servers.
      */
-    internal fun fakeDnsDomains(configContext: CoreConfigContext): List<String> =
+    internal fun fakeDnsDomains(configContext: CoreConfigContext, tunnelOnly: Boolean = false): List<String> =
         configContext.routingDomainRules
             .asSequence()
             .filter { it.outboundTag != AppConfig.TAG_BLOCKED }
+            .filter { !tunnelOnly || it.outboundTag != AppConfig.TAG_DIRECT }
             .flatMap { it.domain.asSequence() }
             .toList()
             .distinct()
@@ -1308,10 +1330,19 @@ object CoreConfigManager {
         configContext: CoreConfigContext,
         v2rayConfig: V2rayConfig,
         policyGroupBalancerTags: Map<String, String>,
+        // SaeidPG: the DNS inputs are parameters so the leak guard can be unit-tested for
+        // every preset mode without touching the stored settings.
+        presetMode: String = SettingsManager.getIranPresetMode(),
+        remoteDnsServers: List<String> = SettingsManager.getRemoteDnsServers(),
+        domesticDnsServers: List<String> = SettingsManager.getDomesticDnsServers(),
     ) {
         val servers = ArrayList<Any>()
-        val remoteDns = SettingsManager.getRemoteDnsServers()
-        val domesticDns = SettingsManager.getDomesticDnsServers()
+        val remoteDns = remoteDnsServers
+        // SaeidPG leak guard: in "Everything via tunnel" mode no DNS query may take a
+        // direct path — the domestic/localhost resolver is never emitted and every
+        // lookup resolves through the remote DoH over the proxy (see DnsLeakGuard).
+        val domesticAllowed = DnsLeakGuard.allowsDirectDns(presetMode)
+        val domesticDns = if (domesticAllowed) domesticDnsServers else emptyList()
 
         val hosts = buildDnsHostsFromRoutingRules(configContext)
         // PattNG: off unless turned on. It changes the DNS only once the last two rules give a region, see
@@ -1641,7 +1672,7 @@ object CoreConfigManager {
             MmkvManager.decodeSettingsString(AppConfig.PREF_ROUTING_DOMAIN_STRATEGY)
                 ?: "AsIs"
 
-        val rulesetItems = MmkvManager.decodeRoutingRulesets()
+        val rulesetItems = SettingsManager.effectiveRoutingRulesets()
         rulesetItems?.forEach { key ->
             appendRoutingUserRule(configContext, key, v2rayConfig, policyGroupBalancerTags)
         }

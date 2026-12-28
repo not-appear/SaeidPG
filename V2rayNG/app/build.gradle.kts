@@ -23,8 +23,8 @@ android {
         applicationId = "com.saeid.saeidpg"
         minSdk = 29
         targetSdk = 37
-        versionCode = 769
-        versionName = providers.gradleProperty("pattngVersion").orNull?.takeIf { it.isNotBlank() } ?: "2.4.9-Spg1"
+        versionCode = 770
+        versionName = providers.gradleProperty("pattngVersion").orNull?.takeIf { it.isNotBlank() } ?: "2.4.9-Spg2"
 
         val abiFilterList = providers.gradleProperty("ABI_FILTERS").orNull?.split(';')
         splits {
@@ -124,6 +124,12 @@ android {
             // The key is @API(status = EXPERIMENTAL) in JUnit 6; after a JUnit upgrade, check
             // that a temporary `@Test fun probe() = 1` still fails the unit test task.
             it.systemProperty("junit.platform.discovery.issue.severity.critical", "WARNING")
+            // SaeidPG: a failing test's message and output belong in the CI log, not only in the HTML report.
+            it.testLogging {
+                events("failed")
+                exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+                showStandardStreams = true
+            }
         }
     }
 

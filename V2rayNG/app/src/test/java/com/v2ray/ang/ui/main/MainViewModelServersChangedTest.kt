@@ -63,7 +63,14 @@ class MainViewModelServersChangedTest {
         /** Whether the list of every group, its id empty, is shown too, as the setting has it. */
         @Volatile
         var showAllGroup = false
-        private var selectedSubscriptionId = ""
+
+        /**
+         * SaeidPG: the persisted selection, settable before the ViewModel
+         * starts. Not named selectedSubscriptionId: a public property of
+         * that name clashes with the interface's getter/setter on the JVM.
+         */
+        @Volatile
+        var persistedSelectedGroupId = ""
 
         /** The moves stored, as the group and the two guids. */
         val moves: MutableList<Triple<String, String, String>> = Collections.synchronizedList(mutableListOf())
@@ -89,20 +96,38 @@ class MainViewModelServersChangedTest {
         fun entered(move: Int): CompletableDeferred<Unit> = entered.computeIfAbsent(move) { CompletableDeferred() }
 
         override val mainServiceEvent: Flow<MainServiceEvent> = events.receiveAsFlow()
-        override fun getSelectedSubscriptionId() = selectedSubscriptionId
+        override fun getSelectedSubscriptionId() = persistedSelectedGroupId
         override fun setSelectedSubscriptionId(id: String) {
-            selectedSubscriptionId = id
+            persistedSelectedGroupId = id
         }
 
-        override fun getSelectServer(): String? = null
+        // SaeidPG: the selected server, null as upstream has it unless a test sets it.
+        @Volatile
+        var selectedGuid: String? = null
+        override fun getSelectServer(): String? = selectedGuid
         override fun setSelectServer(guid: String) = Unit
         override fun getConfirmRemove() = false
         override fun getDoubleColumnDisplay() = false
         override fun getStringArray(resId: Int) = emptyList<String>()
-        override fun getSubscriptions() = buildList {
+        /** SaeidPG: the subscriptions as stored, when a test sets them; null keeps the one-subscription list. */
+        @Volatile
+        var storedSubscriptions: List<SubscriptionCache>? = null
+
+        /** SaeidPG: the created categories in order, and the hidden ones, as stored. Not named
+         * subscriptionCategories/hiddenSubscriptionCategories: public properties of those
+         * names clash with the interface getters on the JVM. */
+        @Volatile
+        var storedCategories: List<String> = emptyList()
+
+        @Volatile
+        var storedHiddenCategories: List<String> = emptyList()
+
+        override fun getSubscriptions() = storedSubscriptions ?: buildList {
             if (showAllGroup) add(SubscriptionCache("", SubscriptionItem(remarks = "All")))
             add(SubscriptionCache(SUB, SubscriptionItem(remarks = "Sub")))
         }
+        override fun getSubscriptionCategories() = storedCategories
+        override fun getHiddenSubscriptionCategories() = storedHiddenCategories
         /** Shut by a test, the next reading of the list of every group waits on it after it read the group, see [readingHeld]. */
         @Volatile
         var holdNextAllRowsRead: CountDownLatch? = null
@@ -122,20 +147,51 @@ class MainViewModelServersChangedTest {
         var holdNextListRead: CountDownLatch? = null
         val listReadHeld = CompletableDeferred<Unit>()
 
+        // SaeidPG: the starred guids, in starred order, as the storage keeps them.
+        @Volatile
+        var starredGuids: List<String> = emptyList()
+        override fun getFavoriteGuids(): List<String> = starredGuids
+        override fun setFavorite(guid: String, favorite: Boolean): Boolean {
+            starredGuids = if (favorite) {
+                if (guid in starredGuids) starredGuids else starredGuids + guid
+            } else {
+                starredGuids - guid
+            }
+            return true
+        }
+        override fun clearFavorites(): Int = starredGuids.size.also { starredGuids = emptyList() }
+
         override fun getServerGuidList(groupId: String): List<String> {
             holdNextListRead?.let { gate ->
                 holdNextListRead = null
                 listReadHeld.complete(Unit)
                 gate.await(5, TimeUnit.SECONDS)
             }
-            return serverGuids
+            return if (groupId == com.v2ray.ang.AppConfig.FAVORITES_GROUP_ID) {
+                starredGuids
+            } else {
+                serverGuids
+            }
         }
-        override fun decodeServerConfig(guid: String): ProfileItem? =
-            ProfileItem.create(EConfigType.VLESS).apply {
+        override fun decodeServerConfig(guid: String): ProfileItem? {
+            val call = decodeCalls.incrementAndGet()
+            if (blockDecodeAfter >= 0 && call > blockDecodeAfter) {
+                decodeGate.await(5, TimeUnit.SECONDS)
+            }
+            return ProfileItem.create(EConfigType.VLESS).apply {
                 subscriptionId = SUB
                 remarks = guid
                 description = guid
             }
+        }
+
+        /** The decode calls after this count wait until [releaseDecode] is called. -1 disables the gate. */
+        @Volatile
+        var blockDecodeAfter = -1
+        private val decodeGate = CountDownLatch(1)
+        private val decodeCalls = AtomicInteger(0)
+
+        fun releaseDecode() = decodeGate.countDown()
 
         override fun decodeAffiliationInfo(guid: String): ServerAffiliationInfo? = null
 
@@ -156,6 +212,11 @@ class MainViewModelServersChangedTest {
         override fun removeInvalidServerByGuid(guid: String) = 0
         override fun removeInvalidServersInGroup(groupId: String) = 0
         override fun clearAllTestDelayResults(guids: List<String>) = Unit
+        // SaeidPG: the delays stored per server guid, as [recordServerTestDelay] was told them.
+        val recordedDelays: MutableMap<String, Long> = Collections.synchronizedMap(mutableMapOf())
+        override fun recordServerTestDelay(guid: String, delayMillis: Long) {
+            recordedDelays[guid] = delayMillis
+        }
         override fun sortByTestResultsForSub(subId: String) = Unit
         override fun getSubsList() = listOf(SUB)
         override suspend fun importBatchConfig(server: String?, subscriptionId: String, updateUI: Boolean) = 0 to 0
@@ -198,6 +259,22 @@ class MainViewModelServersChangedTest {
     }
 
     @Test
+    fun aLargeGroupShowsItsFirstPageAtOnceAndTheRestOnceRead() = runBlocking {
+        val source = FakeSource()
+        source.serverGuids = (0 until 60).map { "s$it" }
+        // The reads after the first page wait, so the first page is seen before the rest is read.
+        source.blockDecodeAfter = 50
+        val viewModel = MainViewModel(mock<Application>(), SavedStateHandle(), source)
+
+        val firstPage = (0 until 50).map { "s$it" }.toTypedArray()
+        viewModel.awaitServers(*firstPage)
+        source.releaseDecode()
+
+        val all = (0 until 60).map { "s$it" }.toTypedArray()
+        viewModel.awaitServers(*all)
+    }
+
+    @Test
     fun theCurrentServerTestTakesTheTwoRepliesOfItsOwnRequestOnly() = runBlocking {
         // PattNG: the service answers the delay and then the IP lookup of one request. A cancel before the delay ends the
         // test; a cancelled IP lookup keeps the delay shown; a reply to an older request changes nothing.
@@ -232,6 +309,63 @@ class MainViewModelServersChangedTest {
         delay(200)
         assertEquals(MainStatus.ConnectionTest(located), viewModel.uiState.value.status)
         assertFalse(viewModel.uiState.value.isTesting)
+    }
+
+    @Test
+    fun aCurrentServerTestStoresItsDelayOnTheSelectedServer() = runBlocking {
+        // SaeidPG: the iOS ping pill reads the selected server's stored delay, so a
+        // connected real-ping test must store its result there, not only show it in
+        // the status text — the pill stayed "—" after a measured test.
+        val source = FakeSource()
+        source.selectedGuid = "a"
+        val viewModel = MainViewModel(mock<Application>(), SavedStateHandle(), source)
+        viewModel.awaitServers("a", "b")
+        source.events.send(MainServiceEvent.StateRunning)
+        viewModel.awaitStatus(MainStatus.Connected)
+
+        viewModel.testCurrentServerRealPing()
+        val answered = source.currentTests.last()
+        val measured = ConnectionTestResult(delayMillis = 305)
+        source.events.send(MainServiceEvent.MeasureDelayResult(measured, answered))
+        viewModel.awaitStatus(MainStatus.ConnectionTest(measured))
+
+        withTimeout(5_000) {
+            viewModel.serverGroupState(SUB).first { state ->
+                state.rows.firstOrNull { it.guid == "a" }?.testDelayMillis == 305L
+            }
+        }
+        // The stored delay reaches the storage on the IO dispatcher, so it is awaited.
+        withTimeout(5_000) {
+            while (source.recordedDelays["a"] != 305L) delay(10)
+        }
+        // The second reply, the IP lookup, carries the same delay and stores it again.
+        val located = measured.copy(country = "DE", ipAddress = "203.0.113.7")
+        source.events.send(MainServiceEvent.MeasureDelayResult(located, answered))
+        viewModel.awaitStatus(MainStatus.ConnectionTest(located))
+        assertEquals(305L, source.recordedDelays["a"])
+    }
+
+    @Test
+    fun theActiveConfigNamesFollowTheSelection() = runBlocking {
+        // SaeidPG: the always-visible active-config bar names the selected config
+        // and its subscription from the UI state, so every selection path must
+        // refresh those names, and losing the selection must clear them rather
+        // than leave a stale name on the bar.
+        val source = FakeSource()
+        source.selectedGuid = "a"
+        val viewModel = MainViewModel(mock<Application>(), SavedStateHandle(), source)
+        viewModel.awaitServers("a", "b")
+        assertEquals("a", viewModel.uiState.value.selectedServerRemarks)
+        assertEquals("Sub", viewModel.uiState.value.selectedSubscriptionRemarks)
+
+        viewModel.updateSelectedGuid("b")
+        assertEquals("b", viewModel.uiState.value.selectedServerRemarks)
+        assertEquals("Sub", viewModel.uiState.value.selectedSubscriptionRemarks)
+
+        source.selectedGuid = null
+        viewModel.refreshSelectedGuid()
+        assertNull(viewModel.uiState.value.selectedServerRemarks)
+        assertNull(viewModel.uiState.value.selectedSubscriptionRemarks)
     }
 
     @Test
@@ -558,6 +692,155 @@ class MainViewModelServersChangedTest {
         // Shown anew once the move is stored, filtered: the move kept, b filtered out.
         viewModel.awaitServers("c", "a")
         assertEquals(listOf("c", "a", "b"), source.serverGuids)
+    }
+
+    @Test
+    fun favoritesStandFirstAndStarringShowsTheConfigThereToo() = runBlocking {
+        // SaeidPG: the virtual Favorites group stands at the top with its
+        // count; starring a config adds it there without moving it out of
+        // its own group, and unstarring from Favorites removes it there.
+        val source = FakeSource()
+        val viewModel = MainViewModel(mock<Application>(), SavedStateHandle(), source)
+        viewModel.awaitServers("a", "b")
+        assertEquals(
+            com.v2ray.ang.AppConfig.FAVORITES_GROUP_ID,
+            viewModel.uiState.value.groups.first().id
+        )
+        assertEquals(0, viewModel.uiState.value.groups.first().serverCount)
+        assertEquals(SUB, viewModel.uiState.value.selectedGroupId)
+
+        viewModel.onAction(MainAction.ToggleFavorite("b"))
+        withTimeout(5_000) {
+            viewModel.uiState.first { it.favoriteGuids == listOf("b") }
+        }
+        assertEquals(1, viewModel.uiState.value.groups.first().serverCount)
+        viewModel.awaitServers("b", groupId = com.v2ray.ang.AppConfig.FAVORITES_GROUP_ID)
+        // Still in its own group, now starred there too.
+        assertEquals(listOf("a", "b"), viewModel.shownServers())
+        assertEquals(
+            listOf(false, true),
+            viewModel.serverGroupState(SUB).value.rows.map { it.isFavorite }
+        )
+
+        viewModel.onAction(MainAction.ToggleFavorite("b"))
+        withTimeout(5_000) {
+            viewModel.uiState.first { it.favoriteGuids.isEmpty() }
+        }
+        assertEquals(0, viewModel.uiState.value.groups.first().serverCount)
+        viewModel.awaitServers(groupId = com.v2ray.ang.AppConfig.FAVORITES_GROUP_ID)
+        assertEquals(listOf("a", "b"), viewModel.shownServers())
+    }
+
+    @Test
+    fun theStarBesideSearchTogglesFavoritesAndReturnsToThePreviousGroup() = runBlocking {
+        // SaeidPG: the star beside search goes to Favorites from wherever the
+        // pager stands among the subscription tabs, and tapping it again
+        // returns to that group — including the "All" group, whose id is the
+        // empty string, and including Favorites reached by its own tab.
+        val source = FakeSource()
+        source.showAllGroup = true
+        val viewModel = MainViewModel(mock<Application>(), SavedStateHandle(), source)
+        viewModel.awaitServers("a", "b")
+        val favorites = com.v2ray.ang.AppConfig.FAVORITES_GROUP_ID
+
+        viewModel.subscriptionIdChanged(SUB)
+        assertEquals(SUB, viewModel.uiState.value.selectedGroupId)
+        // Nothing starred yet: the empty Favorites view is still reachable.
+        viewModel.onAction(MainAction.ToggleFavoritesView)
+        assertEquals(favorites, viewModel.uiState.value.selectedGroupId)
+        assertEquals(0, viewModel.uiState.value.favoriteGuids.size)
+        viewModel.onAction(MainAction.ToggleFavoritesView)
+        assertEquals(SUB, viewModel.uiState.value.selectedGroupId)
+
+        // From "All" and back to "All".
+        viewModel.subscriptionIdChanged("")
+        viewModel.onAction(MainAction.ToggleFavoritesView)
+        assertEquals(favorites, viewModel.uiState.value.selectedGroupId)
+        viewModel.onAction(MainAction.ToggleFavoritesView)
+        assertEquals("", viewModel.uiState.value.selectedGroupId)
+
+        // Favorites reached by its tab/swipe returns to the group before it.
+        viewModel.subscriptionIdChanged(SUB)
+        viewModel.subscriptionIdChanged(favorites)
+        viewModel.onAction(MainAction.ToggleFavoritesView)
+        assertEquals(SUB, viewModel.uiState.value.selectedGroupId)
+    }
+
+    @Test
+    fun theStarReturnsToTheFirstRealGroupWhenThePreviousOneIsGone() = runBlocking {
+        // SaeidPG: Favorites was the persisted group and the remembered
+        // previous group no longer stands among the tabs (deleted, or its
+        // category hidden): the star returns to the first real group.
+        val source = FakeSource()
+        source.persistedSelectedGroupId = com.v2ray.ang.AppConfig.FAVORITES_GROUP_ID
+        val savedState = SavedStateHandle(
+            mapOf<String, Any?>("main_group_before_favorites" to "gone")
+        )
+        val viewModel = MainViewModel(mock<Application>(), savedState, source)
+        viewModel.awaitServers("a", "b")
+        assertEquals(
+            com.v2ray.ang.AppConfig.FAVORITES_GROUP_ID,
+            viewModel.uiState.value.selectedGroupId
+        )
+
+        viewModel.onAction(MainAction.ToggleFavoritesView)
+        assertEquals(SUB, viewModel.uiState.value.selectedGroupId)
+    }
+
+    @Test
+    fun tabsFollowCategoryOrderAndReorderingKeepsTheSelectedTabAndConfig() = runBlocking {
+        // SaeidPG: the category order drives the top tab order — first
+        // category's subscriptions first, uncategorized last, hidden ones
+        // without a tab, Favorites and "All" at the front as before — and a
+        // reorder refresh keeps the selected tab and the active config.
+        fun sub(guid: String, category: String? = null) =
+            SubscriptionCache(guid, SubscriptionItem(remarks = guid, category = category))
+        val source = FakeSource()
+        source.storedSubscriptions = listOf(
+            sub(""),
+            sub("host1", "My Host"),
+            sub("cf1", "Cloudflare Subs"),
+            sub("free1", "Free Subs"),
+            sub("cf2", "Cloudflare Subs"),
+            sub("host2", "My Host"),
+            sub("plain"),
+            sub("suspended", "Suspended CF Subs"),
+        )
+        source.storedCategories =
+            listOf("Cloudflare Subs", "My Host", "Free Subs", "Suspended CF Subs")
+        source.storedHiddenCategories = listOf("Suspended CF Subs")
+        source.persistedSelectedGroupId = "host2"
+        source.selectedGuid = "a"
+        val viewModel = MainViewModel(mock<Application>(), SavedStateHandle(), source)
+        val favorites = com.v2ray.ang.AppConfig.FAVORITES_GROUP_ID
+
+        suspend fun awaitTabs(vararg ids: String) {
+            withTimeout(5_000) {
+                viewModel.uiState.first { it.groups.map { group -> group.id } == ids.toList() }
+            }
+        }
+        awaitTabs(favorites, "", "cf1", "cf2", "host1", "host2", "free1", "plain")
+        assertEquals("host2", viewModel.uiState.value.selectedGroupId)
+        assertEquals("a", viewModel.uiState.value.selectedGuid)
+
+        // Reordering the categories reorders the tabs on the next refresh,
+        // no restart; the selected tab and config stay where they were.
+        source.storedCategories =
+            listOf("My Host", "Cloudflare Subs", "Free Subs", "Suspended CF Subs")
+        viewModel.onAction(MainAction.RefreshGroups)
+        awaitTabs(favorites, "", "host1", "host2", "cf1", "cf2", "free1", "plain")
+        assertEquals("host2", viewModel.uiState.value.selectedGroupId)
+        assertEquals("a", viewModel.uiState.value.selectedGuid)
+
+        // Changing a subscription's category moves its tab into that
+        // category's block at its stored-order place.
+        source.storedSubscriptions = source.storedSubscriptions!!.map {
+            if (it.guid == "cf1") sub("cf1", "Free Subs") else it
+        }
+        viewModel.onAction(MainAction.RefreshGroups)
+        awaitTabs(favorites, "", "host1", "host2", "cf2", "cf1", "free1", "plain")
+        assertEquals("host2", viewModel.uiState.value.selectedGroupId)
+        assertEquals("a", viewModel.uiState.value.selectedGuid)
     }
 
     private fun MainViewModel.shownServers(groupId: String = SUB) = serverGroupState(groupId).value.servers.map(ServersCache::guid)

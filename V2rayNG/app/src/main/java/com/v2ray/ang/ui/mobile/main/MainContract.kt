@@ -27,6 +27,20 @@ data class MainUiState(
     val groups: List<GroupMapItem> = emptyList(),
     val selectedGroupId: String = "",
     val selectedGuid: String? = null,
+    /**
+     * SaeidPG: the selected config's name and its subscription's name, for the
+     * always-visible active-config bar. The selected config may live in a group
+     * other than the one on screen, where its blue checkmark cannot be seen, so
+     * the bar names it from here; null when nothing is selected.
+     */
+    val selectedServerRemarks: String? = null,
+    val selectedSubscriptionRemarks: String? = null,
+    /**
+     * SaeidPG: the favorite (starred) configs' guids in starred order, for the
+     * star on each row and the Favorites tab's count. The configs themselves
+     * stay in their own groups; Favorites is a virtual view of these guids.
+     */
+    val favoriteGuids: List<String> = emptyList(),
     val isRunning: Boolean = false,
     val isTesting: Boolean = false,
     val status: MainStatus = MainStatus.Disconnected,
@@ -55,10 +69,21 @@ sealed interface MainAction {
     data object TestCurrentServer : MainAction
     data object TestAllServers : MainAction
     data object TestRealAllServers : MainAction
+
+    /** SaeidPG: stop the running delay test, keeping partial results. */
+    data object StopTest : MainAction
+
+    /** SaeidPG: health-score the group, real-test the best, connect to the winner. */
+    data object SmartSelect : MainAction
+
+    /** SaeidPG: cycle the Iran preset mode own → iran → global, see IranPreset. */
+    data object ToggleIranPreset : MainAction
     data object RemoveAllServers : MainAction
     data object RemoveDuplicateServers : MainAction
     data object RemoveInvalidServers : MainAction
     data object SortByTestResults : MainAction
+    /** SaeidPG: toggle keeping the subscription sorted by speed-test score. */
+    data object SortBySpeedScore : MainAction
     data object UpdateSubscriptions : MainAction
     data object ExportAll : MainAction
 
@@ -71,6 +96,16 @@ sealed interface MainAction {
 
     data class SelectGroup(val groupId: String) : MainAction
     data class SelectServer(val guid: String) : MainAction
+
+    /** SaeidPG: star or unstar the config [guid] names; see Favorites. */
+    data class ToggleFavorite(val guid: String) : MainAction
+
+    /**
+     * SaeidPG: the star beside search: into the Favorites view, or back to
+     * the group that was on screen before it; see
+     * [com.v2ray.ang.vm.MainViewModel.toggleFavoritesView].
+     */
+    data object ToggleFavoritesView : MainAction
     data class RemoveServer(val guid: String) : MainAction
 
     /** PattNG: a drag moved the profile [fromGuid] names to where the one [toGuid] names stands in [groupId]. */
@@ -78,6 +113,11 @@ sealed interface MainAction {
 
     data class EditServer(val guid: String, val profile: ProfileItem) : MainAction
     data class Search(val query: String) : MainAction
+    /** SaeidPG: speed-test the config [guid] names, from its row menu. */
+    data class SpeedTestServer(val guid: String) : MainAction
+
+    /** SaeidPG: open the speed-test history of the config [guid] names, from its row menu. */
+    data class SpeedTestHistoryServer(val guid: String) : MainAction
     data class ShareQRCode(val guid: String) : MainAction
     data class ShareClipboard(val guid: String) : MainAction
     data class ShareFullContent(val guid: String) : MainAction

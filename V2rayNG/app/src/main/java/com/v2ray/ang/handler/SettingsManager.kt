@@ -43,6 +43,105 @@ object SettingsManager {
         migrateHysteria2PinSHA256()
         migrateProxyChainProfileList()
         migrateGeoFilesSource()
+        migrateSaeidNgIranDefaults()
+    }
+
+    /**
+     * SaeidPG: one-time application of the Iran-tuned defaults on existing installs
+     * (fresh installs already get them from the regular defaults). Deliberately does
+     * not touch FakeDNS or routeOnly: in this fork they are a designed pair (FakeDNS
+     * on, routeOnly off), and it does not touch routing rulesets, which are already
+     * seeded with the Iran whitelist preset when empty.
+     */
+    private fun migrateSaeidNgIranDefaults() {
+        val migrationKey = "saeidpg_iran_defaults_v1"
+        if (MmkvManager.decodeSettingsBool(migrationKey, false)) {
+            return
+        }
+        MmkvManager.encodeSettings(AppConfig.PREF_REMOTE_DNS, AppConfig.DNS_PROXY)
+        MmkvManager.encodeSettings(AppConfig.PREF_DOMESTIC_DNS, AppConfig.DNS_DIRECT)
+        MmkvManager.encodeSettings(AppConfig.PREF_LOCAL_DNS_ENABLED, true)
+        MmkvManager.encodeSettings(AppConfig.PREF_SNIFFING_ENABLED, true)
+        MmkvManager.encodeSettings(migrationKey, true)
+    }
+
+    /**
+     * SaeidPG: the Iran preset mode, see [IranPreset]. Unset (never chosen)
+     * normalizes to [IranPreset.MODE_OWN], the user's own routing rulesets.
+     */
+    fun getIranPresetMode(): String =
+        IranPreset.normalize(MmkvManager.decodeSettingsString(AppConfig.PREF_IRAN_PRESET_MODE))
+
+    /** SaeidPG: store one of the three Iran preset modes; see [IranPreset]. */
+    fun setIranPresetMode(mode: String) {
+        MmkvManager.encodeSettings(AppConfig.PREF_IRAN_PRESET_MODE, IranPreset.normalize(mode))
+    }
+
+    /**
+     * SaeidPG: the user's Own List (direct exceptions), see
+     * [DirectExceptions]. Stored in settings storage, so backup/restore,
+     * which archives every MMKV store, carries it with everything else.
+     */
+    fun getDirectExceptions(): List<String> =
+        DirectExceptions.parse(MmkvManager.decodeSettingsString(AppConfig.PREF_DIRECT_EXCEPTIONS))
+
+    /** SaeidPG: whether the Own List applies; unset (existing installs) means on. */
+    fun getDirectExceptionsEnabled(): Boolean =
+        MmkvManager.decodeSettingsBool(AppConfig.PREF_DIRECT_EXCEPTIONS_ENABLED, true)
+
+    /** SaeidPG: turn the Own List on or off; the entries themselves are kept. */
+    fun setDirectExceptionsEnabled(enabled: Boolean) {
+        MmkvManager.encodeSettings(AppConfig.PREF_DIRECT_EXCEPTIONS_ENABLED, enabled)
+    }
+
+    /** SaeidPG: store the Own List entries, normalized and de-duplicated. */
+    fun setDirectExceptions(entries: List<String>) {
+        val normalized = entries.mapNotNull { DirectExceptions.normalize(it) }.distinct()
+        MmkvManager.encodeSettings(AppConfig.PREF_DIRECT_EXCEPTIONS, DirectExceptions.serialize(normalized))
+    }
+
+    /**
+     * SaeidPG: Silent Tunnel failure records per config (JSON guid -> epoch
+     * millis), see [SilentTunnelRecords]. Stored in settings storage, so
+     * backup/restore carries them with everything else.
+     */
+    fun getSilentTunnelRecords(): Map<String, Long> =
+        SilentTunnelRecords.parse(MmkvManager.decodeSettingsString(AppConfig.PREF_SILENT_TUNNEL_GUIDS))
+
+    /** SaeidPG: the configs whose Silent Tunnel failure record has not expired. */
+    fun getFlaggedSilentGuids(now: Long = System.currentTimeMillis()): Set<String> =
+        SilentTunnelRecords.flaggedGuids(getSilentTunnelRecords(), now)
+
+    /** SaeidPG: record that [guid] answered TCP/TLS but carried no payload at [now]. */
+    fun recordSilentTunnelFailure(guid: String, now: Long = System.currentTimeMillis()) {
+        val records = getSilentTunnelRecords()
+        MmkvManager.encodeSettings(
+            AppConfig.PREF_SILENT_TUNNEL_GUIDS,
+            SilentTunnelRecords.serialize(SilentTunnelRecords.flag(records, guid, now))
+        )
+    }
+
+    /** SaeidPG: [guid] carried traffic (or is gone), drop its Silent Tunnel record. */
+    fun clearSilentTunnelFailure(guid: String) {
+        val records = getSilentTunnelRecords()
+        if (guid !in records) return
+        MmkvManager.encodeSettings(
+            AppConfig.PREF_SILENT_TUNNEL_GUIDS,
+            SilentTunnelRecords.serialize(SilentTunnelRecords.clear(records, guid))
+        )
+    }
+
+    /**
+     * SaeidPG: the routing rulesets config generation must use: the Own
+     * List first in every mode (while enabled), then the Iran preset's rules
+     * while a preset mode is stored, otherwise the user's stored rulesets,
+     * which the preset never modifies.
+     */
+    fun effectiveRoutingRulesets(): List<RulesetItem>? {
+        val base = IranPreset.rules(getIranPresetMode()) ?: MmkvManager.decodeRoutingRulesets()
+        val exceptions = DirectExceptions.rules(getDirectExceptions(), getDirectExceptionsEnabled())
+        if (exceptions.isEmpty()) return base
+        return exceptions + base.orEmpty()
     }
 
     /**

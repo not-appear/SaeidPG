@@ -28,6 +28,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -44,11 +45,11 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.v2ray.ang.dto.GroupMapItem
 import com.v2ray.ang.dto.entities.ServersCache
 import com.v2ray.ang.vm.MainViewModel
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.first
 
 private val TAB_BAR_PADDING = 3.dp
 private val TAB_SPACING = 2.dp
@@ -165,9 +166,8 @@ private fun GroupTabItem(
     serverFlow: StateFlow<List<ServersCache>>,
     onClick: () -> Unit
 ) {
-    val servers by serverFlow.collectAsStateWithLifecycle()
-    // The default group (empty id) never showed a count.
-    val count = if (group.id.isEmpty()) 0 else servers.size
+    // SaeidPG: stable count from setup; see GroupMapItem.serverCount.
+    val count = group.serverCount
     val colors = MaterialTheme.colorScheme
     val bringIntoView = remember { BringIntoViewRequester() }
     var size by remember { mutableStateOf(IntSize.Zero) }
@@ -175,12 +175,23 @@ private fun GroupTabItem(
 
     // Bring the tab in with some room around it so the pill never ends up flush against the bar's
     // rounded edge; at the first and last tab the scroll stops at the bar's own inner padding.
-    LaunchedEffect(selected, size) {
-        if (selected && size != IntSize.Zero) {
+    LaunchedEffect(selected) {
+        if (selected) {
+            val laidOutSize = snapshotFlow { size }.first { it != IntSize.Zero }
             bringIntoView.bringIntoView(
-                Rect(-marginPx, 0f, size.width + marginPx, size.height.toFloat())
+                Rect(-marginPx, 0f, laidOutSize.width + marginPx, laidOutSize.height.toFloat())
             )
         }
+    }
+
+    // SaeidPG: subscriptions of one category share a subtle shade and the next
+    // category is one step darker (shade 1), so the blocks stay readable in both
+    // themes. The selected tab keeps the solid emerald pill.
+    val dark = colors.surface.luminance() < 0.5f
+    val tabBackground = when {
+        selected -> colors.primary
+        group.categoryShade == 1 -> colors.onSurface.copy(alpha = if (dark) 0.07f else 0.05f)
+        else -> Color.Transparent
     }
 
     // One selectable node: name, count and selected state are announced together.
@@ -189,13 +200,14 @@ private fun GroupTabItem(
             .bringIntoViewRequester(bringIntoView)
             .onSizeChanged { size = it }
             .clip(CircleShape)
-            .background(if (selected) colors.primary else Color.Transparent)
+            .background(tabBackground)
             .selectable(selected = selected, role = Role.Tab, onClick = onClick)
             .padding(horizontal = 12.dp),
         horizontalArrangement = Arrangement.Center,
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text(
+            modifier = Modifier.weight(1f, fill = false),
             text = group.remarks,
             style = MaterialTheme.typography.bodySmall,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
@@ -218,7 +230,8 @@ private fun GroupTabItem(
                     text = count.toString(),
                     style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, lineHeight = 12.sp),
                     color = if (selected) colors.onPrimary else colors.surface,
-                    maxLines = 1
+                    maxLines = 1,
+                    softWrap = false
                 )
             }
         }

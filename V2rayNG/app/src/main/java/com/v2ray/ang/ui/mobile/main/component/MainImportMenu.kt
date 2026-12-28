@@ -2,12 +2,15 @@ package com.v2ray.ang.ui.mobile.main.component
 
 import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import com.v2ray.ang.R
 import com.v2ray.ang.dto.entities.ProfileItem
 import com.v2ray.ang.enums.EConfigType
 import com.v2ray.ang.extension.isComplexType
+import com.v2ray.ang.handler.SettingsManager
 import com.v2ray.ang.ui.mobile.compose.AppDropdownMenuItems
+import com.v2ray.ang.ui.mobile.compose.AppDropdownMenuItemsWithLabel
 import com.v2ray.ang.ui.mobile.compose.SelectListDialog
 import com.v2ray.ang.ui.mobile.main.MainAction
 
@@ -37,8 +40,15 @@ enum class MainMoreMenuAction(@StringRes val labelRes: Int) {
     ExportAll(R.string.title_export_all),
     LocateSelected(R.string.title_locate_selected_config),
     SortByTestResults(R.string.title_sort_by_test_results),
+    SortBySpeedScore(R.string.title_sort_by_speed_score),
     TestAll(R.string.title_ping_all_server),
     TestAllRealPing(R.string.title_real_ping_all_server),
+    // SaeidPG: ported from SaeidN.
+    Diagnostics(R.string.menu_diagnostics),
+    SmartSelect(R.string.menu_smart_select),
+    // SaeidPG: in-app speed test through a config's own tunnel.
+    SpeedTest(R.string.menu_speed_test),
+    IranPresetToggle(R.string.menu_iran_preset_toggle),
     UpdateSubscriptions(R.string.title_sub_update),
     UpdateSubscriptionsMore(R.string.title_sub_update_more)
 }
@@ -51,6 +61,10 @@ internal enum class ServerMenuAction(
     ShareQRCode(R.string.share_method_qrcode, isShareAction = true, supportsComplexProfiles = false),
     ShareClipboard(R.string.share_method_clipboard, isShareAction = true, supportsComplexProfiles = false),
     ShareFullContent(R.string.share_method_full_content, isShareAction = true, supportsComplexProfiles = true),
+    // SaeidPG: speed test from the config's own row menu.
+    SpeedTest(R.string.menu_speed_test, isShareAction = false, supportsComplexProfiles = true),
+    // SaeidPG: this config's speed-test history, from the same menu.
+    SpeedTestHistory(R.string.speed_test_history_for_config, isShareAction = false, supportsComplexProfiles = true),
     Edit(R.string.action_edit, isShareAction = false, supportsComplexProfiles = true),
     Delete(R.string.action_delete, isShareAction = false, supportsComplexProfiles = true),
 }
@@ -70,11 +84,32 @@ fun ImportMenuContent(onAction: (MainAction) -> Unit) = AppDropdownMenuItems(
 )
 
 @Composable
-fun MoreMenuContent(onSelected: (MainMoreMenuAction) -> Unit) = AppDropdownMenuItems(
-    items = MainMoreMenuAction.entries,
-    labelRes = { it.labelRes },
-    onSelected = onSelected
-)
+fun MoreMenuContent(onSelected: (MainMoreMenuAction) -> Unit) {
+    // SaeidPG: show the current Iran preset mode in the menu itself, so the
+    // state is visible before tapping (روتینگ خودم / ایران مستقیم / همه از تونل).
+    val modeLabels = stringArrayResource(R.array.iran_preset_mode)
+    val modeValues = stringArrayResource(R.array.iran_preset_mode_value)
+    val currentMode = SettingsManager.getIranPresetMode()
+    val currentLabel = modeLabels.getOrNull(modeValues.indexOf(currentMode)).orEmpty()
+    val iranPresetLabel = stringResource(R.string.title_pref_iran_preset) +
+        if (currentLabel.isEmpty()) "" else ": $currentLabel"
+    AppDropdownMenuItemsWithLabel(
+        items = MainMoreMenuAction.entries,
+        label = { action ->
+            when (action) {
+                MainMoreMenuAction.IranPresetToggle -> iranPresetLabel
+                // SaeidPG: show whether speed-score sorting is kept on.
+                MainMoreMenuAction.SortBySpeedScore -> stringResource(action.labelRes) +
+                    if (com.v2ray.ang.handler.MmkvManager.decodeSettingsBool(
+                            com.v2ray.ang.AppConfig.PREF_SORT_BY_SPEED_SCORE, false
+                        )
+                    ) " ✓" else ""
+                else -> stringResource(action.labelRes)
+            }
+        },
+        onSelected = onSelected
+    )
+}
 
 @Composable
 fun ShareMethodDialog(
@@ -105,6 +140,8 @@ internal fun ServerMenuAction.dispatch(guid: String, profile: ProfileItem, onAct
         ServerMenuAction.ShareQRCode -> onAction(MainAction.ShareQRCode(guid))
         ServerMenuAction.ShareClipboard -> onAction(MainAction.ShareClipboard(guid))
         ServerMenuAction.ShareFullContent -> onAction(MainAction.ShareFullContent(guid))
+        ServerMenuAction.SpeedTest -> onAction(MainAction.SpeedTestServer(guid))
+        ServerMenuAction.SpeedTestHistory -> onAction(MainAction.SpeedTestHistoryServer(guid))
         ServerMenuAction.Edit -> onAction(MainAction.EditServer(guid, profile))
         ServerMenuAction.Delete -> onRemove(guid, profile.remarks)
     }

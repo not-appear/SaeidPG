@@ -85,9 +85,47 @@ interface SubscriptionListSource {
      */
     suspend fun moveSubscription(fromId: String, toId: String): Boolean
 
+    /** SaeidPG: the categories the user created, in the user's order. */
+    suspend fun loadCategories(): List<String>
+
     /**
-     * Tells the main screen the groups of the subscriptions changed, for it to set them up again at once: for a change
-     * stored after the list closed, which the list's return to it no longer reports.
+     * SaeidPG: puts the subscription [subId] names into [category] (null = uncategorized), creating the category
+     * when it is new. False, with nothing written, when the storage refused it.
+     */
+    suspend fun setSubscriptionCategory(subId: String, category: String?): Boolean
+
+    /** SaeidPG: creates the empty category [name] names. False when the storage refused it. */
+    suspend fun createCategory(name: String): Boolean
+
+    /** SaeidPG: stores [categories] as the created categories in that order. False when refused. */
+    suspend fun saveCategoryOrder(categories: List<String>): Boolean
+
+    /** SaeidPG: the categories hidden from the main screen's top tabs. */
+    suspend fun loadHiddenCategories(): List<String>
+
+    /** SaeidPG: hides/shows [name] in the top tabs. False when the storage refused it. */
+    suspend fun setCategoryHidden(name: String, hidden: Boolean): Boolean
+
+    /** SaeidPG: the categories collapsed in the subscription list ("" = uncategorized). */
+    suspend fun loadCollapsedCategories(): List<String>
+
+    /** SaeidPG: collapses/expands [name] in the list (null = uncategorized). False when refused. */
+    suspend fun setCategoryCollapsed(name: String?, collapsed: Boolean): Boolean
+
+    /** SaeidPG: renames the category [old] to [new], its subscriptions following. False when the storage refused it. */
+    suspend fun renameCategory(old: String, new: String): Boolean
+
+    /**
+     * SaeidPG: deletes the category [name]; its subscriptions become uncategorized, none is deleted.
+     * False when the storage refused it.
+     */
+    suspend fun deleteCategory(name: String): Boolean
+
+    /**
+     * Tells the main screen the groups of the subscriptions changed, for it to set them up again at once. SaeidPG:
+     * sent for every taken group-changing write once the last pending one is stored, open list or closed, so the
+     * top tabs never wait on the list's return (whose flag is consumed whenever it closes, possibly before a
+     * queued write lands) or on a restart.
      */
     fun announceGroupsChanged()
 
@@ -152,6 +190,59 @@ class SubEditRepository : SubEditSource, SubscriptionListSource {
         withContext(Dispatchers.IO) {
             MmkvManager.tryMoveSubscription(fromId, toId).also { moved ->
                 if (moved) SettingsChangeManager.makeSetupGroupTab()
+            }
+        }
+
+    override suspend fun loadCategories(): List<String> =
+        withContext(Dispatchers.IO) { MmkvManager.decodeSubscriptionCategories() }
+
+    // A refusal is logged by MmkvManager.trySetSubscriptionCategory.
+    // SaeidPG: the category decides where the tab stands, so the main screen
+    // sets its tabs up again on return, in the new order.
+    override suspend fun setSubscriptionCategory(subId: String, category: String?): Boolean =
+        withContext(Dispatchers.IO) {
+            MmkvManager.trySetSubscriptionCategory(subId, category).also { taken ->
+                if (taken) SettingsChangeManager.makeSetupGroupTab()
+            }
+        }
+
+    override suspend fun createCategory(name: String): Boolean =
+        withContext(Dispatchers.IO) { MmkvManager.tryCreateSubscriptionCategory(name) }
+
+    // SaeidPG: the category order is the top tab order; see setSubscriptionCategory.
+    override suspend fun saveCategoryOrder(categories: List<String>): Boolean =
+        withContext(Dispatchers.IO) {
+            MmkvManager.trySaveSubscriptionCategoryOrder(categories).also { taken ->
+                if (taken) SettingsChangeManager.makeSetupGroupTab()
+            }
+        }
+
+    override suspend fun loadHiddenCategories(): List<String> =
+        withContext(Dispatchers.IO) { MmkvManager.decodeHiddenSubscriptionCategories() }
+
+    // SaeidPG: hiding/showing decides which tabs stand, so the main screen sets
+    // them up again on return too, like the other group changes above.
+    override suspend fun setCategoryHidden(name: String, hidden: Boolean): Boolean =
+        withContext(Dispatchers.IO) {
+            MmkvManager.trySetSubscriptionCategoryHidden(name, hidden).also { taken ->
+                if (taken) SettingsChangeManager.makeSetupGroupTab()
+            }
+        }
+
+    override suspend fun loadCollapsedCategories(): List<String> =
+        withContext(Dispatchers.IO) { MmkvManager.decodeCollapsedSubscriptionCategories() }
+
+    override suspend fun setCategoryCollapsed(name: String?, collapsed: Boolean): Boolean =
+        withContext(Dispatchers.IO) { MmkvManager.trySetSubscriptionCategoryCollapsed(name, collapsed) }
+
+    override suspend fun renameCategory(old: String, new: String): Boolean =
+        withContext(Dispatchers.IO) { MmkvManager.tryRenameSubscriptionCategory(old, new) }
+
+    // SaeidPG: its subscriptions become uncategorized and their tabs move to the end.
+    override suspend fun deleteCategory(name: String): Boolean =
+        withContext(Dispatchers.IO) {
+            MmkvManager.tryDeleteSubscriptionCategory(name).also { taken ->
+                if (taken) SettingsChangeManager.makeSetupGroupTab()
             }
         }
 

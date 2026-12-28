@@ -18,6 +18,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -37,10 +38,13 @@ import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.handler.MmkvManager.rememberMmkvBool
 import com.v2ray.ang.handler.MmkvManager.rememberMmkvString
 import com.v2ray.ang.handler.SettingsChangeManager
+import com.v2ray.ang.handler.SettingsManager
+import com.v2ray.ang.handler.SubscriptionUpdater
 import com.v2ray.ang.root.RootManager
 import com.v2ray.ang.ui.mobile.base.BaseComponentActivity
 import com.v2ray.ang.ui.mobile.compose.AppTopBar
 import com.v2ray.ang.ui.mobile.compose.CollapsiblePreferenceGroupHeader
+import com.v2ray.ang.ui.mobile.compose.DirectExceptionsDialog
 import com.v2ray.ang.ui.mobile.compose.NavigationBarsSpacer
 import com.v2ray.ang.ui.mobile.compose.SettingsEditItem
 import com.v2ray.ang.ui.mobile.compose.SettingsListItem
@@ -49,6 +53,7 @@ import com.v2ray.ang.ui.mobile.compose.SettingsSwitchItem
 import com.v2ray.ang.ui.mobile.compose.ThemeManager
 import com.v2ray.ang.ui.mobile.compose.verticalScrollbar
 import com.v2ray.ang.vm.SettingsViewModel
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 
 class SettingsActivity : BaseComponentActivity() {
@@ -84,6 +89,7 @@ fun SettingsScreen(
     onSystemVpnSettingsClicked: () -> Unit
 ) {
     val scrollState = rememberScrollState()
+    val settingsScope = rememberCoroutineScope()
     val isLoading by viewModel.isLoading.collectAsStateWithLifecycle()
     val systemVpnSettingsAvailable by viewModel.systemVpnSettingsAvailable.collectAsStateWithLifecycle()
     val aetherListenPort by viewModel.aetherListenPort.collectAsStateWithLifecycle()
@@ -156,6 +162,16 @@ fun SettingsScreen(
     var ipApiUrl by rememberMmkvString(AppConfig.PREF_IP_API_URL, "")
     var autoRemoveInvalidAfterTest by rememberMmkvBool(AppConfig.PREF_AUTO_REMOVE_INVALID_AFTER_TEST, false)
     var autoSortAfterTest by rememberMmkvBool(AppConfig.PREF_AUTO_SORT_AFTER_TEST, false)
+    // SaeidPG: Iran preset three-state mode and smart-select auto-fallback, see SaeidNgLogic.
+    var iranPresetMode by remember { mutableStateOf(SettingsManager.getIranPresetMode()) }
+    // SaeidPG: the editable Own List (direct exceptions) and its on/off switch.
+    var directExceptions by remember { mutableStateOf(SettingsManager.getDirectExceptions()) }
+    var directExceptionsEnabled by remember { mutableStateOf(SettingsManager.getDirectExceptionsEnabled()) }
+    var showDirectExceptions by remember { mutableStateOf(false) }
+    var autoFallback by rememberMmkvBool(AppConfig.PREF_AUTO_FALLBACK_ENABLED, false)
+    // SaeidPG: master switch for background subscription auto-update, off by
+    // default; per-subscription flags are kept. See SubscriptionAutoUpdate.
+    var autoUpdateSubscriptions by rememberMmkvBool(AppConfig.PREF_AUTO_UPDATE_SUBSCRIPTIONS_MASTER, false)
 
     val isVpn = mode == VPN
     val hevTunEnabled = isVpn && useHevTun
@@ -189,6 +205,9 @@ fun SettingsScreen(
     val observatoryLeastLoadMethodValues = stringArrayResource(R.array.observatory_least_load_method).toList()
     val modeEntries = stringArrayResource(R.array.mode_entries).toList()
     val modeValues = stringArrayResource(R.array.mode_value).toList()
+    // SaeidPG: the Iran preset entries (own / iran / global), see IranPreset.
+    val iranPresetEntries = stringArrayResource(R.array.iran_preset_mode).toList()
+    val iranPresetValues = stringArrayResource(R.array.iran_preset_mode_value).toList()
 
     Scaffold(
         contentWindowInsets = WindowInsets(0),
@@ -605,6 +624,54 @@ fun SettingsScreen(
                     checked = autoSortAfterTest,
                     onCheckedChange = { autoSortAfterTest = it }
                 )
+                SettingsListItem(
+                    title = stringResource(R.string.title_pref_iran_preset),
+                    entries = iranPresetEntries,
+                    values = iranPresetValues,
+                    selectedValue = iranPresetMode,
+                    onSelected = {
+                        iranPresetMode = it
+                        SettingsManager.setIranPresetMode(it)
+                    }
+                )
+                SettingsSwitchItem(
+                    title = stringResource(R.string.title_pref_direct_exceptions),
+                    summary = when {
+                        directExceptions.isEmpty() ->
+                            stringResource(R.string.summary_pref_direct_exceptions_empty)
+                        directExceptionsEnabled ->
+                            stringResource(R.string.summary_pref_direct_exceptions_count, directExceptions.size)
+                        else ->
+                            stringResource(R.string.summary_pref_direct_exceptions_off, directExceptions.size)
+                    },
+                    checked = directExceptionsEnabled,
+                    onCheckedChange = {
+                        directExceptionsEnabled = it
+                        SettingsManager.setDirectExceptionsEnabled(it)
+                        SettingsChangeManager.makeRestartService()
+                    }
+                )
+                SettingsMenuItem(
+                    title = stringResource(R.string.title_pref_direct_exceptions_edit),
+                    onClick = { showDirectExceptions = true }
+                )
+                SettingsSwitchItem(
+                    title = stringResource(R.string.title_pref_auto_fallback),
+                    summary = stringResource(R.string.summary_pref_auto_fallback),
+                    checked = autoFallback,
+                    onCheckedChange = { autoFallback = it }
+                )
+                SettingsSwitchItem(
+                    title = stringResource(R.string.title_pref_auto_update_subscription),
+                    summary = stringResource(R.string.summary_pref_auto_update_subscriptions_master),
+                    checked = autoUpdateSubscriptions,
+                    onCheckedChange = {
+                        autoUpdateSubscriptions = it
+                        // SaeidPG: apply at once — off cancels every scheduled
+                        // background update, on reschedules per subscription.
+                        settingsScope.launch(Dispatchers.IO) { SubscriptionUpdater.sync() }
+                    }
+                )
             }
 
             CollapsiblePreferenceGroupHeader(
@@ -657,5 +724,17 @@ fun SettingsScreen(
             Spacer(modifier = Modifier.height(24.dp))
             NavigationBarsSpacer()
         }
+    }
+
+    if (showDirectExceptions) {
+        DirectExceptionsDialog(
+            entries = directExceptions,
+            onEntriesChange = {
+                directExceptions = it
+                SettingsManager.setDirectExceptions(it)
+                SettingsChangeManager.makeRestartService()
+            },
+            onDismiss = { showDirectExceptions = false }
+        )
     }
 }

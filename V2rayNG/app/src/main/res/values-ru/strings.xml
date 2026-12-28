@@ -47,6 +47,7 @@
     <string name="menu_item_import_config_manually_hysteria2">Добавить Hysteria2</string>
     <string name="menu_item_import_config_manually_masque">Добавить MASQUE</string>
     <string name="confirm_delete_visible_profiles">Удалить все отображаемые профили?</string>
+    <string name="confirm_update_all_subscriptions">Обновить все подписки? Их конфигурации будут заменены последними из каждой подписки. Совпадающие конфигурации по возможности сохранят историю ping и скорости и ручные правки; несовпадающие могут их потерять.</string>
     <string name="confirm_delete_duplicate_profiles">Удалить все отображаемые дубликаты профилей?</string>
     <string name="confirm_delete_invalid_profiles">Выполните проверку перед удалением! Удалить все отображаемые нерабочие профили?</string>
     <string name="confirm_delete_profile">Удалить этот профиль?</string>
@@ -523,6 +524,31 @@
     <string name="title_webdav_user">Пользователь</string>
     <string name="title_webdav_pass">Пароль</string>
     <string name="title_webdav_remote_path">Удалённый путь (необязательно)</string>
+    <string name="title_backup_password">Backup password</string>
+    <string name="summary_backup_password_set">On — backups are encrypted with your password. If you forget it, the backup cannot be restored.</string>
+    <string name="summary_backup_password_not_set">Off — backups are not encrypted. Set a password to protect the subscription links inside the backup file.</string>
+    <string name="title_backup_password_confirm">Repeat backup password</string>
+    <string name="message_backup_password_warning">Backups will be encrypted with this password before saving or uploading. If you forget the password, the backup cannot be restored. Leave both fields empty and save to turn encryption off.</string>
+    <string name="toast_backup_password_mismatch">Passwords do not match.</string>
+    <string name="title_restore_password">Enter backup password</string>
+    <string name="message_restore_password">This backup is encrypted. Enter its backup password to restore it.</string>
+    <string name="toast_wrong_backup_password">Wrong backup password, or the backup file is corrupted. Nothing was restored.</string>
+    <string name="title_subscription_category">Category</string>
+    <string name="action_new_category">New category</string>
+    <string name="action_rename_category">Rename category</string>
+    <string name="action_delete_category">Delete category</string>
+    <string name="category_uncategorized">Uncategorized</string>
+    <string name="category_none">No category</string>
+    <string name="hint_category_name">Category name</string>
+    <string name="message_delete_category">Delete this category? Its subscriptions become uncategorized; none of them is deleted.</string>
+    <string name="hint_search_subscriptions">Search subscriptions</string>
+    <string name="toast_category_exists">A category with this name already exists.</string>
+    <string name="action_set_category">Set category</string>
+    <string name="action_move_up">Move up</string>
+    <string name="action_move_down">Move down</string>
+    <string name="category_chip">Category: %1$s \u25BE</string>
+    <string name="acc_show_category_in_top_bar">Show category in top bar</string>
+    <string name="toast_category_hidden">This config\'s category is hidden. Turn it back on in Subscriptions.</string>
 
     <string name="share_method_qrcode">QR-код</string>
     <string name="share_method_clipboard">Копировать ссылку профиля</string>
@@ -865,4 +891,6 @@
     <string name="action_more">Ещё</string>
     <string name="action_clear">Очистить</string>
     <string name="connection_connected_tv">Соединено</string>
+    <string name="speed_test_config_gone">This config is no longer in your subscriptions, so it cannot be starred or set active.</string>
+    <string name="title_sort_by_speed_score">Sort by speed score</string>
 </resources>

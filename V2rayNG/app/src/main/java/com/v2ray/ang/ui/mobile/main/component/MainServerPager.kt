@@ -50,6 +50,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
 import com.v2ray.ang.core.AetherCore
 import com.v2ray.ang.dto.LocateTarget
@@ -61,12 +62,15 @@ import com.v2ray.ang.extension.isComplexType
 import com.v2ray.ang.extension.moveItem
 import com.v2ray.ang.extension.nullIfBlank
 import com.v2ray.ang.handler.AngConfigManager
+import com.v2ray.ang.ui.mobile.compose.FavoriteStarButton
 import com.v2ray.ang.ui.mobile.compose.ReorderableGridItem
 import com.v2ray.ang.ui.mobile.compose.ReorderableListItem
 import com.v2ray.ang.ui.mobile.compose.colorConfigType
 import com.v2ray.ang.ui.mobile.compose.colorPing
 import com.v2ray.ang.ui.mobile.compose.colorPingRed
 import com.v2ray.ang.ui.mobile.compose.verticalScrollbar
+import com.v2ray.ang.ui.mobile.ActiveBadge
+import com.v2ray.ang.ui.mobile.SpeedHistoryBadge
 import com.v2ray.ang.ui.mobile.main.MainAction
 import com.v2ray.ang.vm.MainViewModel
 import sh.calvin.reorderable.ReorderableItem
@@ -82,6 +86,12 @@ internal data class ServerRowUiModel(
     val typeDescription: String,
     val testDelayMillis: Long,
     val subscriptionBadge: String,
+    /** SaeidPG: whether the config is starred into the virtual Favorites group. */
+    val isFavorite: Boolean = false,
+    /** SaeidPG: whether the config already has speed-test history. */
+    val hasSpeedTestHistory: Boolean = false,
+    /** SaeidPG: the config's best speed-test total score, for its badge. */
+    val speedTestScore: Int? = null,
 )
 
 internal data class ServerGroupUiState(
@@ -90,7 +100,9 @@ internal data class ServerGroupUiState(
     val isFiltered: Boolean = false,
 ) {
     fun canReorder(groupId: String, searchQuery: String): Boolean =
-        groupId.isNotEmpty() && searchQuery.isEmpty() && !isFiltered
+        // SaeidPG: "All" and Favorites are virtual views; neither reorders by drag.
+        groupId.isNotEmpty() && groupId != AppConfig.FAVORITES_GROUP_ID &&
+            searchQuery.isEmpty() && !isFiltered
 
     fun moveServer(fromGuid: String, toGuid: String): ServerGroupUiState? {
         if (isFiltered) return null
@@ -108,6 +120,9 @@ internal fun buildServerRowUiModel(
     server: ServersCache,
     subscriptionRemarks: String,
     aetherProtocolLabel: (AetherProtocol) -> String = AetherProtocol::name,
+    isFavorite: Boolean = false,
+    hasSpeedTestHistory: Boolean = false,
+    speedTestScore: Int? = null,
 ): ServerRowUiModel {
     val profile = server.profile
     return ServerRowUiModel(
@@ -119,6 +134,9 @@ internal fun buildServerRowUiModel(
         typeDescription = serverProtocolDescription(profile, aetherProtocolLabel),
         testDelayMillis = server.testDelayMillis,
         subscriptionBadge = subscriptionRemarks.firstOrNull()?.toString().orEmpty(),
+        isFavorite = isFavorite,
+        hasSpeedTestHistory = hasSpeedTestHistory,
+        speedTestScore = speedTestScore,
     )
 }
 
@@ -175,7 +193,10 @@ fun GroupPagerPage(
     onShareServer: (String, ProfileItem) -> Unit,
     onMoreServer: (String, ProfileItem) -> Unit,
     onRemoveServer: (String, String) -> Unit,
-    contentPadding: PaddingValues
+    contentPadding: PaddingValues,
+    // SaeidPG: how many favorites exist at all, for the Favorites empty state
+    // (a search filtering every favorite out is not "no favorites yet").
+    favoriteCount: Int = 0
 ) {
     val groupStateFlow = remember(groupId) {
         mainViewModel.serverGroupState(groupId)
@@ -189,6 +210,7 @@ fun GroupPagerPage(
         onShareServer,
         onMoreServer,
         onRemoveServer,
+        mainViewModel,
     ) {
         ServerRowActions(
             select = onSelectServer,
@@ -196,7 +218,26 @@ fun GroupPagerPage(
             share = onShareServer,
             more = onMoreServer,
             remove = onRemoveServer,
+            toggleFavorite = { guid -> mainViewModel.onAction(MainAction.ToggleFavorite(guid)) },
         )
+    }
+
+    // SaeidPG: the Favorites empty state, before anything is starred.
+    if (groupId == AppConfig.FAVORITES_GROUP_ID && favoriteCount == 0 && searchQuery.isEmpty()) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(contentPadding)
+                .padding(horizontal = 32.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = stringResource(R.string.favorites_empty),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        return
     }
 
     ServerListPage(
@@ -220,6 +261,7 @@ private class ServerRowActions(
     val share: (String, ProfileItem) -> Unit,
     val more: (String, ProfileItem) -> Unit,
     val remove: (String, String) -> Unit,
+    val toggleFavorite: (String) -> Unit,
 )
 
 @Composable
@@ -414,7 +456,7 @@ private fun ServerListItem(
         null
     }
     // SaeidPG: each config is a flat charcoal card; the selected one gets an emerald edge and tint,
-    // and its latency is shown as a small emerald (or red) pill.
+    // an "Active" pill, and its latency is shown as a small emerald (or red) pill.
     val colors = MaterialTheme.colorScheme
     val cardShape = RoundedCornerShape(14.dp)
     Row(
@@ -464,11 +506,18 @@ private fun ServerListItem(
                     Modifier.weight(1f),
                     style = MaterialTheme.typography.bodyLarge.copy(
                         lineBreak = LineBreak.Paragraph,
-                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                        color = if (isSelected) colors.onSurface else colors.onSurface
+                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium
                     ),
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
+                )
+                if (isSelected) {
+                    ActiveBadge()
+                    Spacer(Modifier.width(4.dp))
+                }
+                FavoriteStarButton(
+                    isFavorite = row.isFavorite,
+                    onToggle = { actions.toggleFavorite(row.guid) }
                 )
                 if (doubleColumnDisplay) {
                     IconButton(onClick = { actions.more(row.guid, row.profile) }, Modifier.size(36.dp)) {
@@ -538,6 +587,10 @@ private fun ServerListItem(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
+                if (row.hasSpeedTestHistory) {
+                    Spacer(modifier = Modifier.width(8.dp))
+                    SpeedHistoryBadge(row.speedTestScore)
+                }
                 if (testResult.isNotBlank()) {
                     Spacer(modifier = Modifier.width(8.dp))
                     val delayColor = if (row.testDelayMillis < 0L) colorPingRed else colorPing

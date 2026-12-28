@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Button
+import androidx.compose.material3.Text
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material3.DrawerValue
@@ -34,12 +36,14 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
 import com.v2ray.ang.dto.entities.ProfileItem
 import com.v2ray.ang.extension.toastError
 import com.v2ray.ang.ui.mobile.compose.LocalDarkTheme
 import com.v2ray.ang.ui.mobile.compose.QRCodeDialog
 import com.v2ray.ang.ui.mobile.compose.SubscriptionUpdateDialog
+import com.v2ray.ang.ui.mobile.compose.ThemeManager
 import com.v2ray.ang.ui.mobile.main.MainAction
 import com.v2ray.ang.vm.MainViewModel
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -58,6 +62,18 @@ fun MainScreen(
     val displayText = mainViewModel.formatStatus(uiState.status)
     val selectedGuid = uiState.selectedGuid
     val doubleColumnDisplay = uiState.doubleColumnDisplay
+    // SaeidPG: the selected server's measured delay. The
+    // selected server may live in a group other than the one on screen, so read its
+    // own group's rows — reading the displayed group's rows shows "—" and hides a
+    // measured delay whenever the groups differ.
+    val selectedServerGroupId = remember(selectedGuid, groups) {
+        mainViewModel.selectedServerGroupId()
+    }
+    val selectedServerGroupState by remember(selectedServerGroupId) {
+        mainViewModel.serverGroupState(selectedServerGroupId ?: uiState.selectedGroupId)
+    }.collectAsStateWithLifecycle()
+    val selectedServerDelayMillis = selectedServerGroupState.rows
+        .firstOrNull { it.guid == selectedGuid }?.testDelayMillis ?: 0L
     val confirmRemove = uiState.confirmRemove
     val shareQRCodeBitmap = uiState.shareQRCodeBitmap
 
@@ -73,6 +89,13 @@ fun MainScreen(
         }
     }
 
+    // SaeidPG: smart select / auto-fallback / Iran preset ask to (re)connect
+    // through this counter; RestartService is permission-aware when stopped.
+    val connectRequests by mainViewModel.connectRequests.collectAsStateWithLifecycle()
+    LaunchedEffect(connectRequests) {
+        if (connectRequests > 0) onAction(MainAction.RestartService)
+    }
+
     val isDarkTheme = LocalDarkTheme.current
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
@@ -82,6 +105,7 @@ fun MainScreen(
     var showDelDuplicateConfirm by remember { mutableStateOf(false) }
     var showDelInvalidConfirm by remember { mutableStateOf(false) }
     var showSubscriptionUpdateDialog by remember { mutableStateOf(false) }
+    var showUpdateAllConfirm by remember { mutableStateOf(false) }
     var showRemoveConfirm by rememberSaveable(stateSaver = ServerDeleteTarget.Saver) {
         mutableStateOf<ServerDeleteTarget?>(null)
     }
@@ -138,6 +162,9 @@ fun MainScreen(
         showRemoveConfirm = showRemoveConfirm,
         onDismissRemove = { showRemoveConfirm = null },
         onConfirmRemove = { guid -> showRemoveConfirm = null; onAction(MainAction.RemoveServer(guid)) },
+        showUpdateAllConfirm = showUpdateAllConfirm,
+        onDismissUpdateAll = { showUpdateAllConfirm = false },
+        onConfirmUpdateAll = { showUpdateAllConfirm = false; onAction(MainAction.UpdateSubscriptions) },
         showDonate = showDonate,
         onDismissDonate = { showDonate = false },
         onCopyDonationAddress = { address -> onAction(MainAction.CopyDonationAddress(address)) },
@@ -169,6 +196,28 @@ fun MainScreen(
         )
     }
 
+    // SaeidPG: the overflow menu's actions for the top bar and the More menu.
+    val onMoreMenuAction: (MainMoreMenuAction) -> Unit = { action ->
+        when (action) {
+            MainMoreMenuAction.RestartService -> onAction(MainAction.RestartService)
+            MainMoreMenuAction.DeleteAll -> showDelAllConfirm = true
+            MainMoreMenuAction.DeleteDuplicate -> showDelDuplicateConfirm = true
+            MainMoreMenuAction.DeleteInvalid -> showDelInvalidConfirm = true
+            MainMoreMenuAction.ExportAll -> onAction(MainAction.ExportAll)
+            MainMoreMenuAction.LocateSelected -> onAction(MainAction.LocateSelectedServer)
+            MainMoreMenuAction.SortByTestResults -> onAction(MainAction.SortByTestResults)
+            MainMoreMenuAction.SortBySpeedScore -> onAction(MainAction.SortBySpeedScore)
+            MainMoreMenuAction.TestAll -> onAction(MainAction.TestAllServers)
+            MainMoreMenuAction.TestAllRealPing -> onAction(MainAction.TestRealAllServers)
+            MainMoreMenuAction.SmartSelect -> onAction(MainAction.SmartSelect)
+            MainMoreMenuAction.Diagnostics -> onNavigate(MainDestination.Diagnostics)
+            MainMoreMenuAction.SpeedTest -> onNavigate(MainDestination.SpeedTest)
+            MainMoreMenuAction.IranPresetToggle -> onAction(MainAction.ToggleIranPreset)
+            MainMoreMenuAction.UpdateSubscriptions -> showUpdateAllConfirm = true
+            MainMoreMenuAction.UpdateSubscriptionsMore -> showSubscriptionUpdateDialog = true
+        }
+    }
+
     ModalNavigationDrawer(
         drawerState = drawerState,
         drawerContent = {
@@ -181,6 +230,7 @@ fun MainScreen(
             )
         }
     ) {
+        Box(Modifier.fillMaxSize()) {
         Scaffold(
             contentWindowInsets = ScaffoldDefaults.contentWindowInsets,
             topBar = {
@@ -196,6 +246,9 @@ fun MainScreen(
                     onSearchToggle = { show: Boolean -> showSearch = show },
                     onMenuClick = { scope.launch { drawerState.open() } },
                     onDonateClick = { showDonate = true },
+                    isFavoritesActive = uiState.selectedGroupId == AppConfig.FAVORITES_GROUP_ID,
+                    favoriteCount = uiState.favoriteGuids.size,
+                    onFavoritesClick = { onAction(MainAction.ToggleFavoritesView) },
                     onAction = onAction,
                     onMoreMenuAction = { action ->
                         when (action) {
@@ -206,9 +259,14 @@ fun MainScreen(
                             MainMoreMenuAction.ExportAll -> onAction(MainAction.ExportAll)
                             MainMoreMenuAction.LocateSelected -> onAction(MainAction.LocateSelectedServer)
                             MainMoreMenuAction.SortByTestResults -> onAction(MainAction.SortByTestResults)
+                            MainMoreMenuAction.SortBySpeedScore -> onAction(MainAction.SortBySpeedScore)
                             MainMoreMenuAction.TestAll -> onAction(MainAction.TestAllServers)
                             MainMoreMenuAction.TestAllRealPing -> onAction(MainAction.TestRealAllServers)
-                            MainMoreMenuAction.UpdateSubscriptions -> onAction(MainAction.UpdateSubscriptions)
+                            MainMoreMenuAction.SmartSelect -> onAction(MainAction.SmartSelect)
+                            MainMoreMenuAction.Diagnostics -> onNavigate(MainDestination.Diagnostics)
+                            MainMoreMenuAction.SpeedTest -> onNavigate(MainDestination.SpeedTest)
+                            MainMoreMenuAction.IranPresetToggle -> onAction(MainAction.ToggleIranPreset)
+                            MainMoreMenuAction.UpdateSubscriptions -> showUpdateAllConfirm = true
                             MainMoreMenuAction.UpdateSubscriptionsMore -> showSubscriptionUpdateDialog = true
                         }
                     }
@@ -247,9 +305,18 @@ fun MainScreen(
                             )
                         }
 
+                        // SaeidPG: always-visible active-config bar under the group
+                        // tabs; tapping it jumps to the selected config's group and
+                        // row, see ActiveConfigBar.
+                        ActiveConfigBar(
+                            selectedServerRemarks = uiState.selectedServerRemarks,
+                            selectedSubscriptionRemarks = uiState.selectedSubscriptionRemarks,
+                            onGoToActiveConfig = { onAction(MainAction.LocateSelectedServer) }
+                        )
+
                         HorizontalPager(
                             state = pagerState,
-                            modifier = Modifier.fillMaxSize(),
+                            modifier = Modifier.weight(1f),
                             userScrollEnabled = true,
                             beyondViewportPageCount = 1,
                             key = { page -> groups.getOrNull(page)?.id ?: "group-page-$page" }
@@ -272,6 +339,7 @@ fun MainScreen(
                                     shareTarget = Triple(guid, profile, true)
                                 },
                                 onRemoveServer = removeServer,
+                                favoriteCount = uiState.favoriteGuids.size,
                                 contentPadding = PaddingValues(
                                     start = 0.dp,
                                     top = 0.dp,
@@ -292,6 +360,19 @@ fun MainScreen(
                         .onSizeChanged { bottomBarHeightPx = it.height }
                 )
             }
+        }
+        // SaeidPG: visible stop button while a delay test runs;
+        // partial results are kept, see MainViewModel.cancelAllPing.
+        if (uiState.isTesting) {
+            Button(
+                onClick = { onAction(MainAction.StopTest) },
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(bottom = 96.dp)
+            ) {
+                Text(stringResource(R.string.action_stop_test))
+            }
+        }
         }
     }
 }
