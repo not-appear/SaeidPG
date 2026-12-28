@@ -33,8 +33,16 @@ object CoreConfigContextBuilder {
      * latency test, which measures the profile alone, the profiles the routing rules send to are left out; the
      * fallback of a group that is the profile stays, which its balancer names.
      */
-    fun build(context: Context, guid: String, routingTargets: Boolean = true): CoreConfigContext? {
-        val config = MmkvManager.decodeServerConfig(guid) ?: return null
+    fun build(
+        context: Context,
+        guid: String,
+        routingTargets: Boolean = true,
+        // SaeidPG: the FinalMask Finder measures a candidate without writing it to storage, via this copy-on-read
+        // transform (see CoreConfigManager.getV2rayConfig4Speedtest).
+        transform: ((ProfileItem) -> ProfileItem)? = null,
+    ): CoreConfigContext? {
+        val stored = MmkvManager.decodeServerConfig(guid) ?: return null
+        val config = transform?.invoke(stored) ?: stored
 
         // CUSTOM: return immediately — CoreConfigManager handles this path on its own.
         if (config.configType == EConfigType.CUSTOM) {

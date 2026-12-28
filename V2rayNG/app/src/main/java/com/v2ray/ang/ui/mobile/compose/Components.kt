@@ -89,7 +89,12 @@ fun AppTopBar(
                 } else {
                     Text(
                         text = title,
-                        style = MaterialTheme.typography.titleLarge
+                        // SaeidPG: a top bar title always stays on one line; it ellipsizes instead of wrapping
+                        // (the 5 action icons in MainTopBar used to break "SaeidPG" onto two lines).
+                        style = MaterialTheme.typography.titleLarge.copy(fontSize = 19.sp, fontWeight = FontWeight.Bold),
+                        maxLines = 1,
+                        softWrap = false,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             },

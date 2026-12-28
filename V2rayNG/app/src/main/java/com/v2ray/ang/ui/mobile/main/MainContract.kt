@@ -118,6 +118,9 @@ sealed interface MainAction {
 
     /** SaeidPG: open the speed-test history of the config [guid] names, from its row menu. */
     data class SpeedTestHistoryServer(val guid: String) : MainAction
+
+    /** SaeidPG: open the Auto FinalMask Finder for the config [guid] names. */
+    data class FinalMaskFinder(val guid: String) : MainAction
     data class ShareQRCode(val guid: String) : MainAction
     data class ShareClipboard(val guid: String) : MainAction
     data class ShareFullContent(val guid: String) : MainAction

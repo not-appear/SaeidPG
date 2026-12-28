@@ -81,11 +81,23 @@ class ServerCustomConfigActivity : BaseComponentActivity() {
 
     private val editGuid by lazy { intent.getStringExtra("guid").orEmpty() }
 
+    /** SaeidPG: a new profile is a custom config (default) or a custom outbound, from the add menu. */
+    private val creationType by lazy {
+        EConfigType.fromInt(intent.getIntExtra("createConfigType", EConfigType.CUSTOM.value)) ?: EConfigType.CUSTOM
+    }
+
     /** PattNG: the save and the delete, which outlive this activity when it is recreated, see [ServerCustomConfigViewModel]. */
     private val viewModel: ServerCustomConfigViewModel by viewModels {
         viewModelFactory {
             initializer {
-                ServerCustomConfigViewModel(application, ProfileEditorRepository(), editGuid, intent.getBooleanExtra("isRunning", false))
+                ServerCustomConfigViewModel(
+                    application,
+                    ProfileEditorRepository(),
+                    editGuid,
+                    intent.getBooleanExtra("isRunning", false),
+                    creationType,
+                    intent.getStringExtra("subscriptionId"),
+                )
             }
         }
     }
@@ -129,6 +141,7 @@ class ServerCustomConfigActivity : BaseComponentActivity() {
         ServerCustomConfigScreen(
             editGuid = editGuid,
             isRunning = running != false,
+            isOutbound = custom.type == EConfigType.CUSTOM_OUTBOUND,
             initialRemarks = custom.remarks,
             initialContent = custom.content,
             onBackClick = { finish() },
@@ -161,6 +174,7 @@ private enum class CustomEditorField { Remarks, Json }
 fun ServerCustomConfigScreen(
     editGuid: String,
     isRunning: Boolean,
+    isOutbound: Boolean = false,
     initialRemarks: String,
     initialContent: String,
     onBackClick: () -> Unit,
@@ -291,7 +305,9 @@ fun ServerCustomConfigScreen(
         contentWindowInsets = WindowInsets(0),
         topBar = {
             AppTopBar(
-                title = EConfigType.CUSTOM.toString(),
+                title = stringResource(
+                    if (isOutbound) R.string.custom_outbound_editor_title else R.string.custom_config_editor_title
+                ),
                 onBackClick = onBackClick,
                 actions = {
                     if (showDelete) {

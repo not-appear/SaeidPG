@@ -20,6 +20,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.v2ray.ang.R
 
@@ -65,7 +66,9 @@ fun FavoritesViewButton(
     isActive: Boolean,
     favoriteCount: Int,
     onClick: () -> Unit,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    // SaeidPG: the main top bar passes 40.dp so the star, search, add and menu icons all fit beside "SaeidPG".
+    buttonSize: Dp = 48.dp,
 ) {
     val emerald = MaterialTheme.colorScheme.primary
     Box(modifier = modifier) {
@@ -73,6 +76,7 @@ fun FavoritesViewButton(
             checked = isActive,
             onCheckedChange = { onClick() },
             modifier = Modifier
+                .size(buttonSize)
                 .then(
                     if (isActive) {
                         Modifier
@@ -88,7 +92,8 @@ fun FavoritesViewButton(
                     if (isActive) R.drawable.ic_star_24dp else R.drawable.ic_star_border_24dp
                 ),
                 contentDescription = stringResource(R.string.favorites_group),
-                tint = if (isActive) emerald else emerald.copy(alpha = 0.85f)
+                tint = if (isActive) emerald else emerald.copy(alpha = 0.85f),
+                modifier = Modifier.size(22.dp)
             )
         }
         if (favoriteCount > 0) {

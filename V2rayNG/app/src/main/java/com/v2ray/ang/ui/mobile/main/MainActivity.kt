@@ -17,6 +17,7 @@ import com.v2ray.ang.dto.entities.ProfileItem
 import com.v2ray.ang.enums.EConfigType
 import com.v2ray.ang.enums.PermissionType
 import com.v2ray.ang.extension.toast
+import com.v2ray.ang.extension.toastError
 import com.v2ray.ang.extension.toastSuccess
 import com.v2ray.ang.handler.SettingsChangeManager
 import com.v2ray.ang.handler.SettingsManager
@@ -199,6 +200,10 @@ open class MainActivity : HelperBaseComponentActivity() {
                         action.guid
                     )
             )
+            is MainAction.FinalMaskFinder -> settingsActivityLauncher.launch(
+                Intent(this, com.v2ray.ang.ui.mobile.FinalMaskFinderActivity::class.java)
+                    .putExtra(com.v2ray.ang.ui.mobile.FinalMaskFinderActivity.EXTRA_GUID, action.guid)
+            )
             is MainAction.SelectServer -> setSelectServer(action.guid)
             is MainAction.EditServer -> editServer(action.guid, action.profile)
             is MainAction.CopyDonationAddress -> copyDonationAddress(action.address)
@@ -308,6 +313,11 @@ open class MainActivity : HelperBaseComponentActivity() {
             EConfigType.HYSTERIA2.value -> Intent(this, ServerHysteria2Activity::class.java)
             EConfigType.MASQUE.value -> Intent(this, ServerMasqueActivity::class.java)
             EConfigType.AETHER.value -> Intent(this, ServerAetherActivity::class.java)
+            // SaeidPG: "Add [Custom config]" and "Add [Custom outbound]" open the custom editor.
+            EConfigType.CUSTOM.value, EConfigType.CUSTOM_OUTBOUND.value ->
+                Intent(this, ServerCustomConfigActivity::class.java).apply {
+                    putExtra("createConfigType", createConfigType)
+                }
             else -> Intent(this, ServerHttpActivity::class.java).apply {
                 putExtra("createConfigType", createConfigType)
             }
@@ -321,11 +331,15 @@ open class MainActivity : HelperBaseComponentActivity() {
         launchFileChooser { uri ->
             if (uri == null) return@launchFileChooser
             try {
-                contentResolver.openInputStream(uri)?.bufferedReader()?.use { reader ->
-                    mainViewModel.onAction(MainAction.ImportBatchConfig(reader.readText()))
+                val reader = contentResolver.openInputStream(uri)?.bufferedReader()
+                if (reader == null) {
+                    toastError(getString(R.string.toast_import_failed_reason, "could not open the selected file."))
+                    return@launchFileChooser
                 }
+                reader.use { mainViewModel.onAction(MainAction.ImportBatchConfig(it.readText())) }
             } catch (e: Exception) {
                 LogUtil.e(AppConfig.TAG, "Failed to read content from URI", e)
+                toastError(getString(R.string.toast_import_failed_reason, "could not read the selected file."))
             }
         }
     }

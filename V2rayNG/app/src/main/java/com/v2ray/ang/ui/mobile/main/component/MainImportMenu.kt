@@ -18,6 +18,9 @@ internal enum class ImportMenuAction(@StringRes val labelRes: Int, val action: M
     QRCode(R.string.menu_item_import_config_qrcode, MainAction.ImportQRcode),
     Clipboard(R.string.menu_item_import_config_clipboard, MainAction.ImportClipboard),
     LocalFile(R.string.menu_item_import_config_local, MainAction.ImportConfigLocal),
+    // SaeidPG: an explicit way to add a full custom Xray configuration or one custom outbound.
+    CustomConfig(R.string.menu_item_import_config_custom, MainAction.ImportManually(EConfigType.CUSTOM.value)),
+    CustomOutbound(R.string.menu_item_import_config_custom_outbound, MainAction.ImportManually(EConfigType.CUSTOM_OUTBOUND.value)),
     PolicyGroup(R.string.menu_item_import_config_policy_group, MainAction.ImportManually(EConfigType.POLICYGROUP.value)),
     ProxyChain(R.string.menu_item_import_config_proxy_chain, MainAction.ImportManually(EConfigType.PROXYCHAIN.value)),
     Vmess(R.string.menu_item_import_config_manually_vmess, MainAction.ImportManually(EConfigType.VMESS.value)),
@@ -65,6 +68,8 @@ internal enum class ServerMenuAction(
     SpeedTest(R.string.menu_speed_test, isShareAction = false, supportsComplexProfiles = true),
     // SaeidPG: this config's speed-test history, from the same menu.
     SpeedTestHistory(R.string.speed_test_history_for_config, isShareAction = false, supportsComplexProfiles = true),
+    // SaeidPG: Auto FinalMask Finder for this config (normal/Aether profiles only; not custom JSON profiles).
+    FinalMaskFinder(R.string.menu_final_mask_finder, isShareAction = false, supportsComplexProfiles = false),
     Edit(R.string.action_edit, isShareAction = false, supportsComplexProfiles = true),
     Delete(R.string.action_delete, isShareAction = false, supportsComplexProfiles = true),
 }
@@ -142,6 +147,7 @@ internal fun ServerMenuAction.dispatch(guid: String, profile: ProfileItem, onAct
         ServerMenuAction.ShareFullContent -> onAction(MainAction.ShareFullContent(guid))
         ServerMenuAction.SpeedTest -> onAction(MainAction.SpeedTestServer(guid))
         ServerMenuAction.SpeedTestHistory -> onAction(MainAction.SpeedTestHistoryServer(guid))
+        ServerMenuAction.FinalMaskFinder -> onAction(MainAction.FinalMaskFinder(guid))
         ServerMenuAction.Edit -> onAction(MainAction.EditServer(guid, profile))
         ServerMenuAction.Delete -> onRemove(guid, profile.remarks)
     }

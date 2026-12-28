@@ -15,8 +15,8 @@ import com.v2ray.ang.dto.entities.SubscriptionUsageInfo
 import com.v2ray.ang.enums.EConfigType
 import com.v2ray.ang.extension.isNotNullEmpty
 import com.v2ray.ang.fmt.AetherFmt
-import com.v2ray.ang.fmt.CustomFmt
-import com.v2ray.ang.fmt.CustomOutboundFmt
+import com.v2ray.ang.fmt.CustomConfigImport
+import com.v2ray.ang.fmt.CustomImportResult
 import com.v2ray.ang.fmt.Hysteria2Fmt
 import com.v2ray.ang.fmt.MasqueFmt
 import com.v2ray.ang.fmt.ShadowsocksFmt
@@ -342,71 +342,10 @@ object AngConfigManager {
      * @return The number of configurations parsed.
      */
     private fun parseCustomConfigServer(server: String?, subid: String, append: Boolean, dryRun: Boolean = false): Int {
-        if (server == null) {
+        if (server.isNullOrBlank()) {
             return 0
         }
-        if (server.contains("inbounds")
-            && server.contains("outbounds")
-            && server.contains("routing")
-        ) {
-            try {
-                val serverList: Array<Any> =
-                    JsonUtil.fromJson(server, Array<Any>::class.java) ?: arrayOf()
-
-                if (serverList.isNotEmpty()) {
-                    val configs = serverList.reversed().map { srv ->
-                        val config = CustomFmt.parse(JsonUtil.toJson(srv))
-                        config.subscriptionId = subid
-                        config.description = generateDescription(config)
-                        ParsedProfile(
-                            profile = config,
-                            rawConfig = JsonUtil.toJsonPretty(srv) ?: "",
-                        )
-                    }
-                    if (!dryRun) commitProfiles(configs, subid, append)
-                    return configs.size
-                }
-            } catch (e: ProfileStorageException) {
-                throw e
-            } catch (e: Exception) {
-                LogUtil.e(AppConfig.TAG, "Failed to parse custom config server JSON array", e)
-            }
-
-            try {
-                // For compatibility
-                val config = CustomFmt.parse(server)
-                config.subscriptionId = subid
-                config.description = generateDescription(config)
-                if (!dryRun) commitProfiles(
-                    configs = listOf(ParsedProfile(config, server)),
-                    subid = subid,
-                    append = append,
-                )
-                return 1
-            } catch (e: ProfileStorageException) {
-                throw e
-            } catch (e: Exception) {
-                LogUtil.e(AppConfig.TAG, "Failed to parse custom config server as single config", e)
-            }
-            return 0
-        } else if (!server.contains("outbounds") && server.contains("protocol")) {
-            try {
-                val (config, rawOutbound) = CustomOutboundFmt.parse(server)
-                config.subscriptionId = subid
-                config.description = generateDescription(config)
-                if (!dryRun) commitProfiles(
-                    configs = listOf(ParsedProfile(config, rawOutbound)),
-                    subid = subid,
-                    append = append,
-                )
-                return 1
-            } catch (e: ProfileStorageException) {
-                throw e
-            } catch (e: Exception) {
-                LogUtil.e(AppConfig.TAG, "Failed to parse custom outbound", e)
-            }
-            return 0
-        } else if (server.startsWith("[Interface]") && server.contains("[Peer]")) {
+        if (server.startsWith("[Interface]") && server.contains("[Peer]")) {
             try {
                 val config = WireguardFmt.parseWireguardConfFile(server)
                 config.subscriptionId = subid
@@ -423,8 +362,29 @@ object AngConfigManager {
                 LogUtil.e(AppConfig.TAG, "Failed to parse WireGuard config file", e)
             }
             return 0
-        } else {
-            return 0
+        }
+        // SaeidPG: a full custom configuration is any JSON object/array with an "outbounds" array (a
+        // routing or inbounds section is optional), and a single outbound JSON is accepted as CUSTOM_OUTBOUND.
+        // The old substring checks for inbounds+outbounds+routing rejected valid configs with a generic Failure.
+        return when (val result = CustomConfigImport.parseAuto(server)) {
+            is CustomImportResult.Failure -> 0
+            is CustomImportResult.Success -> {
+                try {
+                    val configs = result.profiles.map { parsed ->
+                        val config = parsed.profile
+                        config.subscriptionId = subid
+                        config.description = generateDescription(config)
+                        ParsedProfile(profile = config, rawConfig = parsed.rawConfig)
+                    }
+                    if (!dryRun) commitProfiles(configs, subid, append)
+                    configs.size
+                } catch (e: ProfileStorageException) {
+                    throw e
+                } catch (e: Exception) {
+                    LogUtil.e(AppConfig.TAG, "Failed to store custom config", e)
+                    0
+                }
+            }
         }
     }
 

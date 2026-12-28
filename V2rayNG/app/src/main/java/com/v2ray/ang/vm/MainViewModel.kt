@@ -29,6 +29,7 @@ import com.v2ray.ang.extension.isComplexType
 import com.v2ray.ang.extension.matchesPattern
 import com.v2ray.ang.extension.moveItem
 import com.v2ray.ang.dto.UrlContentRequest
+import com.v2ray.ang.fmt.CustomConfigImport
 import com.v2ray.ang.handler.AngConfigManager
 import com.v2ray.ang.handler.IranPreset
 import com.v2ray.ang.handler.MmkvManager
@@ -451,6 +452,8 @@ class MainViewModel(
             // SaeidPG: handled in MainActivity, which opens the speed test.
             is MainAction.SpeedTestServer -> Unit
             is MainAction.SpeedTestHistoryServer -> Unit
+            // SaeidPG: handled in MainActivity, which opens the FinalMask Finder.
+            is MainAction.FinalMaskFinder -> Unit
             MainAction.RemoveAllServers -> removeAllServerAsync()
             MainAction.RemoveDuplicateServers -> removeDuplicateServerAsync()
             MainAction.RemoveInvalidServers -> removeInvalidServerAsync()
@@ -964,7 +967,7 @@ class MainViewModel(
             importBatchConfig(text)
         } catch (e: Exception) {
             LogUtil.e(AppConfig.TAG, "Failed to import config from clipboard", e)
-            toastError(R.string.toast_failure)
+            toastError(getString(R.string.toast_import_failed_reason, "could not read the clipboard."))
         }
     }
 
@@ -997,13 +1000,15 @@ class MainViewModel(
                         }
 
                         countSub > 0 -> setupGroupTab(forceRefresh = true)
-                        else -> toastError(R.string.toast_failure)
+                        else -> toastError(
+                            getString(R.string.toast_import_failed_reason, CustomConfigImport.diagnose(configText))
+                        )
                     }
                 } catch (cancelled: CancellationException) {
                     throw cancelled
                 } catch (e: Exception) {
                     LogUtil.e(AppConfig.TAG, "Failed to import batch config", e)
-                    toastError(R.string.toast_failure)
+                    toastError(R.string.toast_import_storage_error)
                 }
             }
         }

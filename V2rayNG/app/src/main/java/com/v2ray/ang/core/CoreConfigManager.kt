@@ -87,11 +87,18 @@ object CoreConfigManager {
      * The core flow is reused, then non-essential sections are removed. A configuration that runs
      * on an Aether core dials it where it listens, whether the session's or a test's runs there.
      */
-    fun getV2rayConfig4Speedtest(context: Context, guid: String): ConfigResult {
+    fun getV2rayConfig4Speedtest(
+        context: Context,
+        guid: String,
+        // SaeidPG: a copy-on-read transform so the FinalMask Finder can measure a candidate without storing it.
+        profileTransform: ((ProfileItem) -> ProfileItem)? = null,
+    ): ConfigResult {
         try {
             // PattNG: the profiles routing rules send to are left out, which a test does not measure and whose chains
             // could lend the core under test an exit-node of theirs.
-            val configContext = CoreConfigContextBuilder.build(context, guid, routingTargets = false)
+            val configContext = CoreConfigContextBuilder.build(
+                context, guid, routingTargets = false, transform = profileTransform
+            )
                 ?: return ConfigResult(
                     status = false,
                     guid = guid,

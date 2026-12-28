@@ -4,8 +4,8 @@ import com.v2ray.ang.AppConfig
 import com.v2ray.ang.dto.ByName
 import com.v2ray.ang.dto.entities.ProfileItem
 import com.v2ray.ang.enums.EConfigType
-import com.v2ray.ang.fmt.CustomFmt
-import com.v2ray.ang.fmt.CustomOutboundFmt
+import com.v2ray.ang.fmt.CustomConfigImport
+import com.v2ray.ang.fmt.CustomImportResult
 import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.handler.ProfileStorageException
 import com.v2ray.ang.handler.SettingsManager
@@ -122,21 +122,34 @@ class ProfileEditorRepository : ProfileEditorSource {
 
     override suspend fun parseCustomConfig(guid: String, content: String): Result<ProfileItem> =
         withContext(Dispatchers.Default) {
-            try {
-                Result.success(CustomFmt.parse(content))
-            } catch (e: Exception) {
-                LogUtil.e(AppConfig.TAG, "Custom configuration editor: failed to parse the configuration of profile $guid", e)
-                Result.failure(e)
+            when (val result = CustomConfigImport.parseFullConfig(content)) {
+                is CustomImportResult.Failure -> {
+                    LogUtil.e(
+                        AppConfig.TAG,
+                        "Custom configuration editor: failed to parse the configuration of profile $guid: ${result.reason}"
+                    )
+                    Result.failure(IllegalArgumentException(result.reason))
+                }
+
+                is CustomImportResult.Success -> Result.success(result.profiles.first().profile)
             }
         }
 
     override suspend fun parseCustomOutbound(guid: String, content: String): Result<Pair<ProfileItem, String>> =
         withContext(Dispatchers.Default) {
-            try {
-                Result.success(CustomOutboundFmt.parse(content))
-            } catch (e: Exception) {
-                LogUtil.e(AppConfig.TAG, "Custom configuration editor: failed to parse the outbound of profile $guid", e)
-                Result.failure(e)
+            when (val result = CustomConfigImport.parseOutbound(content)) {
+                is CustomImportResult.Failure -> {
+                    LogUtil.e(
+                        AppConfig.TAG,
+                        "Custom configuration editor: failed to parse the outbound of profile $guid: ${result.reason}"
+                    )
+                    Result.failure(IllegalArgumentException(result.reason))
+                }
+
+                is CustomImportResult.Success -> {
+                    val parsed = result.profiles.first()
+                    Result.success(parsed.profile to parsed.rawConfig)
+                }
             }
         }
 

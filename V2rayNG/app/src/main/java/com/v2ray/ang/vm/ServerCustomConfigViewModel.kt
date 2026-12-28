@@ -3,6 +3,7 @@ package com.v2ray.ang.vm
 import android.app.Application
 import com.v2ray.ang.R
 import com.v2ray.ang.enums.EConfigType
+import com.v2ray.ang.fmt.CustomConfigImport
 import com.v2ray.ang.handler.AngConfigManager
 import kotlinx.coroutines.flow.StateFlow
 
@@ -15,19 +16,26 @@ data class CustomConfigOpening(val remarks: String, val content: String, val typ
 /**
  * PattNG: the save and the delete of the custom configuration editor, see [ProfileEditorViewModel]. The screen edits a
  * custom profile it was opened on, a custom configuration or a custom outbound, and leaves it in the subscription it is
- * in.
+ * in. SaeidPG: a blank [guid] starts a new custom profile of [creationType] (CUSTOM or CUSTOM_OUTBOUND) in
+ * [subscriptionId].
  */
 class ServerCustomConfigViewModel(
     application: Application,
     source: ProfileEditorSource,
     guid: String,
     serviceRunning: Boolean = false,
-) : ProfileEditorViewModel(application, source, guid, subscriptionId = null, serviceRunning = serviceRunning) {
+    private val creationType: EConfigType = EConfigType.CUSTOM,
+    subscriptionId: String? = null,
+) : ProfileEditorViewModel(application, source, guid, subscriptionId = subscriptionId, serviceRunning = serviceRunning) {
 
     /** What the screen opened on, read off the main thread, see [openedWith]. */
     val opened: StateFlow<CustomConfigOpening?> = openedWith {
         val profile = source.loadProfile(guid)
-        CustomConfigOpening(profile?.remarks.orEmpty(), source.loadRaw(guid).orEmpty(), profile?.configType ?: EConfigType.CUSTOM)
+        CustomConfigOpening(
+            remarks = profile?.remarks.orEmpty(),
+            content = source.loadRaw(guid).orEmpty(),
+            type = profile?.configType ?: creationType,
+        )
     }
 
     /**
@@ -39,11 +47,13 @@ class ServerCustomConfigViewModel(
     fun save(remarks: String, content: String) = launchSave {
         if (remarks.isBlank()) return@launchSave null
         // Nothing to save by before the profile is read; the screen shows no form until then.
-        val type = opened.value?.type ?: return@launchSave null
+        val type = opened.value?.type ?: creationType
         val (parsed, raw) = if (type == EConfigType.CUSTOM_OUTBOUND) {
             source.parseCustomOutbound(guid, content)
         } else {
-            source.parseCustomConfig(guid, content).map { it to content }
+            // SaeidPG: the stored configuration is the cleaned JSON (BOM, comments and trailing commas removed) so
+            // the core can read what the editor accepted; an already clean text stays exactly as written.
+            source.parseCustomConfig(guid, content).map { it to CustomConfigImport.sanitizeForStore(content) }
         }.getOrElse { return@launchSave malformedConfig(it) }
         store(type, raw = raw) { config ->
             config.remarks = remarks

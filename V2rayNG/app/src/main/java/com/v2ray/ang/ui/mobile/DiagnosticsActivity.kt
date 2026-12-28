@@ -1,5 +1,6 @@
 package com.v2ray.ang.ui.mobile
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -31,8 +32,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.v2ray.ang.R
+import com.v2ray.ang.extension.toastError
 import com.v2ray.ang.extension.toastSuccess
 import com.v2ray.ang.handler.DiagnosticsManager
+import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.handler.ProtocolFamily
 import com.v2ray.ang.ui.mobile.base.BaseComponentActivity
 import com.v2ray.ang.ui.mobile.compose.AppTopBar
@@ -90,6 +93,23 @@ fun DiagnosticsScreen(onBackClick: () -> Unit) {
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
+            // SaeidPG: the Auto FinalMask Finder is also reachable from here for the selected config (the profile
+            // row menu is the other entry point).
+            OutlinedButton(
+                onClick = {
+                    val selectedGuid = MmkvManager.getSelectServer()
+                    if (selectedGuid.isNullOrBlank()) {
+                        context.toastError(R.string.final_mask_finder_no_selected)
+                    } else {
+                        context.startActivity(
+                            Intent(context, FinalMaskFinderActivity::class.java)
+                                .putExtra(FinalMaskFinderActivity.EXTRA_GUID, selectedGuid)
+                        )
+                    }
+                }
+            ) {
+                Text(stringResource(R.string.menu_final_mask_finder))
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Button(
                     onClick = {

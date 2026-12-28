@@ -1,10 +1,12 @@
 package com.v2ray.ang.ui.mobile.main.component
 
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.rememberScrollState
@@ -28,6 +30,45 @@ import com.v2ray.ang.ui.mobile.compose.AppTopBar
 import com.v2ray.ang.ui.mobile.compose.FavoritesViewButton
 import com.v2ray.ang.ui.mobile.compose.verticalScrollbar
 import com.v2ray.ang.ui.mobile.main.MainAction
+
+/**
+ * SaeidPG: the widths the main top bar lays out with. At a 360dp phone width the hamburger, the title and the five
+ * action icons (donate, search, favorites, add, more) must fit on one line; with the compact 40dp buttons the bar
+ * needs [requiredWidthDp] = 40 + 5×40 + 74 (the estimated width of "SaeidPG" in 19sp bold) + 16 (M3 padding) = 330dp,
+ * leaving 30dp of slack at 360dp. Covered by MainTopBarLayoutTest.
+ */
+internal object MainTopBarLayout {
+    const val ACTION_BUTTON_DP = 40
+    const val NAVIGATION_BUTTON_DP = 40
+    const val ACTION_COUNT = 5
+    const val TITLE_ESTIMATE_DP = 74
+    const val HORIZONTAL_PADDING_DP = 16
+
+    fun requiredWidthDp(titleWidthDp: Int = TITLE_ESTIMATE_DP): Int =
+        NAVIGATION_BUTTON_DP + ACTION_COUNT * ACTION_BUTTON_DP + titleWidthDp + HORIZONTAL_PADDING_DP
+
+    fun fitsAt(widthDp: Int, titleWidthDp: Int = TITLE_ESTIMATE_DP): Boolean =
+        requiredWidthDp(titleWidthDp) <= widthDp
+}
+
+@Composable
+private fun MainTopBarIconButton(
+    @DrawableRes iconRes: Int,
+    contentDescription: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    IconButton(
+        onClick = onClick,
+        modifier = modifier.size(MainTopBarLayout.ACTION_BUTTON_DP.dp),
+    ) {
+        Icon(
+            painter = painterResource(iconRes),
+            contentDescription = contentDescription,
+            modifier = Modifier.size(22.dp),
+        )
+    }
+}
 
 @Composable
 fun MainTopBar(
@@ -65,36 +106,49 @@ fun MainTopBar(
         searchPlaceholder = stringResource(R.string.menu_item_search),
         navigationIcon = {
             if (showSearch) {
-                IconButton(onClick = onSearchClose) {
-                    Icon(painterResource(R.drawable.ic_arrow_back_24dp), contentDescription = stringResource(R.string.acc_back))
-                }
+                MainTopBarIconButton(
+                    iconRes = R.drawable.ic_arrow_back_24dp,
+                    contentDescription = stringResource(R.string.acc_back),
+                    onClick = onSearchClose,
+                    modifier = Modifier.size(MainTopBarLayout.NAVIGATION_BUTTON_DP.dp),
+                )
             } else {
-                IconButton(onClick = onMenuClick) {
-                    Icon(painterResource(R.drawable.ic_menu_24dp), contentDescription = stringResource(R.string.acc_open_menu))
-                }
+                MainTopBarIconButton(
+                    iconRes = R.drawable.ic_menu_24dp,
+                    contentDescription = stringResource(R.string.acc_open_menu),
+                    onClick = onMenuClick,
+                    modifier = Modifier.size(MainTopBarLayout.NAVIGATION_BUTTON_DP.dp),
+                )
             }
         },
         actions = {
             if (!showSearch) {
                 // PattNG: Donate stands between the title and the search button.
-                IconButton(onClick = onDonateClick) {
-                    Icon(painterResource(R.drawable.ic_donate_24dp), contentDescription = stringResource(R.string.title_donate))
-                }
-                IconButton(onClick = { onSearchToggle(true) }) {
-                    Icon(painterResource(R.drawable.ic_search_24dp), contentDescription = stringResource(R.string.acc_search))
-                }
+                MainTopBarIconButton(
+                    iconRes = R.drawable.ic_donate_24dp,
+                    contentDescription = stringResource(R.string.title_donate),
+                    onClick = onDonateClick,
+                )
+                MainTopBarIconButton(
+                    iconRes = R.drawable.ic_search_24dp,
+                    contentDescription = stringResource(R.string.acc_search),
+                    onClick = { onSearchToggle(true) },
+                )
             }
             // SaeidPG: the star stands beside search (beside the search field
             // while searching, so Favorites stays one tap away either way).
             FavoritesViewButton(
                 isActive = isFavoritesActive,
                 favoriteCount = favoriteCount,
-                onClick = onFavoritesClick
+                onClick = onFavoritesClick,
+                buttonSize = MainTopBarLayout.ACTION_BUTTON_DP.dp,
             )
             Box(modifier = Modifier.wrapContentSize(Alignment.TopEnd)) {
-                IconButton(onClick = { showImportMenu = true }) {
-                    Icon(painterResource(R.drawable.ic_add_24dp), contentDescription = stringResource(R.string.acc_add))
-                }
+                MainTopBarIconButton(
+                    iconRes = R.drawable.ic_add_24dp,
+                    contentDescription = stringResource(R.string.acc_add),
+                    onClick = { showImportMenu = true },
+                )
                 DropdownMenu(
                     expanded = showImportMenu,
                     onDismissRequest = { showImportMenu = false },
@@ -113,9 +167,11 @@ fun MainTopBar(
                 }
             }
             Box(modifier = Modifier.wrapContentSize(Alignment.TopEnd)) {
-                IconButton(onClick = { showMenu = true }) {
-                    Icon(painterResource(R.drawable.ic_more_vert_24dp), contentDescription = stringResource(R.string.acc_more))
-                }
+                MainTopBarIconButton(
+                    iconRes = R.drawable.ic_more_vert_24dp,
+                    contentDescription = stringResource(R.string.acc_more),
+                    onClick = { showMenu = true },
+                )
                 DropdownMenu(
                     expanded = showMenu,
                     onDismissRequest = { showMenu = false },
