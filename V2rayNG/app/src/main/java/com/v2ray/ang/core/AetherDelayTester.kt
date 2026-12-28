@@ -60,21 +60,67 @@ object AetherDelayTester {
     suspend fun measure(context: Context, guid: String, profile: ProfileItem, url: String): Long =
         measureVia(context, guid, AetherCore.of(profile)) { port, deadline -> cancellableRequestDelay(port, url, deadline) }
 
-    /**
-     * Runs [probe] against [core]: the live session when it runs this core, a test tunnel on the
-     * Aether listen port while no session runs on Aether, and none at all beside a session that does,
-     * whose core holds that port. [probe] gets the core's SOCKS port and the deadline of the budget. A
-     * chain, a routing target, a policy group or a custom configuration that runs on an Aether core is
-     * measured this way, with its own Xray configuration, [configuration], which dials that port. The
-     * test tunnel of a core that dials out through a hop of its chain takes that hop from [configuration].
-     */
+    /** The outcome of running a probe through an Aether core, see [access]. */
+    internal sealed interface CoreAccess<out T> {
+        /** The probe ran through a listener: the live session's, or a temporary test tunnel's own. */
+        data class Through<T>(val value: T) : CoreAccess<T>
+
+        /** Another core holds the one Aether port (the live session runs another profile); nothing ran. */
+        data object Skipped : CoreAccess<Nothing>
+
+        /** The live session is still bringing its tunnel up; nothing ran. */
+        data object NotReady : CoreAccess<Nothing>
+
+        /** A temporary core for the probe could not start, or its listener never came up. */
+        data object Unavailable : CoreAccess<Nothing>
+    }
+
     suspend fun measureVia(
         context: Context,
         guid: String,
         core: AetherCore,
         configuration: String? = null,
         probe: suspend (port: Int, deadline: Long) -> Long,
-    ): Long {
+    ): Long = when (
+        val access = access(context, guid, core, configuration) { port, deadline ->
+            probe(port, deadline).also { delay ->
+                if (delay < 0) LogUtil.w(AppConfig.TAG, "AetherTest: no answer through the tunnel, guid=$guid")
+            }
+        }
+    ) {
+        is CoreAccess.Through -> access.value
+        CoreAccess.Skipped -> {
+            // The live session's core holds the port every core listens on.
+            LogUtil.i(AppConfig.TAG, "AetherTest: left untested beside the live Aether session, guid=$guid")
+            UNTESTED
+        }
+        CoreAccess.NotReady -> {
+            // The running profile is not a failure before its tunnel is up; it is just not measurable yet.
+            LogUtil.i(AppConfig.TAG, "AetherTest: left untested, the live session is still connecting, guid=$guid")
+            UNTESTED
+        }
+        CoreAccess.Unavailable -> -1L
+    }
+
+    /**
+     * Runs [probe] against [core] through its SOCKS listener: the live session when it runs this core, a test
+     * tunnel of its own on the Aether listen port while no session runs on Aether, and nothing at all beside a
+     * session that runs another profile (whose core holds that one port). [probe] gets the SOCKS port and the
+     * deadline of [probeBudgetMs]; a test tunnel waits up to [startBudgetMs] for its listener, and its probe
+     * either shares that deadline or, with [resetProbeDeadlineAfterStart], gets a fresh [probeBudgetMs] once the
+     * listener is up. The temporary core is ended as soon as [probe] returns. [configuration] is the configuration
+     * under test, whose exit-node a chain's hop is (see [AetherCoreManager.withProcess]).
+     */
+    internal suspend fun <T : Any> access(
+        context: Context,
+        guid: String,
+        core: AetherCore,
+        configuration: String? = null,
+        startBudgetMs: Long = TEST_BUDGET_MS,
+        probeBudgetMs: Long = startBudgetMs,
+        resetProbeDeadlineAfterStart: Boolean = false,
+        probe: suspend (port: Int, deadline: Long) -> T,
+    ): CoreAccess<T> {
         val activeGuid = MmkvManager.getSelectServer()
         val session = withContext(Dispatchers.IO) { liveSession(context, activeGuid) }
         // Beside a live session, the exit-node a profile names is told by the content of that profile as well, which
@@ -85,18 +131,33 @@ object AetherDelayTester {
             core
         }
         return when (route(guid, keyed, activeGuid, session)) {
-            Route.ACTIVE_SESSION -> probe(session?.port ?: AetherCoreManager.socksPort, deadlineAfter(TEST_BUDGET_MS))
-            Route.NEW_TUNNEL -> tunnels.withLock { throughNewTunnel(context, guid, core, configuration, probe) }
-            Route.SKIP -> {
-                // The live session's core holds the port every core listens on.
-                LogUtil.i(AppConfig.TAG, "AetherTest: left untested beside the live Aether session, guid=$guid")
-                UNTESTED
+            Route.ACTIVE_SESSION -> CoreAccess.Through(
+                probe(session?.port ?: AetherCoreManager.socksPort, deadlineAfter(probeBudgetMs))
+            )
+
+            Route.NEW_TUNNEL -> tunnels.withLock {
+                val startDeadline = deadlineAfter(startBudgetMs)
+                val result = AetherCoreManager.withProcess(
+                    context = context,
+                    arguments = core.arguments,
+                    exit = core.exit,
+                    source = "aether-test",
+                    onOutput = {},
+                    configuration = configuration,
+                ) { output ->
+                    val needsWord = AetherCoreManager.readyNeedsWord(core.arguments) && AetherCoreManager.showsInfo(core.arguments)
+                    if (!awaitListening(core.port, output, startDeadline, needsWord)) {
+                        LogUtil.w(AppConfig.TAG, "AetherTest: the tunnel did not come up, guid=$guid")
+                        return@withProcess null
+                    }
+                    val probeDeadline = if (resetProbeDeadlineAfterStart) deadlineAfter(probeBudgetMs) else startDeadline
+                    probe(core.port, probeDeadline)
+                }
+                if (result != null) CoreAccess.Through(result) else CoreAccess.Unavailable
             }
-            Route.NOT_READY -> {
-                // The running profile is not a failure before its tunnel is up; it is just not measurable yet.
-                LogUtil.i(AppConfig.TAG, "AetherTest: left untested, the live session is still connecting, guid=$guid")
-                UNTESTED
-            }
+
+            Route.SKIP -> CoreAccess.Skipped
+            Route.NOT_READY -> CoreAccess.NotReady
         }
     }
 
@@ -176,36 +237,6 @@ object AetherDelayTester {
         } ?: (guid == activeGuid)
         if (running) return if (session.listening) Route.ACTIVE_SESSION else Route.NOT_READY
         return Route.SKIP
-    }
-
-    private suspend fun throughNewTunnel(
-        context: Context,
-        guid: String,
-        core: AetherCore,
-        configuration: String?,
-        probe: suspend (port: Int, deadline: Long) -> Long,
-    ): Long {
-        // The clock starts before the spawn: the budget covers the whole test, as it does for every other profile.
-        val deadline = deadlineAfter(TEST_BUDGET_MS)
-        val arguments = core.arguments
-        val port = core.port
-        return AetherCoreManager.withProcess(
-            context = context,
-            arguments = arguments,
-            exit = core.exit,
-            source = "aether-test",
-            onOutput = {},
-            configuration = configuration,
-        ) { output ->
-            val needsWord = AetherCoreManager.readyNeedsWord(arguments) && AetherCoreManager.showsInfo(arguments)
-            if (!awaitListening(port, output, deadline, needsWord)) {
-                LogUtil.w(AppConfig.TAG, "AetherTest: the tunnel did not come up, guid=$guid")
-                return@withProcess -1L
-            }
-            val delay = probe(port, deadline)
-            if (delay < 0) LogUtil.w(AppConfig.TAG, "AetherTest: no answer through the tunnel, guid=$guid")
-            delay
-        } ?: -1L
     }
 
     /**

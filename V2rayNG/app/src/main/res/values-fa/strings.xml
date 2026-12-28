@@ -905,6 +905,9 @@
     <string name="menu_diagnostics">عیب‌یابی شبکه</string>
     <string name="menu_iran_preset_toggle">پریست ایران: تغییر حالت</string>
     <string name="action_stop_test">توقف تست</string>
+    <string name="action_stop_short">توقف</string>
+    <string name="testing_strip_label">در حال آزمایش…</string>
+    <string name="testing_strip_label_count">در حال آزمایش %1$s</string>
     <string name="favorites_group">علاقه‌مندی‌ها</string>
     <string name="favorites_empty">هنوز علاقه‌مندی‌ای نیست. روی ستارهٔ یک کانفیگ بزنید تا اینجا اضافه شود؛ در گروه خودش هم می‌ماند.</string>
     <string name="acc_add_favorite">افزودن به علاقه‌مندی‌ها</string>

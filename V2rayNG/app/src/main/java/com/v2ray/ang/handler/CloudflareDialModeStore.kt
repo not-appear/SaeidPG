@@ -36,10 +36,17 @@ data class CloudflareSubscriptionSummary(
  */
 object CloudflareDialModeStore {
 
-    fun setProfile(guid: String, enabled: Boolean, mode: String?, ipv6: String?): CloudflareProfileSummary {
+    fun setProfile(
+        guid: String,
+        enabled: Boolean,
+        mode: String?,
+        ipv6: String?,
+        ipv4: String? = null,
+        domain: String? = null,
+    ): CloudflareProfileSummary {
         val profile = MmkvManager.decodeServerConfig(guid)
             ?: return CloudflareProfileSummary(guid, ok = false, notFound = true)
-        return when (val outcome = CloudflareDialModePreset.setProfile(profile, enabled, mode, ipv6, CloudflareDialModePreset.SOURCE_PROFILE)) {
+        return when (val outcome = CloudflareDialModePreset.setProfile(profile, enabled, mode, ipv6, CloudflareDialModePreset.SOURCE_PROFILE, ipv4, domain)) {
             is CloudflareDialModePreset.ProfileOutcome.Skipped -> CloudflareProfileSummary(
                 guid = guid,
                 ok = false,
@@ -69,15 +76,24 @@ object CloudflareDialModeStore {
     }
 
     /** Turns the subscription's preset on/off (or changes its mode) and re-applies it to its profiles. */
-    fun setSubscription(subId: String, enabled: Boolean, mode: String?, ipv6: String?): CloudflareSubscriptionSummary {
+    fun setSubscription(
+        subId: String,
+        enabled: Boolean,
+        mode: String?,
+        ipv6: String?,
+        ipv4: String? = null,
+        domain: String? = null,
+    ): CloudflareSubscriptionSummary {
         val subscription = MmkvManager.decodeSubscription(subId)
             ?: return CloudflareSubscriptionSummary(subId, ok = false)
-        val summary = applyToStoredProfiles(subId, subscription, enabled, mode, ipv6)
+        val summary = applyToStoredProfiles(subId, subscription, enabled, mode, ipv6, ipv4, domain)
         if (!summary.ok) return summary
         // Persist the subscription's own setting after the profiles were written.
         subscription.cfDialModeEnabled = enabled
         subscription.cfDialModeMode = CloudflareDialModePreset.normalizedMode(mode)
         subscription.cfDialModeIpv6 = CloudflareDialModePreset.normalizeIpv6(ipv6)
+        subscription.cfDialModeIpv4 = CloudflareDialModePreset.normalizeIpv4(ipv4)
+        subscription.cfDialModeDomain = CloudflareDialModePreset.normalizeDecoyDomain(domain)
         val stored = try {
             MmkvManager.tryEncodeSubscription(subId, subscription) != null
         } catch (e: Exception) {
@@ -100,6 +116,8 @@ object CloudflareDialModeStore {
             enabled = subscription.cfDialModeEnabled,
             mode = subscription.cfDialModeMode,
             ipv6 = subscription.cfDialModeIpv6,
+            ipv4 = subscription.cfDialModeIpv4,
+            domain = subscription.cfDialModeDomain,
         )
     }
 
@@ -109,12 +127,14 @@ object CloudflareDialModeStore {
         enabled: Boolean,
         mode: String?,
         ipv6: String?,
+        ipv4: String? = null,
+        domain: String? = null,
     ): CloudflareSubscriptionSummary {
         val profiles = linkedMapOf<String, ProfileItem>()
         MmkvManager.decodeServerList(subId).forEach { guid ->
             MmkvManager.decodeServerConfig(guid)?.let { profiles[guid] = it }
         }
-        val outcome = CloudflareDialModePreset.applyToSubscriptionProfiles(profiles, enabled, mode, ipv6)
+        val outcome = CloudflareDialModePreset.applyToSubscriptionProfiles(profiles, enabled, mode, ipv6, ipv4, domain)
         outcome.changedGuids.forEach { guid ->
             val updated = outcome.profiles[guid] ?: return@forEach
             try {

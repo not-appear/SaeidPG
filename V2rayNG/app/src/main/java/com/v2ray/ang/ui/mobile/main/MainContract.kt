@@ -139,6 +139,8 @@ sealed interface MainAction {
         val enabled: Boolean,
         val mode: String,
         val ipv6: String?,
+        val ipv4: String? = null,
+        val domain: String? = null,
     ) : MainAction
     data class ShareQRCode(val guid: String) : MainAction
     data class ShareClipboard(val guid: String) : MainAction

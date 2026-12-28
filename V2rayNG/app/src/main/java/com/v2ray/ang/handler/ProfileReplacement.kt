@@ -115,6 +115,8 @@ internal object ProfileReplacement {
                     cfDialModeEnabled = old.cfDialModeEnabled,
                     cfDialModeMode = old.cfDialModeMode,
                     cfDialModeIpv6 = old.cfDialModeIpv6,
+                    cfDialModeIpv4 = old.cfDialModeIpv4,
+                    cfDialModeDomain = old.cfDialModeDomain,
                     cfDialModeSource = old.cfDialModeSource,
                     cfDialModeOriginal = old.cfDialModeOriginal,
                 )
@@ -138,12 +140,15 @@ internal object ProfileReplacement {
             profile
         }
         if (profile.cfDialModeEnabled != true && profile.cfDialModeOriginal == null &&
-            profile.cfDialModeSource == null && profile.cfDialModeMode == null && profile.cfDialModeIpv6 == null
+            profile.cfDialModeSource == null && profile.cfDialModeMode == null && profile.cfDialModeIpv6 == null &&
+            profile.cfDialModeIpv4 == null && profile.cfDialModeDomain == null
         ) return base
         return base.copy(
             cfDialModeEnabled = null,
             cfDialModeMode = null,
             cfDialModeIpv6 = null,
+            cfDialModeIpv4 = null,
+            cfDialModeDomain = null,
             cfDialModeSource = null,
             cfDialModeOriginal = null,
         )

@@ -53,7 +53,7 @@ fun cloudflareAccent(mode: String?): Color =
 
 /** Compact `CF · Decoy222` / `CF · oob.0` pill, tinted with the mode's accent colour. */
 @Composable
-fun CloudflareBadge(mode: String?, modifier: Modifier = Modifier) {
+fun CloudflareBadge(mode: String?, modifier: Modifier = Modifier, compact: Boolean = false) {
     val accent = cloudflareAccent(mode)
     val label = stringResource(
         if (CloudflareDialModePreset.normalizedMode(mode) == CloudflareDialModePreset.MODE_IPV6_OOB) {
@@ -68,7 +68,7 @@ fun CloudflareBadge(mode: String?, modifier: Modifier = Modifier) {
             .clip(shape)
             .background(accent.copy(alpha = 0.16f))
             .border(1.dp, accent.copy(alpha = 0.35f), shape)
-            .padding(horizontal = 7.dp, vertical = 2.dp)
+            .padding(horizontal = if (compact) 5.dp else 7.dp, vertical = if (compact) 1.dp else 2.dp)
     ) {
         Text(
             text = label,
@@ -94,9 +94,9 @@ fun CloudflareDot(mode: String?, modifier: Modifier = Modifier) {
 }
 
 /**
- * The reusable controls of the preset: the on/off switch, the two mode choices (Mode 1 is the default), and the
- * optional custom IPv6 field for Mode 2. Used by the subscription editor and both quick dialogs; the labels come
- * from string resources so the screen stays consistent.
+ * The reusable controls of the preset: the on/off switch, the two mode choices (Mode 1 is the default), the
+ * editable IPv4 address and decoy domain of Mode 1, and the optional custom IPv6 field for Mode 2. Used by the
+ * subscription editor and both quick dialogs; the labels come from string resources so the screen stays consistent.
  */
 @Composable
 fun CloudflareDialModeFields(
@@ -108,8 +108,16 @@ fun CloudflareDialModeFields(
     onIpv6Change: (String) -> Unit,
     switchTitle: String,
     switchSummary: String,
+    ipv4: String = CloudflareDialModePreset.IPV4_DECOY_SERVER,
+    domain: String = CloudflareDialModePreset.IPV4_DECOY_DOMAIN,
+    onIpv4Change: (String) -> Unit = {},
+    onDomainChange: (String) -> Unit = {},
     isIpv6Error: Boolean = false,
     ipv6SupportingText: String? = null,
+    isIpv4Error: Boolean = false,
+    ipv4SupportingText: String? = null,
+    isDomainError: Boolean = false,
+    domainSupportingText: String? = null,
 ) {
     val normalized = CloudflareDialModePreset.normalizedMode(mode)
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -127,6 +135,28 @@ fun CloudflareDialModeFields(
             enabled = enabled,
             onClick = { onModeChange(CloudflareDialModePreset.MODE_IPV4_DECOY) },
         )
+        if (enabled && normalized == CloudflareDialModePreset.MODE_IPV4_DECOY) {
+            FormTextField(
+                label = stringResource(R.string.cloudflare_ipv4_label),
+                value = ipv4,
+                onValueChange = onIpv4Change,
+                keyboardType = KeyboardType.Uri,
+                maxLines = 1,
+                isError = isIpv4Error,
+                supportingText = ipv4SupportingText,
+                placeholder = CloudflareDialModePreset.IPV4_DECOY_SERVER,
+            )
+            FormTextField(
+                label = stringResource(R.string.cloudflare_decoy_domain_label),
+                value = domain,
+                onValueChange = onDomainChange,
+                keyboardType = KeyboardType.Uri,
+                maxLines = 1,
+                isError = isDomainError,
+                supportingText = domainSupportingText,
+                placeholder = CloudflareDialModePreset.IPV4_DECOY_DOMAIN,
+            )
+        }
         CloudflareModeOption(
             title = stringResource(R.string.cloudflare_mode_ipv6_title),
             summary = stringResource(R.string.cloudflare_mode_ipv6_summary),
@@ -199,8 +229,8 @@ private fun CloudflareModeOption(
 
 /**
  * Quick dialog of the per-config preset (from the config menu) and of the per-subscription preset (from the
- * subscription row menu). Validate the IPv6 field before calling [onApply]; blank means the default Cloudflare
- * IPv6 address.
+ * subscription row menu). Validate the IPv4, decoy domain and IPv6 fields before calling [onApply]; a blank IPv6
+ * means the default Cloudflare IPv6 address.
  */
 @Composable
 fun CloudflareDialModeDialog(
@@ -212,15 +242,27 @@ fun CloudflareDialModeDialog(
     switchTitle: String,
     switchSummary: String,
     note: String? = null,
-    onApply: (enabled: Boolean, mode: String, ipv6: String?) -> Unit,
+    initialIpv4: String? = null,
+    initialDomain: String? = null,
+    onApply: (enabled: Boolean, mode: String, ipv6: String?, ipv4: String?, domain: String?) -> Unit,
     onDismiss: () -> Unit,
 ) {
     var enabled by remember(initialEnabled) { mutableStateOf(initialEnabled) }
     var mode by remember(initialMode) { mutableStateOf(CloudflareDialModePreset.normalizedMode(initialMode)) }
     var ipv6 by remember(initialIpv6) { mutableStateOf(initialIpv6.orEmpty()) }
+    var ipv4 by remember(initialIpv4) {
+        mutableStateOf(initialIpv4?.takeIf { it.isNotBlank() } ?: CloudflareDialModePreset.IPV4_DECOY_SERVER)
+    }
+    var domain by remember(initialDomain) {
+        mutableStateOf(initialDomain?.takeIf { it.isNotBlank() } ?: CloudflareDialModePreset.IPV4_DECOY_DOMAIN)
+    }
     val normalized = CloudflareDialModePreset.normalizedMode(mode)
     val ipv6Invalid = enabled && normalized == CloudflareDialModePreset.MODE_IPV6_OOB &&
         ipv6.trim().isNotEmpty() && !CloudflareDialModePreset.isValidIpv6(ipv6)
+    val ipv4Invalid = enabled && normalized == CloudflareDialModePreset.MODE_IPV4_DECOY &&
+        !CloudflareDialModePreset.isValidIpv4(ipv4)
+    val domainInvalid = enabled && normalized == CloudflareDialModePreset.MODE_IPV4_DECOY &&
+        !CloudflareDialModePreset.isValidDecoyDomain(domain)
     val scrollState = rememberScrollState()
 
     AlertDialog(
@@ -261,8 +303,16 @@ fun CloudflareDialModeDialog(
                     onIpv6Change = { ipv6 = it },
                     switchTitle = switchTitle,
                     switchSummary = switchSummary,
+                    ipv4 = ipv4,
+                    domain = domain,
+                    onIpv4Change = { ipv4 = it },
+                    onDomainChange = { domain = it },
                     isIpv6Error = ipv6Invalid,
                     ipv6SupportingText = if (ipv6Invalid) stringResource(R.string.cloudflare_ipv6_invalid) else null,
+                    isIpv4Error = ipv4Invalid,
+                    ipv4SupportingText = if (ipv4Invalid) stringResource(R.string.cloudflare_ipv4_invalid) else null,
+                    isDomainError = domainInvalid,
+                    domainSupportingText = if (domainInvalid) stringResource(R.string.cloudflare_decoy_domain_invalid) else null,
                 )
                 if (!note.isNullOrBlank()) {
                     Text(
@@ -275,12 +325,14 @@ fun CloudflareDialModeDialog(
         },
         confirmButton = {
             TextButton(
-                enabled = eligible && !ipv6Invalid,
+                enabled = eligible && !ipv6Invalid && !ipv4Invalid && !domainInvalid,
                 onClick = {
                     onApply(
                         enabled,
                         CloudflareDialModePreset.normalizedMode(mode),
                         CloudflareDialModePreset.normalizeIpv6(ipv6),
+                        CloudflareDialModePreset.normalizeIpv4(ipv4),
+                        CloudflareDialModePreset.normalizeDecoyDomain(domain),
                     )
                 },
             ) {

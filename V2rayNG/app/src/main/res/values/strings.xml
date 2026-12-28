@@ -921,6 +921,9 @@
     <string name="menu_diagnostics">Diagnostics</string>
     <string name="menu_iran_preset_toggle">Iran preset: switch mode</string>
     <string name="action_stop_test">Stop test</string>
+    <string name="action_stop_short">Stop</string>
+    <string name="testing_strip_label">Testing…</string>
+    <string name="testing_strip_label_count">Testing %1$s</string>
     <string name="favorites_group">Favorites</string>
     <string name="favorites_empty">No favorites yet. Tap the star on a config to add it here; it stays in its own group too.</string>
     <string name="acc_add_favorite">Add to Favorites</string>
@@ -1098,11 +1101,15 @@
     <string name="menu_cloudflare_dial_mode">Cloudflare dialMode</string>
     <string name="cloudflare_dial_mode_title">Cloudflare dialMode</string>
     <string name="cloudflare_mode_ipv4_title">Mode 1 — IPv4 Decoy222</string>
-    <string name="cloudflare_mode_ipv4_summary">188.114.99.0 · Decoy222.auto.chatgpt.com · finalMask &amp; ECH cleared · chrome</string>
+    <string name="cloudflare_mode_ipv4_summary">Custom IPv4 (default 188.114.99.0) · Decoy222.auto.&lt;domain&gt; (default chatgpt.com) · finalMask &amp; ECH cleared · chrome</string>
     <string name="cloudflare_mode_ipv6_title">Mode 2 — IPv6 oob.0</string>
     <string name="cloudflare_mode_ipv6_summary">Cloudflare IPv6 · oob.0 · finalMask, ECH &amp; fingerprint kept</string>
     <string name="cloudflare_ipv6_label">IPv6 address (blank = default 2606:4700:3030::6815:1001)</string>
     <string name="cloudflare_ipv6_invalid">Enter a valid IPv6 address, e.g. 2606:4700:3030::6815:1001</string>
+    <string name="cloudflare_ipv4_label">IPv4 address (default 188.114.99.0)</string>
+    <string name="cloudflare_ipv4_invalid">Enter a valid IPv4 address, e.g. 188.114.99.0</string>
+    <string name="cloudflare_decoy_domain_label">Decoy domain (default chatgpt.com)</string>
+    <string name="cloudflare_decoy_domain_invalid">Enter a valid domain name, e.g. chatgpt.com</string>
     <string name="cloudflare_not_eligible">This preset only applies to Xray outbound configs with a server address (VLESS, VMess, Trojan, Shadowsocks, SOCKS, HTTP).</string>
     <string name="cloudflare_profile_switch_title">Enable Cloudflare dialMode preset</string>
     <string name="cloudflare_profile_switch_summary">Turning it off restores the original server, dialMode, finalMask, echConfigList and fingerprint exactly. Switching modes always starts from those original values.</string>

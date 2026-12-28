@@ -32,15 +32,15 @@ import com.v2ray.ang.ui.mobile.compose.verticalScrollbar
 import com.v2ray.ang.ui.mobile.main.MainAction
 
 /**
- * SaeidPG: the widths the main top bar lays out with. At a 360dp phone width the hamburger, the title and the five
- * action icons (donate, search, favorites, add, more) must fit on one line; with the compact 40dp buttons the bar
- * needs [requiredWidthDp] = 40 + 5×40 + 74 (the estimated width of "SaeidPG" in 19sp bold) + 16 (M3 padding) = 330dp,
- * leaving 30dp of slack at 360dp. Covered by MainTopBarLayoutTest.
+ * SaeidPG: the widths the main top bar lays out with. At a 360dp phone width the hamburger, the title and the four
+ * action icons (search, favorites, add, more) must fit on one line; with the compact 40dp buttons the bar
+ * needs [requiredWidthDp] = 40 + 4×40 + 74 (the estimated width of "SaeidPG" in 19sp bold) + 16 (M3 padding) = 290dp,
+ * leaving 70dp of slack at 360dp. The Donate heart button was removed in 2.4.9-Spg5. Covered by MainTopBarLayoutTest.
  */
 internal object MainTopBarLayout {
     const val ACTION_BUTTON_DP = 40
     const val NAVIGATION_BUTTON_DP = 40
-    const val ACTION_COUNT = 5
+    const val ACTION_COUNT = 4
     const val TITLE_ESTIMATE_DP = 74
     const val HORIZONTAL_PADDING_DP = 16
 
@@ -79,8 +79,7 @@ fun MainTopBar(
     onSearchClose: () -> Unit,
     onSearchToggle: (Boolean) -> Unit,
     onMenuClick: () -> Unit,
-    onDonateClick: () -> Unit,
-    // SaeidPG: the star beside search, see FavoritesViewButton.
+    // SaeidPG 2.4.9-Spg5: the Donate heart button was removed; the Favorites star stays beside search.
     isFavoritesActive: Boolean,
     favoriteCount: Int,
     onFavoritesClick: () -> Unit,
@@ -123,12 +122,6 @@ fun MainTopBar(
         },
         actions = {
             if (!showSearch) {
-                // PattNG: Donate stands between the title and the search button.
-                MainTopBarIconButton(
-                    iconRes = R.drawable.ic_donate_24dp,
-                    contentDescription = stringResource(R.string.title_donate),
-                    onClick = onDonateClick,
-                )
                 MainTopBarIconButton(
                     iconRes = R.drawable.ic_search_24dp,
                     contentDescription = stringResource(R.string.acc_search),

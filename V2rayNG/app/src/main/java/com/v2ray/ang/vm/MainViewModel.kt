@@ -463,7 +463,7 @@ class MainViewModel(
                 it.copy(cloudflareTarget = CloudflareDialogTarget(action.guid, action.profile))
             }
             MainAction.DismissCloudflareDialog -> _uiState.update { it.copy(cloudflareTarget = null) }
-            is MainAction.SetCloudflareDialMode -> applyCloudflareDialMode(action.guid, action.enabled, action.mode, action.ipv6)
+            is MainAction.SetCloudflareDialMode -> applyCloudflareDialMode(action.guid, action.enabled, action.mode, action.ipv6, action.ipv4, action.domain)
             MainAction.RemoveAllServers -> removeAllServerAsync()
             MainAction.RemoveDuplicateServers -> removeDuplicateServerAsync()
             MainAction.RemoveInvalidServers -> removeInvalidServerAsync()
@@ -563,10 +563,17 @@ class MainViewModel(
      * SaeidPG: applies (or turns off) the reversible Cloudflare dialMode preset on one config, refreshes the groups
      * so the card's accent/badge follows at once, and restarts the tunnel when the connected config changed.
      */
-    private fun applyCloudflareDialMode(guid: String, enabled: Boolean, mode: String, ipv6: String?) {
+    private fun applyCloudflareDialMode(
+        guid: String,
+        enabled: Boolean,
+        mode: String,
+        ipv6: String?,
+        ipv4: String? = null,
+        domain: String? = null,
+    ) {
         _uiState.update { it.copy(cloudflareTarget = null) }
         viewModelScope.launch(ioDispatcher) {
-            val summary = CloudflareDialModeStore.setProfile(guid, enabled, mode, ipv6)
+            val summary = CloudflareDialModeStore.setProfile(guid, enabled, mode, ipv6, ipv4, domain)
             withContext(Dispatchers.Main.immediate) {
                 when {
                     summary.notFound -> toastError(R.string.final_mask_finder_not_found)

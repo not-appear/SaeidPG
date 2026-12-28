@@ -151,9 +151,16 @@ class ServerUiState(
     cfDialModeEnabled: Boolean = false,
     cfDialModeMode: String = CloudflareDialModePreset.MODE_IPV4_DECOY,
     cfDialModeIpv6: String = "",
+    cfDialModeIpv4: String = CloudflareDialModePreset.IPV4_DECOY_SERVER,
+    cfDialModeDomain: String = CloudflareDialModePreset.IPV4_DECOY_DOMAIN,
     cfDialModeSource: String? = null,
-    cfDialModeOriginal: CfDialModeSnapshot? = null
+    cfDialModeOriginal: CfDialModeSnapshot? = null,
+    cfEditorInitialFive: CfDialModeSnapshot? = null
 ) {
+    /** The five fields as the editor opened, to tell a null original field from an explicit "" when capturing. */
+    private val editorInitialFive: CfDialModeSnapshot? = cfEditorInitialFive
+    /** The snapshot last restored form-wise by turning the preset off, reused by a quick OFF -> ON. */
+    private var lastRestoredCloudflareOriginal: CfDialModeSnapshot? = null
     var configType by mutableStateOf(configType)
     var remarks by mutableStateOf(remarks)
     var address by mutableStateOf(address)
@@ -275,11 +282,149 @@ class ServerUiState(
     var aetherCommand by mutableStateOf(aetherCommand)
 
     /** SaeidPG: the Cloudflare dialMode preset controls of this profile's editor. */
-    var cfDialModeEnabled by mutableStateOf(cfDialModeEnabled)
-    var cfDialModeMode by mutableStateOf(cfDialModeMode)
-    var cfDialModeIpv6 by mutableStateOf(cfDialModeIpv6)
+    private var cfDialModeEnabledState by mutableStateOf(cfDialModeEnabled)
+    private var cfDialModeModeState by mutableStateOf(cfDialModeMode)
+    private var cfDialModeIpv6State by mutableStateOf(cfDialModeIpv6)
+    private var cfDialModeIpv4State by mutableStateOf(cfDialModeIpv4)
+    private var cfDialModeDomainState by mutableStateOf(cfDialModeDomain)
     var cfDialModeSource by mutableStateOf(cfDialModeSource)
     var cfDialModeOriginal by mutableStateOf(cfDialModeOriginal)
+
+    /**
+     * SaeidPG 2.4.9-Spg5: toggling the preset on captures the true original five fields once (from what the form
+     * shows now) and immediately mirrors the Mode 1/2 values into the visible form fields; toggling it off puts the
+     * original values back into those fields at once, so nothing stale stays on screen until Save.
+     */
+    var cfDialModeEnabled: Boolean
+        get() = cfDialModeEnabledState
+        set(value) {
+            if (cfDialModeEnabledState == value) return
+            cfDialModeEnabledState = value
+            if (value) {
+                val original = cfDialModeOriginal
+                    ?: lastRestoredCloudflareOriginal?.takeIf { visibleCloudflareFieldsMatch(it) }
+                    ?: snapshotOfVisibleCloudflareFields()
+                lastRestoredCloudflareOriginal = null
+                cfDialModeOriginal = original
+                syncCloudflareFormFields(original)
+            } else {
+                cfDialModeOriginal?.let {
+                    restoreCloudflareFormFields(it)
+                    lastRestoredCloudflareOriginal = it
+                }
+                cfDialModeOriginal = null
+                cfDialModeSource = null
+            }
+        }
+
+    var cfDialModeMode: String
+        get() = cfDialModeModeState
+        set(value) {
+            val normalized = CloudflareDialModePreset.normalizedMode(value)
+            if (cfDialModeModeState == normalized) return
+            cfDialModeModeState = normalized
+            syncCloudflareFormFieldsFromSnapshot()
+        }
+
+    var cfDialModeIpv6: String
+        get() = cfDialModeIpv6State
+        set(value) {
+            if (cfDialModeIpv6State == value) return
+            cfDialModeIpv6State = value
+            syncCloudflareFormFieldsFromSnapshot()
+        }
+
+    var cfDialModeIpv4: String
+        get() = cfDialModeIpv4State
+        set(value) {
+            if (cfDialModeIpv4State == value) return
+            cfDialModeIpv4State = value
+            syncCloudflareFormFieldsFromSnapshot()
+        }
+
+    var cfDialModeDomain: String
+        get() = cfDialModeDomainState
+        set(value) {
+            if (cfDialModeDomainState == value) return
+            cfDialModeDomainState = value
+            syncCloudflareFormFieldsFromSnapshot()
+        }
+
+    /** The five fields as the editor's form shows them now, for the OFF -> ON capture. */
+    private fun snapshotOfVisibleCloudflareFields(): CfDialModeSnapshot {
+        val initial = editorInitialFive
+        // An empty form field stands for a null original only when it was null as the editor opened.
+        fun field(visible: String, initialValue: String?): String? =
+            if (visible.isEmpty() && initialValue == null) null else visible
+        return CfDialModeSnapshot(
+            server = field(address, initial?.server),
+            dialMode = field(dialMode.trim(), initial?.dialMode).takeUnless { it?.isEmpty() == true },
+            finalMask = field(finalMask.trim(), initial?.finalMask).takeUnless { it?.isEmpty() == true },
+            echConfigList = field(echConfigList, initial?.echConfigList),
+            fingerPrint = field(fingerPrint, initial?.fingerPrint),
+        )
+    }
+
+    private fun restoreCloudflareFormFields(snapshot: CfDialModeSnapshot) {
+        address = snapshot.server.orEmpty()
+        dialMode = snapshot.dialMode.orEmpty()
+        finalMask = snapshot.finalMask.orEmpty()
+        echConfigList = snapshot.echConfigList.orEmpty()
+        fingerPrint = snapshot.fingerPrint.orEmpty()
+    }
+
+    /**
+     * SaeidPG 2.4.9-Spg5: mirrors the effective preset values into the form fields below the preset controls
+     * (Address, dialMode, finalMask, echConfigList, fingerPrint), always starting from the true original snapshot
+     * so switching Mode 1 <-> Mode 2 or editing the Mode 1 IPv4/domain / Mode 2 IPv6 never leaves a stale value.
+     */
+    private fun syncCloudflareFormFields(original: CfDialModeSnapshot) {
+        val base = ProfileItem.create(configType).copy(
+            server = original.server,
+            dialMode = original.dialMode,
+            finalMask = original.finalMask,
+            echConfigList = original.echConfigList,
+            fingerPrint = original.fingerPrint,
+        )
+        val applied = CloudflareDialModePreset.applyMode(
+            base,
+            cfDialModeModeState,
+            customIpv6 = cfDialModeIpv6State,
+            customIpv4 = cfDialModeIpv4State,
+            customDomain = cfDialModeDomainState,
+        )
+        address = applied.server.orEmpty()
+        dialMode = applied.dialMode.orEmpty()
+        finalMask = applied.finalMask.orEmpty()
+        echConfigList = applied.echConfigList.orEmpty()
+        fingerPrint = applied.fingerPrint.orEmpty()
+    }
+
+    private fun syncCloudflareFormFieldsFromSnapshot() {
+        if (!cfDialModeEnabledState) return
+        val original = cfDialModeOriginal ?: return
+        syncCloudflareFormFields(original)
+    }
+
+    /** Whether the form's five fields still hold exactly what [snapshot] restores (as the form writes them). */
+    private fun visibleCloudflareFieldsMatch(snapshot: CfDialModeSnapshot): Boolean =
+        address == snapshot.server.orEmpty() &&
+            dialMode == snapshot.dialMode.orEmpty() &&
+            finalMask == snapshot.finalMask.orEmpty() &&
+            echConfigList == snapshot.echConfigList.orEmpty() &&
+            fingerPrint == snapshot.fingerPrint.orEmpty()
+
+    /** Whether the Mode 1 IPv4 field holds an invalid value (blocks saving, shown as an error). */
+    val cfIpv4Invalid: Boolean
+        get() = cfDialModeEnabled &&
+            CloudflareDialModePreset.normalizedMode(cfDialModeMode) == CloudflareDialModePreset.MODE_IPV4_DECOY &&
+            !CloudflareDialModePreset.isValidIpv4(cfDialModeIpv4)
+
+    /** Whether the Mode 1 decoy domain field holds an invalid value (blocks saving, shown as an error). */
+    val cfDomainInvalid: Boolean
+        get() = cfDialModeEnabled &&
+            CloudflareDialModePreset.normalizedMode(cfDialModeMode) == CloudflareDialModePreset.MODE_IPV4_DECOY &&
+            !CloudflareDialModePreset.isValidDecoyDomain(cfDialModeDomain)
 
     /** Whether the custom IPv6 field holds an invalid value for Mode 2 (blocks saving, shown as an error). */
     val cfIpv6Invalid: Boolean
@@ -527,11 +672,15 @@ class ServerUiState(
             cfDialModeEnabled = null,
             cfDialModeMode = null,
             cfDialModeIpv6 = null,
+            cfDialModeIpv4 = null,
+            cfDialModeDomain = null,
             cfDialModeSource = null,
             cfDialModeOriginal = null,
         )
         if (!cfDialModeEnabled) {
-            return if (snapshot != null) {
+            // Restore the true original snapshot byte-for-byte only while the form still shows it (toggling off
+            // restored those values); an edit made after turning the preset off is kept as typed.
+            return if (snapshot != null && visibleCloudflareFieldsMatch(snapshot)) {
                 CloudflareDialModePreset.restore(stripped, snapshot)
             } else {
                 stripped
@@ -544,7 +693,9 @@ class ServerUiState(
         val source = if (initialConfig.cfDialModeEnabled == true &&
             initialConfig.cfDialModeSource == CloudflareDialModePreset.SOURCE_SUBSCRIPTION &&
             CloudflareDialModePreset.normalizedMode(initialConfig.cfDialModeMode) == CloudflareDialModePreset.normalizedMode(cfDialModeMode) &&
-            CloudflareDialModePreset.normalizeIpv6(initialConfig.cfDialModeIpv6) == CloudflareDialModePreset.normalizeIpv6(cfDialModeIpv6)
+            CloudflareDialModePreset.resolvedIpv6(initialConfig.cfDialModeIpv6) == CloudflareDialModePreset.resolvedIpv6(cfDialModeIpv6) &&
+            CloudflareDialModePreset.resolvedIpv4(initialConfig.cfDialModeIpv4) == CloudflareDialModePreset.resolvedIpv4(cfDialModeIpv4) &&
+            CloudflareDialModePreset.resolvedDecoyDomain(initialConfig.cfDialModeDomain) == CloudflareDialModePreset.resolvedDecoyDomain(cfDialModeDomain)
         ) {
             CloudflareDialModePreset.SOURCE_SUBSCRIPTION
         } else {
@@ -552,7 +703,7 @@ class ServerUiState(
         }
         val effectiveSnapshot = snapshot ?: CloudflareDialModePreset.snapshotOf(stripped)
         val base = CloudflareDialModePreset.restore(stripped, effectiveSnapshot).copy(cfDialModeOriginal = effectiveSnapshot)
-        return when (val outcome = CloudflareDialModePreset.setProfile(base, true, cfDialModeMode, cfDialModeIpv6, source)) {
+        return when (val outcome = CloudflareDialModePreset.setProfile(base, true, cfDialModeMode, cfDialModeIpv6, source, cfDialModeIpv4, cfDialModeDomain)) {
             is CloudflareDialModePreset.ProfileOutcome.Updated -> outcome.profile
             is CloudflareDialModePreset.ProfileOutcome.Skipped -> stripped
         }
@@ -581,6 +732,8 @@ class ServerUiState(
         draft.cfDialModeEnabled = cfDialModeEnabled
         draft.cfDialModeMode = cfDialModeMode
         draft.cfDialModeIpv6 = cfDialModeIpv6
+        draft.cfDialModeIpv4 = cfDialModeIpv4
+        draft.cfDialModeDomain = cfDialModeDomain
         draft.cfDialModeSource = cfDialModeSource
         draft.cfDialModeOriginal = cfDialModeOriginal
     }
@@ -699,8 +852,13 @@ class ServerUiState(
                 cfDialModeEnabled = initialConfig.cfDialModeEnabled == true,
                 cfDialModeMode = CloudflareDialModePreset.normalizedMode(initialConfig.cfDialModeMode),
                 cfDialModeIpv6 = initialConfig.cfDialModeIpv6 ?: "",
+                cfDialModeIpv4 = initialConfig.cfDialModeIpv4?.takeIf { it.isNotBlank() }
+                    ?: CloudflareDialModePreset.IPV4_DECOY_SERVER,
+                cfDialModeDomain = initialConfig.cfDialModeDomain?.takeIf { it.isNotBlank() }
+                    ?: CloudflareDialModePreset.IPV4_DECOY_DOMAIN,
                 cfDialModeSource = initialConfig.cfDialModeSource,
-                cfDialModeOriginal = initialConfig.cfDialModeOriginal
+                cfDialModeOriginal = initialConfig.cfDialModeOriginal,
+                cfEditorInitialFive = CloudflareDialModePreset.snapshotOf(initialConfig)
             )
 
         fun from(

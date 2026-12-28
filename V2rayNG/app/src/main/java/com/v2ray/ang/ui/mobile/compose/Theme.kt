@@ -42,6 +42,9 @@ val SaeidPGOnEmerald = Color(0xFF04231A)
 val SaeidPGConnectAmber = Color(0xFFF59E0B)
 val SaeidPGConnectAmberText = Color(0xFFFBBF24)
 
+// SaeidPG 2.4.9-Spg5: calm amber for favorite stars, so AMOLED Emerald stays reserved for LIVE / CONNECTED.
+val SaeidPGStarAmber = Color(0xFFFBBF24)
+
 private val LightColor = lightColorScheme(
     primary = SaeidPGEmeraldDeep,
     onPrimary = Color(0xFFFFFFFF),
@@ -117,9 +120,9 @@ private val DarkColor = darkColorScheme(
 )
 
 // Semantic Colors
-val colorPing = Color(0xFF0FA57B) // Emerald
+val colorPing = Color(0xFF0FA57B) // Emerald (small semantic dot only)
 val colorPingRed = Color(0xFFF87171) // Soft red
-val colorConfigType = Color(0xFF2CA58D) // Calm teal
+val colorConfigType = Color(0xFF94A3B8) // SaeidPG 2.4.9-Spg5: muted cool gray for protocol labels
 val colorFabActive = SaeidPGEmerald // Emerald
 val colorFabInactiveLight = Color(0xFFDCE3EA) // Light gray-blue
 val colorFabInactiveDark = Color(0xFF1A2430) // Charcoal

@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -444,6 +445,20 @@ private fun ServerItemColumn(
     }
 }
 
+/**
+ * SaeidPG 2.4.9-Spg5: fixed card metrics so every card has exactly the same height in both layouts and
+ * rows line up identically — a 1-line title or a 2-line one, with or without a CF/Score/ping badge.
+ */
+internal object ServerCardLayout {
+    const val GRID_HEIGHT_DP = 112
+    const val SINGLE_HEIGHT_DP = 104
+    const val TITLE_MAX_LINES = 1
+    const val SUBTITLE_MAX_LINES = 1
+
+    fun heightDp(doubleColumnDisplay: Boolean): Int =
+        if (doubleColumnDisplay) GRID_HEIGHT_DP else SINGLE_HEIGHT_DP
+}
+
 @Composable
 private fun ServerListItem(
     row: ServerRowUiModel,
@@ -461,20 +476,23 @@ private fun ServerListItem(
     } else {
         null
     }
-    // SaeidPG: each config is a flat charcoal card; the selected one gets an emerald edge and tint,
-    // an "Active" pill, and its latency is shown as a small emerald (or red) pill.
-    // SaeidPG 2.4.9-Spg4: a config with the Cloudflare dialMode preset on gets its mode's accent —
-    // warm amber for Mode 1 (CF · Decoy222) or sky cyan for Mode 2 (CF · oob.0): a left stripe,
-    // a ~8% card tint, an accent border and the CF pill. The emerald Active badge stays beside it.
+    // SaeidPG 2.4.9-Spg5: every card has a fixed uniform height in its layout (1-column and 2-column):
+    // the title is one ellipsized line, rows are distributed with Arrangement.SpaceBetween, Active lives
+    // in the bottom row (never crushing the title), and the full latency ("308 ms") keeps its room on
+    // the right. AMOLED Emerald is reserved for LIVE / CONNECTED: the active card keeps only its subtle
+    // emerald border/stripe, the Active pill is a calm dark chip with a small dot, and latency is a
+    // neutral chip with a small semantic dot. A Cloudflare preset card keeps its amber/cyan accent.
     val colors = MaterialTheme.colorScheme
     val cfMode = row.cfDialMode
     val cfAccent = cfMode?.let { cloudflareAccent(it) }
     val cardShape = RoundedCornerShape(14.dp)
+    val cardHeight = ServerCardLayout.heightDp(doubleColumnDisplay).dp
+    val horizontalMargin = if (doubleColumnDisplay) 4.dp else 12.dp
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 12.dp, vertical = 4.dp)
-            .height(IntrinsicSize.Min)
+            .padding(horizontal = horizontalMargin, vertical = 4.dp)
+            .height(cardHeight)
             .clip(cardShape)
             .background(if (isSelected) colors.primary.copy(alpha = 0.08f) else colors.surfaceContainer)
             .then(if (cfAccent != null) Modifier.background(cfAccent.copy(alpha = 0.08f)) else Modifier)
@@ -510,135 +528,247 @@ private fun ServerListItem(
                 )
             }
         }
+        if (doubleColumnDisplay) {
+            ServerCardGridBody(row, isSelected, testResult, cfMode, actions)
+        } else {
+            ServerCardRowBody(row, isSelected, testResult, cfMode, actions)
+        }
+    }
+}
 
-        Column(
-            Modifier
-                .weight(1f)
-                .padding(start = 10.dp, end = 12.dp, top = 10.dp, bottom = 10.dp)
-        ) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Text(
-                    row.remarks,
-                    Modifier.weight(1f),
-                    style = MaterialTheme.typography.bodyLarge.copy(
-                        lineBreak = LineBreak.Paragraph,
-                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium
-                    ),
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis
-                )
-                if (isSelected) {
-                    ActiveBadge()
-                    Spacer(Modifier.width(4.dp))
-                }
-                FavoriteStarButton(
-                    isFavorite = row.isFavorite,
-                    onToggle = { actions.toggleFavorite(row.guid) }
-                )
-                if (doubleColumnDisplay) {
-                    IconButton(onClick = { actions.more(row.guid, row.profile) }, Modifier.size(36.dp)) {
-                        Icon(
-                            painterResource(R.drawable.ic_more_vert_24dp),
-                            stringResource(R.string.acc_more),
-                            Modifier.size(24.dp),
-                            tint = colors.onSurfaceVariant
-                        )
-                    }
-                } else {
-                    IconButton(onClick = { actions.share(row.guid, row.profile) }, Modifier.size(36.dp)) {
-                        Icon(
-                            painterResource(R.drawable.ic_share_24dp),
-                            stringResource(R.string.title_configuration_share),
-                            Modifier.size(24.dp),
-                            tint = colors.onSurfaceVariant
-                        )
-                    }
-                    IconButton(onClick = { actions.edit(row.guid, row.profile) }, Modifier.size(36.dp)) {
-                        Icon(
-                            painterResource(R.drawable.ic_edit_24dp),
-                            stringResource(R.string.acc_edit),
-                            Modifier.size(24.dp),
-                            tint = colors.onSurfaceVariant
-                        )
-                    }
-                    IconButton(onClick = { actions.remove(row.guid, row.remarks) }, Modifier.size(36.dp)) {
-                        Icon(
-                            painterResource(R.drawable.ic_delete_24dp),
-                            stringResource(R.string.acc_delete),
-                            Modifier.size(24.dp),
-                            tint = colors.onSurfaceVariant
-                        )
-                    }
-                }
+/** 1-column card body: spacious 3 rows (title + actions, source + address, CF + protocol + badges). */
+@Composable
+private fun RowScope.ServerCardRowBody(
+    row: ServerRowUiModel,
+    isSelected: Boolean,
+    testResult: String,
+    cfMode: String?,
+    actions: ServerRowActions,
+) {
+    val colors = MaterialTheme.colorScheme
+    Column(
+        Modifier
+            .weight(1f)
+            .fillMaxHeight()
+            .padding(start = 10.dp, end = 8.dp, top = 8.dp, bottom = 8.dp),
+        verticalArrangement = Arrangement.SpaceBetween
+    ) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                row.remarks,
+                Modifier.weight(1f),
+                style = MaterialTheme.typography.bodyLarge.copy(
+                    lineBreak = LineBreak.Paragraph,
+                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium
+                ),
+                maxLines = ServerCardLayout.TITLE_MAX_LINES,
+                overflow = TextOverflow.Ellipsis
+            )
+            if (isSelected) {
+                ActiveBadge()
+                Spacer(Modifier.width(4.dp))
             }
-            Spacer(modifier = Modifier.height(4.dp))
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                if (row.subscriptionBadge.isNotBlank()) {
-                    Box(
-                        Modifier
-                            .size(24.dp)
-                            .clip(CircleShape)
-                            .background(colors.primary.copy(alpha = 0.16f)), Alignment.Center
-                    ) {
-                        Text(row.subscriptionBadge.uppercase(), fontSize = 11.sp, fontWeight = FontWeight.Bold, color = colors.primary)
-                    }
-                    Spacer(modifier = Modifier.width(6.dp))
-                }
-                Text(
-                    row.statistics,
-                    Modifier.weight(1f),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = colors.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+            FavoriteStarButton(
+                isFavorite = row.isFavorite,
+                onToggle = { actions.toggleFavorite(row.guid) }
+            )
+            IconButton(onClick = { actions.share(row.guid, row.profile) }, Modifier.size(36.dp)) {
+                Icon(
+                    painterResource(R.drawable.ic_share_24dp),
+                    stringResource(R.string.title_configuration_share),
+                    Modifier.size(24.dp),
+                    tint = colors.onSurfaceVariant
                 )
             }
-            Spacer(modifier = Modifier.height(6.dp))
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                if (cfMode != null) {
-                    CloudflareBadge(cfMode)
-                    Spacer(Modifier.width(6.dp))
-                }
-                Text(
-                    row.typeDescription,
-                    modifier = Modifier.weight(1f),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = colorConfigType,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+            IconButton(onClick = { actions.edit(row.guid, row.profile) }, Modifier.size(36.dp)) {
+                Icon(
+                    painterResource(R.drawable.ic_edit_24dp),
+                    stringResource(R.string.acc_edit),
+                    Modifier.size(24.dp),
+                    tint = colors.onSurfaceVariant
                 )
-                if (row.hasSpeedTestHistory) {
-                    Spacer(modifier = Modifier.width(8.dp))
-                    SpeedHistoryBadge(row.speedTestScore)
-                }
-                if (testResult.isNotBlank()) {
-                    Spacer(modifier = Modifier.width(8.dp))
-                    val delayColor = if (row.testDelayMillis < 0L) colorPingRed else colorPing
-                    Row(
-                        modifier = Modifier
-                            .clip(CircleShape)
-                            .background(delayColor.copy(alpha = 0.14f))
-                            .padding(horizontal = 8.dp, vertical = 3.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Box(
-                            Modifier
-                                .size(6.dp)
-                                .clip(CircleShape)
-                                .background(delayColor)
-                        )
-                        Spacer(modifier = Modifier.width(5.dp))
-                        Text(
-                            testResult,
-                            style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
-                            color = delayColor,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
+            }
+            IconButton(onClick = { actions.remove(row.guid, row.remarks) }, Modifier.size(36.dp)) {
+                Icon(
+                    painterResource(R.drawable.ic_delete_24dp),
+                    stringResource(R.string.acc_delete),
+                    Modifier.size(24.dp),
+                    tint = colors.onSurfaceVariant
+                )
             }
         }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            if (row.subscriptionBadge.isNotBlank()) {
+                Box(
+                    Modifier
+                        .size(24.dp)
+                        .clip(CircleShape)
+                        .background(colors.surfaceContainerHighest), Alignment.Center
+                ) {
+                    Text(
+                        row.subscriptionBadge.uppercase(),
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = colors.onSurfaceVariant
+                    )
+                }
+                Spacer(Modifier.width(6.dp))
+            }
+            Text(
+                row.statistics,
+                Modifier.weight(1f),
+                style = MaterialTheme.typography.bodyMedium,
+                color = colors.onSurfaceVariant,
+                maxLines = ServerCardLayout.SUBTITLE_MAX_LINES,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            if (cfMode != null) {
+                CloudflareBadge(cfMode)
+                Spacer(Modifier.width(6.dp))
+            }
+            Text(
+                row.typeDescription,
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.bodySmall,
+                color = colorConfigType,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            if (row.hasSpeedTestHistory) {
+                Spacer(Modifier.width(6.dp))
+                SpeedHistoryBadge(row.speedTestScore)
+            }
+            if (testResult.isNotBlank()) {
+                Spacer(Modifier.width(6.dp))
+                LatencyChip(testResult, row.testDelayMillis, compact = false)
+            }
+        }
+    }
+}
+
+/** 2-column card body: fixed 3 rows — title + star/⋮, protocol + CF/source, Active + Score + full latency. */
+@Composable
+private fun RowScope.ServerCardGridBody(
+    row: ServerRowUiModel,
+    isSelected: Boolean,
+    testResult: String,
+    cfMode: String?,
+    actions: ServerRowActions,
+) {
+    val colors = MaterialTheme.colorScheme
+    Column(
+        Modifier
+            .weight(1f)
+            .fillMaxHeight()
+            .padding(start = 7.dp, end = 7.dp, top = 7.dp, bottom = 7.dp),
+        verticalArrangement = Arrangement.SpaceBetween
+    ) {
+        // Top row: the config title takes the full width; only the compact star and ⋮ sit beside it
+        // (no Active pill here, so the title is never crushed to "ra / ...").
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                row.remarks,
+                Modifier.weight(1f),
+                style = MaterialTheme.typography.bodyMedium.copy(
+                    lineBreak = LineBreak.Paragraph,
+                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium
+                ),
+                maxLines = ServerCardLayout.TITLE_MAX_LINES,
+                overflow = TextOverflow.Ellipsis
+            )
+            FavoriteStarButton(
+                isFavorite = row.isFavorite,
+                onToggle = { actions.toggleFavorite(row.guid) },
+                buttonSize = 30.dp,
+                iconSize = 19.dp,
+            )
+            IconButton(onClick = { actions.more(row.guid, row.profile) }, Modifier.size(30.dp)) {
+                Icon(
+                    painterResource(R.drawable.ic_more_vert_24dp),
+                    stringResource(R.string.acc_more),
+                    Modifier.size(20.dp),
+                    tint = colors.onSurfaceVariant
+                )
+            }
+        }
+        // Middle row: protocol in muted cool gray + optional compact CF pill / source badge.
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            if (row.subscriptionBadge.isNotBlank()) {
+                Box(
+                    Modifier
+                        .size(18.dp)
+                        .clip(CircleShape)
+                        .background(colors.surfaceContainerHighest), Alignment.Center
+                ) {
+                    Text(
+                        row.subscriptionBadge.uppercase(),
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = colors.onSurfaceVariant
+                    )
+                }
+                Spacer(Modifier.width(4.dp))
+            }
+            Text(
+                row.typeDescription,
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.labelSmall,
+                color = colorConfigType,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            if (cfMode != null) {
+                Spacer(Modifier.width(4.dp))
+                CloudflareBadge(cfMode, compact = true)
+            }
+        }
+        // Bottom row: Active badge on the left only when active, compact Score and the full latency on
+        // the right (never truncated: no weighted sibling can squeeze it).
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            if (isSelected) {
+                ActiveBadge(compact = true)
+            }
+            Spacer(Modifier.weight(1f))
+            if (row.hasSpeedTestHistory) {
+                SpeedHistoryBadge(row.speedTestScore, compact = true)
+                if (testResult.isNotBlank()) Spacer(Modifier.width(4.dp))
+            }
+            if (testResult.isNotBlank()) {
+                LatencyChip(testResult, row.testDelayMillis, compact = true)
+            }
+        }
+    }
+}
+
+/** SaeidPG 2.4.9-Spg5: subtle dark chip with a small semantic dot + crisp neutral latency text. */
+@Composable
+private fun LatencyChip(testResult: String, delayMillis: Long, compact: Boolean) {
+    val colors = MaterialTheme.colorScheme
+    val dotColor = if (delayMillis < 0L) colorPingRed else colorPing
+    Row(
+        modifier = Modifier
+            .clip(CircleShape)
+            .background(colors.surfaceContainerHigh)
+            .padding(horizontal = if (compact) 5.dp else 7.dp, vertical = if (compact) 1.dp else 2.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(
+            Modifier
+                .size(if (compact) 5.dp else 6.dp)
+                .clip(CircleShape)
+                .background(dotColor)
+        )
+        Spacer(Modifier.width(if (compact) 3.dp else 4.dp))
+        Text(
+            testResult,
+            style = MaterialTheme.typography.labelSmall,
+            fontWeight = FontWeight.Medium,
+            color = colors.onSurface,
+            maxLines = 1,
+            softWrap = false
+        )
     }
 }
 

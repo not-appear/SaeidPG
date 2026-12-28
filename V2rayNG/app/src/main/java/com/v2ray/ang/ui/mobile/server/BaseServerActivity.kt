@@ -185,8 +185,16 @@ abstract class BaseServerActivity : BaseComponentActivity() {
                     onIpv6Change = { state.cfDialModeIpv6 = it },
                     switchTitle = stringResource(R.string.cloudflare_profile_switch_title),
                     switchSummary = stringResource(R.string.cloudflare_profile_switch_summary),
+                    ipv4 = state.cfDialModeIpv4,
+                    domain = state.cfDialModeDomain,
+                    onIpv4Change = { state.cfDialModeIpv4 = it },
+                    onDomainChange = { state.cfDialModeDomain = it },
                     isIpv6Error = state.cfIpv6Invalid,
                     ipv6SupportingText = if (state.cfIpv6Invalid) stringResource(R.string.cloudflare_ipv6_invalid) else null,
+                    isIpv4Error = state.cfIpv4Invalid,
+                    ipv4SupportingText = if (state.cfIpv4Invalid) stringResource(R.string.cloudflare_ipv4_invalid) else null,
+                    isDomainError = state.cfDomainInvalid,
+                    domainSupportingText = if (state.cfDomainInvalid) stringResource(R.string.cloudflare_decoy_domain_invalid) else null,
                 )
             }
         }
@@ -582,6 +590,14 @@ abstract class BaseServerActivity : BaseComponentActivity() {
         if (!validateBasicConfig(state)) return
         if (state.cfIpv6Invalid) {
             toastError(R.string.cloudflare_ipv6_invalid)
+            return
+        }
+        if (state.cfIpv4Invalid) {
+            toastError(R.string.cloudflare_ipv4_invalid)
+            return
+        }
+        if (state.cfDomainInvalid) {
+            toastError(R.string.cloudflare_decoy_domain_invalid)
             return
         }
         val config = state.toProfileItem(initialConfig, aetherListenPort)

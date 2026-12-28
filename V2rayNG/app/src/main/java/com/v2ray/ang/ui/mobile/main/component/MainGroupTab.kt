@@ -3,6 +3,7 @@ package com.v2ray.ang.ui.mobile.main.component
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -187,12 +188,23 @@ private fun GroupTabItem(
 
     // SaeidPG: subscriptions of one category share a subtle shade and the next
     // category is one step darker (shade 1), so the blocks stay readable in both
-    // themes. The selected tab keeps the solid emerald pill.
+    // themes. SaeidPG 2.4.9-Spg5: the selected tab is a clean slate/light neutral
+    // pill with a crisp border instead of a loud solid emerald slab (AMOLED
+    // Emerald is reserved for LIVE / CONNECTED status).
     val dark = colors.surface.luminance() < 0.5f
     val tabBackground = when {
-        selected -> colors.primary
+        selected -> colors.onSurface.copy(alpha = if (dark) 0.14f else 0.08f)
         group.categoryShade == 1 -> colors.onSurface.copy(alpha = if (dark) 0.07f else 0.05f)
         else -> Color.Transparent
+    }
+    val tabBorder = if (selected) {
+        Modifier.border(
+            width = 1.dp,
+            color = colors.onSurface.copy(alpha = if (dark) 0.30f else 0.20f),
+            shape = CircleShape,
+        )
+    } else {
+        Modifier
     }
 
     // One selectable node: name, count and selected state are announced together.
@@ -202,6 +214,7 @@ private fun GroupTabItem(
             .onSizeChanged { size = it }
             .clip(CircleShape)
             .background(tabBackground)
+            .then(tabBorder)
             .selectable(selected = selected, role = Role.Tab, onClick = onClick)
             .padding(horizontal = 12.dp),
         horizontalArrangement = Arrangement.Center,
@@ -217,7 +230,7 @@ private fun GroupTabItem(
             text = group.remarks,
             style = MaterialTheme.typography.bodySmall,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-            color = if (selected) colors.onPrimary else colors.onSurfaceVariant,
+            color = if (selected) colors.onSurface else colors.onSurfaceVariant,
             maxLines = 1,
             softWrap = false,
             overflow = TextOverflow.Ellipsis
@@ -228,14 +241,17 @@ private fun GroupTabItem(
                 modifier = Modifier
                     .defaultMinSize(minWidth = 16.dp, minHeight = 16.dp)
                     .clip(CircleShape)
-                    .background(if (selected) colors.onPrimary.copy(alpha = 0.2f) else colors.onSurfaceVariant.copy(alpha = 0.35f))
+                    .background(
+                        if (selected) colors.onSurface.copy(alpha = 0.12f)
+                        else colors.onSurfaceVariant.copy(alpha = 0.35f)
+                    )
                     .padding(horizontal = 4.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Text(
                     text = count.toString(),
                     style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, lineHeight = 12.sp),
-                    color = if (selected) colors.onPrimary else colors.surface,
+                    color = if (selected) colors.onSurface else colors.surface,
                     maxLines = 1,
                     softWrap = false
                 )

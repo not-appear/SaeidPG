@@ -508,13 +508,15 @@ fun SubSettingScreen(
             initialEnabled = subscription.cfDialModeEnabled,
             initialMode = subscription.cfDialModeMode,
             initialIpv6 = subscription.cfDialModeIpv6,
+            initialIpv4 = subscription.cfDialModeIpv4,
+            initialDomain = subscription.cfDialModeDomain,
             eligible = true,
             switchTitle = stringResource(R.string.cloudflare_sub_switch_title),
             switchSummary = stringResource(R.string.cloudflare_sub_switch_summary),
             note = stringResource(R.string.cloudflare_precedence_note),
-            onApply = { enabled, mode, ipv6 ->
+            onApply = { enabled, mode, ipv6, ipv4, domain ->
                 cloudflareTarget = null
-                viewModel.setCloudflareDialMode(target.guid, enabled, mode, ipv6)
+                viewModel.setCloudflareDialMode(target.guid, enabled, mode, ipv6, ipv4, domain)
             },
             onDismiss = { cloudflareTarget = null },
         )

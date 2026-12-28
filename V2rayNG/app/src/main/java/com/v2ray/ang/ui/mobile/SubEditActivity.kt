@@ -176,9 +176,18 @@ fun SubEditScreen(
     var cfEnabled by rememberSaveable { mutableStateOf(initial.cfDialModeEnabled) }
     var cfMode by rememberSaveable { mutableStateOf(CloudflareDialModePreset.normalizedMode(initial.cfDialModeMode)) }
     var cfIpv6 by rememberSaveable { mutableStateOf(initial.cfDialModeIpv6.orEmpty()) }
+    var cfIpv4 by rememberSaveable {
+        mutableStateOf(initial.cfDialModeIpv4?.takeIf { it.isNotBlank() } ?: CloudflareDialModePreset.IPV4_DECOY_SERVER)
+    }
+    var cfDomain by rememberSaveable {
+        mutableStateOf(initial.cfDialModeDomain?.takeIf { it.isNotBlank() } ?: CloudflareDialModePreset.IPV4_DECOY_DOMAIN)
+    }
+    val cfMode1 = CloudflareDialModePreset.normalizedMode(cfMode) == CloudflareDialModePreset.MODE_IPV4_DECOY
     val cfIpv6Invalid = cfEnabled &&
         CloudflareDialModePreset.normalizedMode(cfMode) == CloudflareDialModePreset.MODE_IPV6_OOB &&
         cfIpv6.trim().isNotEmpty() && !CloudflareDialModePreset.isValidIpv6(cfIpv6)
+    val cfIpv4Invalid = cfEnabled && cfMode1 && !CloudflareDialModePreset.isValidIpv4(cfIpv4)
+    val cfDomainInvalid = cfEnabled && cfMode1 && !CloudflareDialModePreset.isValidDecoyDomain(cfDomain)
 
     var showDeleteConfirm by rememberSaveable { mutableStateOf(false) }
     var showPrevProfileDialog by rememberSaveable { mutableStateOf(false) }
@@ -210,11 +219,23 @@ fun SubEditScreen(
         val newCfEnabled = cfEnabled
         val newCfMode = CloudflareDialModePreset.normalizedMode(cfMode)
         val newCfIpv6 = cfIpv6.trim()
+        val newCfIpv4 = cfIpv4.trim()
+        val newCfDomain = cfDomain.trim()
         if (newCfEnabled && newCfMode == CloudflareDialModePreset.MODE_IPV6_OOB &&
             newCfIpv6.isNotEmpty() && !CloudflareDialModePreset.isValidIpv6(newCfIpv6)
         ) {
             context.toast(R.string.cloudflare_ipv6_invalid)
             return null
+        }
+        if (newCfEnabled && newCfMode == CloudflareDialModePreset.MODE_IPV4_DECOY) {
+            if (!CloudflareDialModePreset.isValidIpv4(newCfIpv4)) {
+                context.toast(R.string.cloudflare_ipv4_invalid)
+                return null
+            }
+            if (!CloudflareDialModePreset.isValidDecoyDomain(newCfDomain)) {
+                context.toast(R.string.cloudflare_decoy_domain_invalid)
+                return null
+            }
         }
         return { subItem ->
             subItem.remarks = newRemarks
@@ -233,6 +254,8 @@ fun SubEditScreen(
             subItem.cfDialModeEnabled = newCfEnabled
             subItem.cfDialModeMode = newCfMode
             subItem.cfDialModeIpv6 = CloudflareDialModePreset.normalizeIpv6(newCfIpv6)
+            subItem.cfDialModeIpv4 = CloudflareDialModePreset.normalizeIpv4(newCfIpv4)
+            subItem.cfDialModeDomain = CloudflareDialModePreset.normalizeDecoyDomain(newCfDomain)
         }
     }
 
@@ -338,8 +361,16 @@ fun SubEditScreen(
                     onIpv6Change = { cfIpv6 = it },
                     switchTitle = stringResource(R.string.cloudflare_sub_switch_title),
                     switchSummary = stringResource(R.string.cloudflare_sub_switch_summary),
+                    ipv4 = cfIpv4,
+                    domain = cfDomain,
+                    onIpv4Change = { cfIpv4 = it },
+                    onDomainChange = { cfDomain = it },
                     isIpv6Error = cfIpv6Invalid,
                     ipv6SupportingText = if (cfIpv6Invalid) stringResource(R.string.cloudflare_ipv6_invalid) else null,
+                    isIpv4Error = cfIpv4Invalid,
+                    ipv4SupportingText = if (cfIpv4Invalid) stringResource(R.string.cloudflare_ipv4_invalid) else null,
+                    isDomainError = cfDomainInvalid,
+                    domainSupportingText = if (cfDomainInvalid) stringResource(R.string.cloudflare_decoy_domain_invalid) else null,
                 )
                 Text(
                     text = stringResource(R.string.cloudflare_precedence_note),

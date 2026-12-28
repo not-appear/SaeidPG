@@ -23,8 +23,8 @@ android {
         applicationId = "com.saeid.saeidpg"
         minSdk = 29
         targetSdk = 37
-        versionCode = 772
-        versionName = providers.gradleProperty("pattngVersion").orNull?.takeIf { it.isNotBlank() } ?: "2.4.9-Spg4"
+        versionCode = 773
+        versionName = providers.gradleProperty("pattngVersion").orNull?.takeIf { it.isNotBlank() } ?: "2.4.9-Spg5"
 
         val abiFilterList = providers.gradleProperty("ABI_FILTERS").orNull?.split(';')
         splits {

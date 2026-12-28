@@ -73,7 +73,7 @@ fun ActiveConfigBar(
         Icon(
             painter = painterResource(R.drawable.ic_fab_check),
             contentDescription = null,
-            tint = if (hasSelection) colors.primary else colors.onSurfaceVariant,
+            tint = colors.onSurfaceVariant,
             modifier = Modifier.size(18.dp)
         )
         Spacer(modifier = Modifier.width(6.dp))
@@ -82,7 +82,7 @@ fun ActiveConfigBar(
             style = MaterialTheme.typography.bodyMedium.copy(
                 fontWeight = if (hasSelection) FontWeight.SemiBold else FontWeight.Normal
             ),
-            color = if (hasSelection) colors.primary else colors.onSurfaceVariant,
+            color = if (hasSelection) colors.onSurface else colors.onSurfaceVariant,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f)

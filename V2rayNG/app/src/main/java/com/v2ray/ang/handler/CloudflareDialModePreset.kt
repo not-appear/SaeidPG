@@ -41,9 +41,11 @@ object CloudflareDialModePreset {
     const val SOURCE_PROFILE = "PROFILE"
     const val SOURCE_SUBSCRIPTION = "SUBSCRIPTION"
 
-    /** Mode 1 values — exact case as requested. */
+    /** Mode 1 defaults — exact case as requested; the IPv4 and the decoy domain are editable per config/subscription. */
     const val IPV4_DECOY_SERVER = "188.114.99.0"
-    const val IPV4_DECOY_DIAL_MODE = "Decoy222.auto.chatgpt.com"
+    const val IPV4_DECOY_DOMAIN = "chatgpt.com"
+    const val IPV4_DECOY_DIAL_MODE_PREFIX = "Decoy222.auto."
+    const val IPV4_DECOY_DIAL_MODE = IPV4_DECOY_DIAL_MODE_PREFIX + IPV4_DECOY_DOMAIN
     const val IPV4_DECOY_FINGERPRINT = "chrome"
 
     /** Mode 2 values. */
@@ -147,6 +149,61 @@ object CloudflareDialModePreset {
     /** The IPv6 address actually written to the profile: the valid custom one, else [DEFAULT_IPV6]. */
     fun resolvedIpv6(custom: String?): String = normalizeIpv6(custom) ?: DEFAULT_IPV6
 
+    /**
+     * Validates a clean IPv4 address ("188.114.99.0"): four dotted decimal octets 0..255, no leading zeros,
+     * no brackets or port, and no whitespace inside. Surrounding whitespace is trimmed; null when invalid.
+     */
+    fun normalizeIpv4(raw: String?): String? {
+        val text = raw?.trim() ?: return null
+        if (text.isEmpty()) return null
+        val parts = text.split('.')
+        if (parts.size != 4) return null
+        parts.forEach { part ->
+            if (part.isEmpty() || part.length > 3) return null
+            if (part.length > 1 && part.startsWith("0")) return null
+            if (!part.all { it in '0'..'9' }) return null
+            if (part.toInt() !in 0..255) return null
+        }
+        return text
+    }
+
+    fun isValidIpv4(raw: String?): Boolean = normalizeIpv4(raw) != null
+
+    /** The IPv4 address actually written to the profile: the valid custom one, else [IPV4_DECOY_SERVER]. */
+    fun resolvedIpv4(custom: String?): String = normalizeIpv4(custom) ?: IPV4_DECOY_SERVER
+
+    /**
+     * Validates the decoy domain ("chatgpt.com"): a dotted host name of letters, digits and hyphens with at
+     * least two labels (no scheme, path, port or whitespace inside), each label 1..63 chars not starting or
+     * ending with '-', the last label not all digits. Surrounding whitespace is trimmed and the case is kept
+     * as written; null when invalid.
+     */
+    fun normalizeDecoyDomain(raw: String?): String? {
+        val text = raw?.trim() ?: return null
+        if (text.isEmpty() || text.length > 253) return null
+        if (text.any { it.isWhitespace() }) return null
+        if (text.contains("://") || text.contains('/') || text.contains(':') || text.contains('?') ||
+            text.contains('#') || text.contains('@') || text.contains('[') || text.contains(']')
+        ) return null
+        val labels = text.split('.')
+        if (labels.size < 2) return null
+        labels.forEach { label ->
+            if (label.isEmpty() || label.length > 63) return null
+            if (label.startsWith("-") || label.endsWith("-")) return null
+            if (!label.all { it in 'a'..'z' || it in 'A'..'Z' || it in '0'..'9' || it == '-' }) return null
+        }
+        if (labels.last().all { it in '0'..'9' }) return null
+        return text
+    }
+
+    fun isValidDecoyDomain(raw: String?): Boolean = normalizeDecoyDomain(raw) != null
+
+    /** The decoy domain actually written to the profile: the valid custom one, else [IPV4_DECOY_DOMAIN]. */
+    fun resolvedDecoyDomain(custom: String?): String = normalizeDecoyDomain(custom) ?: IPV4_DECOY_DOMAIN
+
+    /** The Mode 1 dialMode string: "Decoy222.auto.<domain>", with the exact prefix case. */
+    fun decoyDialMode(domain: String?): String = IPV4_DECOY_DIAL_MODE_PREFIX + resolvedDecoyDomain(domain)
+
     /** A snapshot of the five fields as they are now. */
     fun snapshotOf(profile: ProfileItem): CfDialModeSnapshot =
         CfDialModeSnapshot(
@@ -172,7 +229,13 @@ object CloudflareDialModePreset {
      * and clears finalMask and echConfigList; Mode 2 sets the IPv6 address and `oob.0` and leaves the other three
      * fields as they are.
      */
-    fun applyMode(profile: ProfileItem, mode: String?, customIpv6: String? = null): ProfileItem =
+    fun applyMode(
+        profile: ProfileItem,
+        mode: String?,
+        customIpv6: String? = null,
+        customIpv4: String? = null,
+        customDomain: String? = null,
+    ): ProfileItem =
         when (normalizedMode(mode)) {
             MODE_IPV6_OOB -> profile.copy(
                 server = resolvedIpv6(customIpv6),
@@ -180,8 +243,8 @@ object CloudflareDialModePreset {
             )
 
             else -> profile.copy(
-                server = IPV4_DECOY_SERVER,
-                dialMode = IPV4_DECOY_DIAL_MODE,
+                server = resolvedIpv4(customIpv4),
+                dialMode = decoyDialMode(customDomain),
                 finalMask = "",
                 echConfigList = "",
                 fingerPrint = IPV4_DECOY_FINGERPRINT,
@@ -211,6 +274,8 @@ object CloudflareDialModePreset {
         mode: String? = null,
         ipv6: String? = null,
         source: String = SOURCE_PROFILE,
+        ipv4: String? = null,
+        domain: String? = null,
     ): ProfileOutcome {
         if (!enabled) {
             val original = profile.cfDialModeOriginal
@@ -220,6 +285,8 @@ object CloudflareDialModePreset {
                     cfDialModeEnabled = null,
                     cfDialModeMode = null,
                     cfDialModeIpv6 = null,
+                    cfDialModeIpv4 = null,
+                    cfDialModeDomain = null,
                     cfDialModeSource = null,
                     cfDialModeOriginal = null,
                 ),
@@ -230,10 +297,12 @@ object CloudflareDialModePreset {
         val original = profile.cfDialModeOriginal ?: snapshotOf(profile)
         val base = restore(profile, original)
         val normalized = normalizedMode(mode)
-        val updated = applyMode(base, normalized, ipv6).copy(
+        val updated = applyMode(base, normalized, ipv6, ipv4, domain).copy(
             cfDialModeEnabled = true,
             cfDialModeMode = normalized,
             cfDialModeIpv6 = normalizeIpv6(ipv6),
+            cfDialModeIpv4 = normalizeIpv4(ipv4),
+            cfDialModeDomain = normalizeDecoyDomain(domain),
             cfDialModeSource = source,
             cfDialModeOriginal = original,
         )
@@ -260,6 +329,8 @@ object CloudflareDialModePreset {
         enabled: Boolean,
         mode: String? = null,
         ipv6: String? = null,
+        ipv4: String? = null,
+        domain: String? = null,
     ): SubscriptionOutcome {
         val result = linkedMapOf<String, ProfileItem>()
         val changed = linkedSetOf<String>()
@@ -274,7 +345,7 @@ object CloudflareDialModePreset {
                     skipped++
                     return@forEach
                 }
-                val outcome = setProfile(profile, true, mode, ipv6, SOURCE_SUBSCRIPTION) as ProfileOutcome.Updated
+                val outcome = setProfile(profile, true, mode, ipv6, SOURCE_SUBSCRIPTION, ipv4, domain) as ProfileOutcome.Updated
                 result[guid] = outcome.profile
                 applied++
                 if (outcome.profile != profile) changed += guid
@@ -316,6 +387,8 @@ object CloudflareDialModePreset {
         val subEnabled = subscription.cfDialModeEnabled
         val subMode = subscription.cfDialModeMode
         val subIpv6 = subscription.cfDialModeIpv6
+        val subIpv4 = subscription.cfDialModeIpv4
+        val subDomain = subscription.cfDialModeDomain
         return profiles.mapValues { (guid, current) ->
             val incoming = fresh[guid] ?: return@mapValues current
             val source = current.cfDialModeSource
@@ -333,6 +406,8 @@ object CloudflareDialModePreset {
                         mode = current.cfDialModeMode,
                         ipv6 = current.cfDialModeIpv6,
                         source = SOURCE_PROFILE,
+                        ipv4 = current.cfDialModeIpv4,
+                        domain = current.cfDialModeDomain,
                     ) as ProfileOutcome.Updated).profile
                 }
 
@@ -349,6 +424,8 @@ object CloudflareDialModePreset {
                         mode = subMode,
                         ipv6 = subIpv6,
                         source = SOURCE_SUBSCRIPTION,
+                        ipv4 = subIpv4,
+                        domain = subDomain,
                     ) as ProfileOutcome.Updated).profile
                 }
 
@@ -358,6 +435,8 @@ object CloudflareDialModePreset {
                         cfDialModeEnabled = null,
                         cfDialModeMode = null,
                         cfDialModeIpv6 = null,
+                        cfDialModeIpv4 = null,
+                        cfDialModeDomain = null,
                         cfDialModeSource = null,
                         cfDialModeOriginal = null,
                     )
@@ -372,6 +451,8 @@ object CloudflareDialModePreset {
                         mode = subMode,
                         ipv6 = subIpv6,
                         source = SOURCE_SUBSCRIPTION,
+                        ipv4 = subIpv4,
+                        domain = subDomain,
                     ) as ProfileOutcome.Updated).profile
                 }
 

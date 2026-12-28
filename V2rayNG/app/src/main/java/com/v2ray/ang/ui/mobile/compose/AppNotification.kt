@@ -7,7 +7,9 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -118,7 +120,9 @@ private val NotificationBottomOffset = 80.dp
 // Notification Colors
 private val notificationNormalBgLight = Color(0xD9353A3E)
 private val notificationNormalBgDark = Color(0xD94A4F54)
-private val notificationSuccessBg = Color(0xD9388E3C)
+// SaeidPG 2.4.9-Spg5: a success snackbar is a sleek dark elevated surface with a subtle emerald dot
+// (AMOLED Emerald stays for LIVE / CONNECTED status), not a giant bright green block.
+private val notificationSuccessBg = Color(0xF2131A22)
 private val notificationErrorBg = Color(0xD9D50000)
 private val notificationInfoBg = Color(0xD93F51B5)
 
@@ -191,12 +195,23 @@ fun AppNotificationHost(
                             .clickable { onDismiss() },
                         shape = RoundedCornerShape(20.dp),
                         color = bgColor,
+                        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.08f)),
                         shadowElevation = 6.dp
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 18.dp, vertical = 12.dp),
                             verticalAlignment = Alignment.Top
                         ) {
+                            if (data.type == AppNotificationType.SUCCESS) {
+                                Box(
+                                    modifier = Modifier
+                                        .padding(top = 6.dp)
+                                        .size(8.dp)
+                                        .clip(CircleShape)
+                                        .background(SaeidPGEmerald)
+                                )
+                                Spacer(modifier = Modifier.width(10.dp))
+                            }
                             Box(
                                 modifier = Modifier
                                     .weight(1f)

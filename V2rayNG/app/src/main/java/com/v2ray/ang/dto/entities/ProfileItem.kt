@@ -220,6 +220,12 @@ data class ProfileItem(
     /** SaeidPG: the custom IPv6 address chosen for Mode 2; null or blank means the default Cloudflare IPv6 address. */
     var cfDialModeIpv6: String? = null,
 
+    /** SaeidPG: the custom IPv4 address chosen for Mode 1; null or blank means the default 188.114.99.0. */
+    var cfDialModeIpv4: String? = null,
+
+    /** SaeidPG: the custom decoy domain chosen for Mode 1 (forming Decoy222.auto.<domain>); null means the default chatgpt.com. */
+    var cfDialModeDomain: String? = null,
+
     /**
      * SaeidPG: who turned the Cloudflare dialMode preset on — "PROFILE" for a per-config switch, "SUBSCRIPTION" for
      * the preset of the profile's subscription; null when it is off. A subscription override leaves explicit

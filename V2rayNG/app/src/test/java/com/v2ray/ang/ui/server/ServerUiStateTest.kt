@@ -770,4 +770,180 @@ class ServerUiStateTest {
         assertNull(stored.aetherTorBridgeLines)
         assertNull(stored.tcpUserTimeout)
     }
+
+    // ---- SaeidPG 2.4.9-Spg5: live form sync + editable Mode 1 IPv4/domain ----
+
+    private fun cloudflareProfile() = ProfileItem.create(EConfigType.VLESS).apply {
+        server = "cdn.example.com"
+        serverPort = "443"
+        dialMode = "original.dial"
+        finalMask = "ORIGINAL_MASK"
+        echConfigList = "ORIGINAL_ECH"
+        fingerPrint = "firefox"
+    }
+
+    private fun fiveFields(p: ProfileItem) = com.v2ray.ang.dto.entities.CfDialModeSnapshot(
+        server = p.server,
+        dialMode = p.dialMode,
+        finalMask = p.finalMask,
+        echConfigList = p.echConfigList,
+        fingerPrint = p.fingerPrint,
+    )
+
+    @Test
+    fun togglingThePresetOnMirrorsTheEffectiveValuesIntoTheFormFieldsImmediately() {
+        val original = cloudflareProfile()
+        val state = ServerUiState.from(original)
+        assertEquals("cdn.example.com", state.address)
+        assertEquals("original.dial", state.dialMode)
+        assertEquals("ORIGINAL_MASK", state.finalMask)
+        assertEquals("ORIGINAL_ECH", state.echConfigList)
+        assertEquals("firefox", state.fingerPrint)
+
+        state.cfDialModeEnabled = true
+        // The form fields below the controls follow at once, without saving.
+        assertEquals("188.114.99.0", state.address)
+        assertEquals("Decoy222.auto.chatgpt.com", state.dialMode)
+        assertEquals("", state.finalMask)
+        assertEquals("", state.echConfigList)
+        assertEquals("chrome", state.fingerPrint)
+        // And the snapshot is the true original.
+        assertEquals("cdn.example.com", state.cfDialModeOriginal?.server)
+        assertEquals("original.dial", state.cfDialModeOriginal?.dialMode)
+    }
+
+    @Test
+    fun switchingModesAndEditingMode1OverridesImmediatelyMirrorsTheFormFields() {
+        val original = cloudflareProfile()
+        val state = ServerUiState.from(original)
+        state.cfDialModeEnabled = true
+
+        state.cfDialModeMode = CloudflareDialModePreset.MODE_IPV6_OOB
+        assertEquals(CloudflareDialModePreset.DEFAULT_IPV6, state.address)
+        assertEquals("oob.0", state.dialMode)
+        // Mode 2 restores the original finalMask/ECH/fingerprint.
+        assertEquals("ORIGINAL_MASK", state.finalMask)
+        assertEquals("ORIGINAL_ECH", state.echConfigList)
+        assertEquals("firefox", state.fingerPrint)
+
+        state.cfDialModeIpv6 = " 2a06:98c1:3120:: "
+        assertEquals("2a06:98c1:3120::", state.address)
+        assertEquals("oob.0", state.dialMode)
+
+        // Back to Mode 1: the snapshot is the base again, then the editable IPv4/domain apply.
+        state.cfDialModeMode = CloudflareDialModePreset.MODE_IPV4_DECOY
+        assertEquals("188.114.99.0", state.address)
+        assertEquals("Decoy222.auto.chatgpt.com", state.dialMode)
+        assertEquals("", state.finalMask)
+        assertEquals("", state.echConfigList)
+        assertEquals("chrome", state.fingerPrint)
+
+        state.cfDialModeIpv4 = " 162.159.198.7 "
+        state.cfDialModeDomain = " www.chess.com "
+        assertEquals("162.159.198.7", state.address)
+        assertEquals("Decoy222.auto.www.chess.com", state.dialMode)
+        // The original snapshot did not change while the overrides were edited.
+        assertEquals("cdn.example.com", state.cfDialModeOriginal?.server)
+        assertEquals("original.dial", state.cfDialModeOriginal?.dialMode)
+        assertEquals("ORIGINAL_MASK", state.cfDialModeOriginal?.finalMask)
+        assertEquals("ORIGINAL_ECH", state.cfDialModeOriginal?.echConfigList)
+        assertEquals("firefox", state.cfDialModeOriginal?.fingerPrint)
+    }
+
+    @Test
+    fun togglingThePresetOffImmediatelyRestoresTheOriginalFormFields() {
+        val original = cloudflareProfile()
+        val state = ServerUiState.from(original)
+        state.cfDialModeEnabled = true
+        state.cfDialModeIpv4 = "162.159.198.7"
+        state.cfDialModeDomain = "www.chess.com"
+        assertEquals("162.159.198.7", state.address)
+
+        state.cfDialModeEnabled = false
+        assertEquals("cdn.example.com", state.address)
+        assertEquals("original.dial", state.dialMode)
+        assertEquals("ORIGINAL_MASK", state.finalMask)
+        assertEquals("ORIGINAL_ECH", state.echConfigList)
+        assertEquals("firefox", state.fingerPrint)
+        assertNull(state.cfDialModeOriginal)
+
+        // Saving after ON -> OFF puts the original five fields back with no preset state; saving the
+        // result again from a fresh editor is idempotent.
+        val saved = state.toProfileItem(original)
+        assertEquals("cdn.example.com", saved.server)
+        assertEquals("original.dial", saved.dialMode)
+        assertEquals("ORIGINAL_MASK", saved.finalMask)
+        assertEquals("ORIGINAL_ECH", saved.echConfigList)
+        assertEquals("firefox", saved.fingerPrint)
+        assertNull(saved.cfDialModeEnabled)
+        assertNull(saved.cfDialModeOriginal)
+        val reopened = ServerUiState.from(saved)
+        assertEquals(saved, reopened.toProfileItem(saved))
+    }
+
+    @Test
+    fun savingAfterLiveModeEditsIsCleanAndIdempotent() {
+        val original = cloudflareProfile()
+        val state = ServerUiState.from(original)
+        state.cfDialModeEnabled = true
+        state.cfDialModeIpv4 = "162.159.198.7"
+        state.cfDialModeDomain = "www.chess.com"
+        assertEquals("162.159.198.7", state.address)
+        assertEquals("Decoy222.auto.www.chess.com", state.dialMode)
+
+        val saved = state.toProfileItem(original)
+        assertEquals("162.159.198.7", saved.server)
+        assertEquals("Decoy222.auto.www.chess.com", saved.dialMode)
+        assertEquals("162.159.198.7", saved.cfDialModeIpv4)
+        assertEquals("www.chess.com", saved.cfDialModeDomain)
+        assertEquals(fiveFields(original), saved.cfDialModeOriginal)
+        assertEquals("cdn.example.com", saved.cfDialModeOriginal?.server)
+
+        // Reopening the saved profile and saving again changes nothing.
+        val reopened = ServerUiState.from(saved)
+        assertEquals("162.159.198.7", reopened.address)
+        assertEquals("Decoy222.auto.www.chess.com", reopened.dialMode)
+        assertEquals(saved, reopened.toProfileItem(saved))
+    }
+
+    @Test
+    fun anEditMadeAfterTurningThePresetOffIsKeptOnSave() {
+        val original = cloudflareProfile()
+        val state = ServerUiState.from(original)
+        state.cfDialModeEnabled = true
+        state.cfDialModeEnabled = false
+        state.address = "edited.example.com"
+        val saved = state.toProfileItem(original)
+        assertEquals("edited.example.com", saved.server)
+        assertNull(saved.cfDialModeEnabled)
+        assertNull(saved.cfDialModeOriginal)
+    }
+
+    @Test
+    fun invalidMode1Ipv4AndDomainAreFlaggedByTheEditorState() {
+        val state = ServerUiState.from(cloudflareProfile())
+        assertFalse(state.cfIpv4Invalid)
+        assertFalse(state.cfDomainInvalid)
+        state.cfDialModeEnabled = true
+        // The fields start filled with the defaults, which are valid.
+        assertEquals("188.114.99.0", state.cfDialModeIpv4)
+        assertEquals("chatgpt.com", state.cfDialModeDomain)
+        assertFalse(state.cfIpv4Invalid)
+        assertFalse(state.cfDomainInvalid)
+
+        state.cfDialModeIpv4 = "999.1.1.1"
+        state.cfDialModeDomain = "bad domain"
+        assertTrue(state.cfIpv4Invalid)
+        assertTrue(state.cfDomainInvalid)
+
+        state.cfDialModeIpv4 = " 162.159.198.7 "
+        state.cfDialModeDomain = " www.chess.com "
+        assertFalse(state.cfIpv4Invalid)
+        assertFalse(state.cfDomainInvalid)
+
+        // In Mode 2 the Mode 1 fields are neither shown nor validated.
+        state.cfDialModeMode = CloudflareDialModePreset.MODE_IPV6_OOB
+        state.cfDialModeIpv4 = "not-an-ip"
+        assertFalse(state.cfIpv4Invalid)
+    }
 }

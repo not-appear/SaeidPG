@@ -1278,20 +1278,32 @@ private fun SortMenu(
     }
 }
 
-/** SaeidPG: the unmistakable "Active" pill on the selected config. */
+/** SaeidPG: the "Active" pill on the selected config — a calm dark chip with a small emerald dot and
+ * hairline emerald border (AMOLED Emerald stays reserved for LIVE / CONNECTED status, not a solid green slab). */
 @Composable
-internal fun ActiveBadge() {
-    Box(
+internal fun ActiveBadge(compact: Boolean = false) {
+    val shape = RoundedCornerShape(999.dp)
+    val colors = MaterialTheme.colorScheme
+    Row(
         modifier = Modifier
-            .clip(RoundedCornerShape(999.dp))
-            .background(MaterialTheme.colorScheme.primary)
-            .padding(horizontal = 8.dp, vertical = 2.dp),
+            .clip(shape)
+            .background(colors.surfaceContainerHighest)
+            .border(1.dp, colors.primary.copy(alpha = 0.55f), shape)
+            .padding(horizontal = if (compact) 5.dp else 7.dp, vertical = if (compact) 1.dp else 2.dp),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
+        Box(
+            Modifier
+                .size(if (compact) 5.dp else 6.dp)
+                .clip(CircleShape)
+                .background(colors.primary)
+        )
+        Spacer(Modifier.width(if (compact) 3.dp else 4.dp))
         Text(
             text = stringResource(R.string.speed_test_active),
             style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onPrimary,
+            fontWeight = FontWeight.SemiBold,
+            color = colors.onSurface,
             maxLines = 1,
             softWrap = false,
         )
@@ -1304,12 +1316,14 @@ internal fun ActiveBadge() {
  * has no score and keeps the plain "Speed" mark.
  */
 @Composable
-internal fun SpeedHistoryBadge(score: Int? = null) {
+internal fun SpeedHistoryBadge(score: Int? = null, compact: Boolean = false) {
+    val shape = RoundedCornerShape(999.dp)
+    val colors = MaterialTheme.colorScheme
     Box(
         modifier = Modifier
-            .clip(RoundedCornerShape(999.dp))
-            .background(MaterialTheme.colorScheme.tertiaryContainer)
-            .padding(horizontal = 8.dp, vertical = 2.dp),
+            .clip(shape)
+            .background(colors.tertiaryContainer)
+            .padding(horizontal = if (compact) 5.dp else 7.dp, vertical = if (compact) 1.dp else 2.dp),
     ) {
         Text(
             text = if (score != null) {
@@ -1318,8 +1332,8 @@ internal fun SpeedHistoryBadge(score: Int? = null) {
                 stringResource(R.string.speed_test_badge)
             },
             style = MaterialTheme.typography.labelSmall,
-            fontWeight = FontWeight.Bold,
-            color = MaterialTheme.colorScheme.onTertiaryContainer,
+            fontWeight = FontWeight.SemiBold,
+            color = colors.onTertiaryContainer,
             maxLines = 1,
             softWrap = false,
         )

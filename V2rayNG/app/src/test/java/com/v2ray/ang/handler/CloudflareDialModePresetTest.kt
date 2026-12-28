@@ -41,8 +41,10 @@ class CloudflareDialModePresetTest {
         mode: String?,
         ipv6: String? = null,
         source: String = SOURCE_PROFILE,
+        ipv4: String? = null,
+        domain: String? = null,
     ): ProfileItem =
-        (CloudflareDialModePreset.setProfile(profile, true, mode, ipv6, source) as ProfileOutcome.Updated).profile
+        (CloudflareDialModePreset.setProfile(profile, true, mode, ipv6, source, ipv4, domain) as ProfileOutcome.Updated).profile
 
     private fun off(profile: ProfileItem): ProfileItem =
         (CloudflareDialModePreset.setProfile(profile, false) as ProfileOutcome.Updated).profile
@@ -594,5 +596,212 @@ class CloudflareDialModePresetTest {
         val p = profile()
         val out = CloudflareDialModePreset.refreshProfiles(mapOf("g" to p), mapOf("g" to p), null)
         assertEquals(p, out.getValue("g"))
+    }
+
+    // ---- Mode 1 editable IPv4 & decoy domain (2.4.9-Spg5) ----
+
+    @Test
+    fun customIpv4ValidationAcceptsCleanAddressesAndRejectsInvalidOnes() {
+        val valid = listOf(
+            "188.114.99.0" to "188.114.99.0",
+            " 162.159.198.1 " to "162.159.198.1",
+            "0.0.0.0" to "0.0.0.0",
+            "255.255.255.255" to "255.255.255.255",
+            "104.16.1.1" to "104.16.1.1",
+        )
+        valid.forEach { (raw, expected) ->
+            assertTrue(CloudflareDialModePreset.isValidIpv4(raw), "should accept [$raw]")
+            assertEquals(expected, CloudflareDialModePreset.normalizeIpv4(raw))
+        }
+        val invalid = listOf(
+            null, "", "   ", "not-an-ip", "188.114.99", "188.114.99.0.1",
+            "256.0.0.1", "188.114.99.256", "188.114.099.0", "01.2.3.4",
+            "188.114.99.-1", "188.114.99.0:443", "[188.114.99.0]",
+            "188.114. 99.0", "188.114.99.", "a.b.c.d", "188.114.99.0/24",
+        )
+        invalid.forEach { raw ->
+            assertFalse(CloudflareDialModePreset.isValidIpv4(raw), "should reject [$raw]")
+            assertNull(CloudflareDialModePreset.normalizeIpv4(raw), "normalize should be null for [$raw]")
+        }
+        assertEquals("188.114.99.0", CloudflareDialModePreset.resolvedIpv4(null))
+        assertEquals("188.114.99.0", CloudflareDialModePreset.resolvedIpv4("nope"))
+        assertEquals("162.159.198.1", CloudflareDialModePreset.resolvedIpv4(" 162.159.198.1 "))
+    }
+
+    @Test
+    fun decoyDomainValidationAcceptsDomainsAndRejectsInvalidOnes() {
+        val valid = listOf(
+            "chatgpt.com" to "chatgpt.com",
+            "  www.chess.com  " to "www.chess.com",
+            "speedtest.net" to "speedtest.net",
+            "ChatGPT.COM" to "ChatGPT.COM", // case kept as written
+            "a-b.c1.example.co.uk" to "a-b.c1.example.co.uk",
+            "xn--bcher-kva.example" to "xn--bcher-kva.example",
+        )
+        valid.forEach { (raw, expected) ->
+            assertTrue(CloudflareDialModePreset.isValidDecoyDomain(raw), "should accept [$raw]")
+            assertEquals(expected, CloudflareDialModePreset.normalizeDecoyDomain(raw))
+        }
+        val invalid = listOf(
+            null, "", "   ", "localhost", "chatgpt", "https://chatgpt.com",
+            "chatgpt.com/path", "chatgpt.com:443", "user@chatgpt.com",
+            ".chatgpt.com", "chatgpt.com.", "chat..gpt.com", "chat gpt.com",
+            "-chatgpt.com", "chatgpt-.com", "chat_gpt.com", "1.2.3.4", "chatgpt.123",
+        )
+        invalid.forEach { raw ->
+            assertFalse(CloudflareDialModePreset.isValidDecoyDomain(raw), "should reject [$raw]")
+            assertNull(CloudflareDialModePreset.normalizeDecoyDomain(raw), "normalize should be null for [$raw]")
+        }
+        assertEquals("chatgpt.com", CloudflareDialModePreset.resolvedDecoyDomain(null))
+        assertEquals("chatgpt.com", CloudflareDialModePreset.resolvedDecoyDomain("nope"))
+        assertEquals("www.chess.com", CloudflareDialModePreset.resolvedDecoyDomain("  www.chess.com "))
+        assertEquals("Decoy222.auto.chatgpt.com", CloudflareDialModePreset.decoyDialMode(null))
+        assertEquals("Decoy222.auto.www.chess.com", CloudflareDialModePreset.decoyDialMode("www.chess.com"))
+        // The Decoy222.auto. prefix keeps its exact case whatever the domain's case.
+        assertEquals("Decoy222.auto.ChatGPT.COM", CloudflareDialModePreset.decoyDialMode("ChatGPT.COM"))
+    }
+
+    @Test
+    fun mode1UsesCustomIpv4AndDomainWhileKeepingTheOriginalSnapshot() {
+        val original = profile()
+        val applied = on(original, MODE_IPV4_DECOY, ipv4 = " 162.159.198.7 ", domain = " www.chess.com ")
+        assertEquals("162.159.198.7", applied.server)
+        assertEquals("Decoy222.auto.www.chess.com", applied.dialMode)
+        assertEquals("", applied.finalMask)
+        assertEquals("", applied.echConfigList)
+        assertEquals("chrome", applied.fingerPrint)
+        assertEquals("162.159.198.7", applied.cfDialModeIpv4)
+        assertEquals("www.chess.com", applied.cfDialModeDomain)
+        assertEquals(MODE_IPV4_DECOY, applied.cfDialModeMode)
+        assertEquals(fiveFields(original), applied.cfDialModeOriginal)
+
+        // Turning it off restores all five original fields byte-for-byte.
+        val restored = off(applied)
+        assertEquals(original, restored)
+        assertNull(restored.cfDialModeIpv4)
+        assertNull(restored.cfDialModeDomain)
+    }
+
+    @Test
+    fun changingMode1Ipv4AndDomainUpdatesTheAppliedProfileAndKeepsTheOriginalSnapshot() {
+        val original = profile()
+        val mode1 = on(original, MODE_IPV4_DECOY)
+        val changed = on(mode1, MODE_IPV4_DECOY, ipv4 = "104.16.1.1", domain = "chat.openai.com")
+        assertEquals("104.16.1.1", changed.server)
+        assertEquals("Decoy222.auto.chat.openai.com", changed.dialMode)
+        assertEquals("104.16.1.1", changed.cfDialModeIpv4)
+        assertEquals("chat.openai.com", changed.cfDialModeDomain)
+        // The snapshot captured OFF -> ON is never overwritten by an override change.
+        assertEquals(fiveFields(original), changed.cfDialModeOriginal)
+        assertEquals(original.dialMode, changed.cfDialModeOriginal!!.dialMode)
+        // Every change restarts from the original, so finalMask/ech/fingerprint stay the Mode 1 values.
+        assertEquals("", changed.finalMask)
+        assertEquals("", changed.echConfigList)
+        assertEquals("chrome", changed.fingerPrint)
+        assertEquals(original, off(changed))
+    }
+
+    @Test
+    fun invalidMode1Ipv4OrDomainFallsBackToTheDefaultsSafely() {
+        val original = profile()
+        val applied = on(original, MODE_IPV4_DECOY, ipv4 = "999.1.1.1", domain = "bad domain")
+        assertEquals("188.114.99.0", applied.server)
+        assertEquals("Decoy222.auto.chatgpt.com", applied.dialMode)
+        assertNull(applied.cfDialModeIpv4)
+        assertNull(applied.cfDialModeDomain)
+        assertEquals(fiveFields(original), applied.cfDialModeOriginal)
+        assertEquals(original, off(applied))
+
+        // A custom IPv4 with a custom domain, switched to Mode 2 and back with the same overrides,
+        // always starts from the original snapshot and ends with the same custom Mode 1 values.
+        val custom = on(original, MODE_IPV4_DECOY, ipv4 = "162.159.198.7", domain = "speedtest.net")
+        val mode2 = on(custom, MODE_IPV6_OOB, ipv6 = "2a06:98c1:3120::", ipv4 = "162.159.198.7", domain = "speedtest.net")
+        assertEquals("oob.0", mode2.dialMode)
+        assertEquals("2a06:98c1:3120::", mode2.server)
+        assertEquals(original.finalMask, mode2.finalMask)
+        assertEquals(fiveFields(original), mode2.cfDialModeOriginal)
+        val back = on(mode2, MODE_IPV4_DECOY, ipv4 = "162.159.198.7", domain = "speedtest.net")
+        assertEquals("162.159.198.7", back.server)
+        assertEquals("Decoy222.auto.speedtest.net", back.dialMode)
+        assertEquals(fiveFields(original), back.cfDialModeOriginal)
+        assertEquals(original, off(back))
+    }
+
+    @Test
+    fun subscriptionPresetAppliesItsCustomMode1Ipv4AndDomainAndRefreshUsesThemLater() {
+        val original = profile(EConfigType.VLESS, remarks = "sub-node")
+        val outcome = CloudflareDialModePreset.applyToSubscriptionProfiles(
+            mapOf("g" to original),
+            enabled = true,
+            mode = MODE_IPV4_DECOY,
+            ipv4 = "162.159.198.7",
+            domain = "www.chess.com",
+        )
+        val applied = outcome.profiles.getValue("g")
+        assertEquals("162.159.198.7", applied.server)
+        assertEquals("Decoy222.auto.www.chess.com", applied.dialMode)
+        assertEquals("162.159.198.7", applied.cfDialModeIpv4)
+        assertEquals("www.chess.com", applied.cfDialModeDomain)
+        assertEquals(SOURCE_SUBSCRIPTION, applied.cfDialModeSource)
+        assertEquals(fiveFields(original), applied.cfDialModeOriginal)
+
+        // A subscription refresh saves the fresh values as the new snapshot and re-applies the
+        // subscription's own custom IPv4/domain on top of them.
+        val fresh = profile(EConfigType.VLESS, server = "fresh.example.com", remarks = "sub-node")
+        val sub = SubscriptionItem(
+            remarks = "sub",
+            cfDialModeEnabled = true,
+            cfDialModeMode = MODE_IPV4_DECOY,
+            cfDialModeIpv4 = "162.159.198.7",
+            cfDialModeDomain = "www.chess.com",
+        )
+        val refreshed = CloudflareDialModePreset.refreshProfiles(
+            profiles = mapOf("g" to applied),
+            fresh = mapOf("g" to fresh),
+            subscription = sub,
+        ).getValue("g")
+        assertEquals("162.159.198.7", refreshed.server)
+        assertEquals("Decoy222.auto.www.chess.com", refreshed.dialMode)
+        assertEquals(fiveFields(fresh), refreshed.cfDialModeOriginal)
+
+        // Turning it off restores the fresh originals and clears the stored overrides.
+        val restored = CloudflareDialModePreset.applyToSubscriptionProfiles(
+            mapOf("g" to refreshed), enabled = false,
+        ).profiles.getValue("g")
+        assertEquals(fiveFields(fresh), fiveFields(restored))
+        assertNull(restored.cfDialModeIpv4)
+        assertNull(restored.cfDialModeDomain)
+    }
+
+    @Test
+    fun refreshKeepsAPerConfigCustomMode1Ipv4AndDomainWithTheFreshSnapshot() {
+        val oldFetch = profile(server = "old.example.com")
+        val freshFetch = profile(server = "new.example.com").copy(finalMask = "NEW_MASK", fingerPrint = "safari")
+        val current = on(
+            oldFetch,
+            MODE_IPV4_DECOY,
+            source = SOURCE_PROFILE,
+            ipv4 = "104.16.1.1",
+            domain = "chat.openai.com",
+        )
+        val sub = SubscriptionItem(
+            remarks = "sub",
+            cfDialModeEnabled = true,
+            cfDialModeMode = MODE_IPV4_DECOY,
+            cfDialModeIpv4 = "162.159.198.7",
+            cfDialModeDomain = "www.chess.com",
+        )
+        val refreshed = CloudflareDialModePreset.refreshProfiles(
+            profiles = mapOf("g" to current),
+            fresh = mapOf("g" to freshFetch),
+            subscription = sub,
+        ).getValue("g")
+        assertEquals(SOURCE_PROFILE, refreshed.cfDialModeSource)
+        assertEquals("104.16.1.1", refreshed.server)
+        assertEquals("Decoy222.auto.chat.openai.com", refreshed.dialMode)
+        assertEquals("104.16.1.1", refreshed.cfDialModeIpv4)
+        assertEquals("chat.openai.com", refreshed.cfDialModeDomain)
+        assertEquals(fiveFields(freshFetch), refreshed.cfDialModeOriginal)
+        assertEquals(fiveFields(freshFetch), fiveFields(off(refreshed)))
     }
 }

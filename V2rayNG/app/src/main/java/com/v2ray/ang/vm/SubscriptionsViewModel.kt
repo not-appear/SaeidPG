@@ -178,10 +178,17 @@ class SubscriptionsViewModel(
      * re-applies it to the subscription's eligible profiles, off the main thread. The shown subscription follows at
      * once and the outcome is published in [cloudflareResult].
      */
-    fun setCloudflareDialMode(subId: String, enabled: Boolean, mode: String, ipv6: String?) {
+    fun setCloudflareDialMode(
+        subId: String,
+        enabled: Boolean,
+        mode: String,
+        ipv6: String?,
+        ipv4: String? = null,
+        domain: String? = null,
+    ) {
         viewModelScope.launch {
             val summary = withContext(Dispatchers.IO) {
-                CloudflareDialModeStore.setSubscription(subId, enabled, mode, ipv6)
+                CloudflareDialModeStore.setSubscription(subId, enabled, mode, ipv6, ipv4, domain)
             }
             if (summary.ok) {
                 SettingsChangeManager.makeSetupGroupTab()
@@ -193,6 +200,8 @@ class SubscriptionsViewModel(
                             cfDialModeEnabled = enabled,
                             cfDialModeMode = CloudflareDialModePreset.normalizedMode(mode),
                             cfDialModeIpv6 = CloudflareDialModePreset.normalizeIpv6(ipv6),
+                            cfDialModeIpv4 = CloudflareDialModePreset.normalizeIpv4(ipv4),
+                            cfDialModeDomain = CloudflareDialModePreset.normalizeDecoyDomain(domain),
                         )
                     )
                     _subsFlow.value = subscriptions.toList()

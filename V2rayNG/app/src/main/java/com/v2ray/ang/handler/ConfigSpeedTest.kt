@@ -12,6 +12,8 @@ import com.google.gson.JsonElement
 import com.google.gson.JsonObject
 import com.google.gson.JsonParser
 import com.v2ray.ang.AppConfig
+import com.v2ray.ang.core.AetherCore
+import com.v2ray.ang.core.AetherDelayTester
 import com.v2ray.ang.core.CoreConfigManager
 import com.v2ray.ang.core.CoreNativeManager
 import com.v2ray.ang.dto.entities.ProfileItem
@@ -24,13 +26,8 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
-import java.io.IOException
-import java.net.HttpURLConnection
-import java.net.InetSocketAddress
-import java.net.Proxy
-import java.net.URL
 import java.util.UUID
-import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 import kotlin.math.ln
@@ -64,9 +61,13 @@ import kotlin.random.Random
  * Payloads are small and adaptive: a phase stops early once its rate
  * is stable, so a typical config costs a few MB and a few seconds.
  *
- * Aether configs (which need their own core running beside Xray) and
- * policy-group configs (a balancer, no single main outbound) are refused
- * with a plain message instead of a wrong number.
+ * Aether configs (which run their own core beside Xray) are measured through that
+ * core's loopback SOCKS5 listener instead: the live session's when it runs the same
+ * core, or a temporary core started for the test and stopped again when it returns
+ * (see [AetherDelayTester.access] and [SocksTunnel]). Policy-group configs (a
+ * balancer, no single main outbound) are refused with a plain message instead of a
+ * wrong number, and an Aether config that cannot get its core (another Aether profile
+ * is connected, or the live one is still connecting) gets an honest error line.
  *
  * Results are kept as a JSON array in settings storage under
  * [AppConfig.PREF_SPEED_TEST_HISTORY], newest first, capped at
@@ -651,8 +652,10 @@ object ConfigSpeedTest {
 class SpeedTestRunner(private val context: Context) {
 
     private val cancelled = AtomicBoolean(false)
-    private val activeConnections: MutableSet<HttpURLConnection> =
-        ConcurrentHashMap.newKeySet()
+
+    /** SaeidPG 2.4.9-Spg5: the tunnel of the config under test (Xray HTTP proxy or Aether SOCKS5). */
+    @Volatile
+    private var activeTunnel: SpeedTunnel? = null
 
     /** SaeidPG: why the last transfer request failed, for the entry's error line. */
     @Volatile
@@ -662,7 +665,7 @@ class SpeedTestRunner(private val context: Context) {
 
     fun cancel() {
         cancelled.set(true)
-        activeConnections.forEach { runCatching { it.disconnect() } }
+        activeTunnel?.let { tunnel -> runCatching { tunnel.close() } }
     }
 
     /**
@@ -697,8 +700,12 @@ class SpeedTestRunner(private val context: Context) {
                     ?: "Could not build this config for testing"
             )
         }
-        if (configResult.aetherCore != null) {
-            return base.copy(error = "Speed test is not supported for Aether configs yet")
+        val aetherCore = configResult.aetherCore
+        if (aetherCore != null) {
+            // SaeidPG 2.4.9-Spg5: an Aether config is measured through its Aether core's loopback
+            // SOCKS5 listener — the live session's when it runs this same core, or a temporary
+            // core started for this test and stopped again when the probe returns.
+            return measureAether(guid, aetherCore, configResult.content, base, onProgress)
         }
         val exitConfig = ConfigSpeedTest.exitConfiguration(configResult.content)
             ?: return base.copy(
@@ -722,12 +729,14 @@ class SpeedTestRunner(private val context: Context) {
                 return base.copy(error = "Could not start the test tunnel: ${retry.message ?: retry.javaClass.simpleName}")
             }
         }
+        val tunnel = HttpProxyTunnel(port)
+        activeTunnel = tunnel
         try {
             // A dead tunnel must not hang the batch: ping/meta time out on
             // their own, the phases are deadline-bound, and this watchdog
             // caps the whole config whatever a socket does.
             val measured = withTimeoutOrNull(CONFIG_TIMEOUT_MS) {
-                measureThrough(port, base, onProgress)
+                measureThrough(tunnel, base, onProgress)
             }
             if (measured != null) return measured
             cancelConnections()
@@ -736,29 +745,79 @@ class SpeedTestRunner(private val context: Context) {
             cancelConnections()
             throw e
         } finally {
+            activeTunnel = null
             // SaeidPG: NonCancellable is the whole point — in a cancelled
             // coroutine a plain withContext throws before running, so the
             // exit stayed open and every later test failed with "the
             // exit is open for another core".
             withContext(kotlinx.coroutines.NonCancellable + Dispatchers.IO) {
+                runCatching { tunnel.close() }
                 CoreNativeManager.closeExit()
             }
         }
     }
 
-    private fun cancelConnections() {
-        activeConnections.forEach { runCatching { it.disconnect() } }
-    }
-
-    private suspend fun measureThrough(
-        port: Int,
+    /**
+     * SaeidPG 2.4.9-Spg5: measures an Aether config through the SOCKS5 listener of its Aether core.
+     * [AetherDelayTester.access] decides the route: the live session when it runs this same core
+     * (nothing is started or stopped), or a temporary core on the Aether listen port that
+     * [com.v2ray.ang.core.AetherCoreManager] ends cleanly once the probe returns. Beside a live
+     * session of another profile, or while the live session is still connecting, the test is
+     * refused honestly instead of reporting a wrong number.
+     */
+    private suspend fun measureAether(
+        guid: String,
+        core: AetherCore,
+        configuration: String,
         base: ConfigSpeedTest.Entry,
         onProgress: (ConfigSpeedTest.Progress) -> Unit,
     ): ConfigSpeedTest.Entry {
-        val proxy = Proxy(Proxy.Type.HTTP, InetSocketAddress("127.0.0.1", port))
+        val access = try {
+            AetherDelayTester.access(
+                context = context,
+                guid = guid,
+                core = core,
+                configuration = configuration,
+                startBudgetMs = AETHER_TUNNEL_START_TIMEOUT_MS,
+                probeBudgetMs = CONFIG_TIMEOUT_MS,
+                resetProbeDeadlineAfterStart = true,
+            ) { port, deadline ->
+                val tunnel = SocksTunnel(port)
+                activeTunnel = tunnel
+                try {
+                    val remainingMs = TimeUnit.NANOSECONDS.toMillis(deadline - System.nanoTime())
+                        .coerceAtLeast(1L)
+                    withTimeoutOrNull(remainingMs) {
+                        measureThrough(tunnel, base, onProgress)
+                    } ?: base.copy(error = if (cancelled.get()) STOPPED else "Timed out")
+                } finally {
+                    activeTunnel = null
+                    runCatching { tunnel.close() }
+                }
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            LogUtil.w(AppConfig.TAG, "SpeedTest: Aether test failed for guid=$guid", e)
+            return base.copy(
+                error = "Aether speed test failed: ${e.message ?: e.javaClass.simpleName}"
+            )
+        }
+        AetherSpeedTest.errorFor(access)?.let { return base.copy(error = it) }
+        return (access as AetherDelayTester.CoreAccess.Through).value
+    }
 
+    private fun cancelConnections() {
+        activeTunnel?.let { tunnel -> runCatching { tunnel.close() } }
+    }
+
+    private suspend fun measureThrough(
+        tunnel: SpeedTunnel,
+        base: ConfigSpeedTest.Entry,
+        onProgress: (ConfigSpeedTest.Progress) -> Unit,
+    ): ConfigSpeedTest.Entry {
         onProgress(ConfigSpeedTest.Progress(ConfigSpeedTest.Phase.PING, null, null))
-        val exitInfo = fetchExitInfo(proxy)
+        val exitInfo = fetchExitInfo(tunnel)
         // The first provider whose ping answers measures this config.
         // Cloudflare refuses some exits outright (403), so a refused
         // ping there says nothing about the tunnel — try the next
@@ -773,7 +832,7 @@ class SpeedTestRunner(private val context: Context) {
             repeat(4) { attempt ->
                 if (cancelled.get()) return base.copy(error = STOPPED)
                 val started = System.nanoTime()
-                val ok = runCatching { fetchText(proxy, candidate.pingUrl) }.isSuccess
+                val ok = runCatching { tunnel.getText(candidate.pingUrl) }.isSuccess
                 if (ok && attempt > 0) {
                     pingSamples += (System.nanoTime() - started) / 1_000_000
                 }
@@ -804,7 +863,7 @@ class SpeedTestRunner(private val context: Context) {
             ping = chosenPing,
             onProgress = onProgress,
         ) { counter, deadline ->
-            downloadStreams(proxy, chosenProvider, counter, deadline)
+            downloadStreams(tunnel, chosenProvider, counter, deadline)
         }
         if (cancelled.get()) return stoppedEntry(base, exitInfo, chosenPing, download, null)
         // SaeidPG: a provider that answered ping but moves no bytes (some
@@ -820,7 +879,7 @@ class SpeedTestRunner(private val context: Context) {
                 ping = chosenPing,
                 onProgress = onProgress,
             ) { counter, deadline ->
-                downloadStreams(proxy, fallback, counter, deadline)
+                downloadStreams(tunnel, fallback, counter, deadline)
             }
         }
         if (cancelled.get()) return stoppedEntry(base, exitInfo, chosenPing, download, null)
@@ -832,7 +891,7 @@ class SpeedTestRunner(private val context: Context) {
             ping = chosenPing,
             onProgress = onProgress,
         ) { counter, deadline ->
-            uploadStreams(proxy, chosenProvider, counter, deadline)
+            uploadStreams(tunnel, chosenProvider, counter, deadline)
         }
         for (fallback in PROVIDERS) {
             if (upload.bytes > 0 || cancelled.get() || fallback === chosenProvider) continue
@@ -844,7 +903,7 @@ class SpeedTestRunner(private val context: Context) {
                 ping = chosenPing,
                 onProgress = onProgress,
             ) { counter, deadline ->
-                uploadStreams(proxy, fallback, counter, deadline)
+                uploadStreams(tunnel, fallback, counter, deadline)
             }
         }
         if (cancelled.get()) return stoppedEntry(base, exitInfo, chosenPing, download, upload)
@@ -941,7 +1000,7 @@ class SpeedTestRunner(private val context: Context) {
     }
 
     private suspend fun downloadStreams(
-        proxy: Proxy,
+        tunnel: SpeedTunnel,
         provider: Provider,
         counter: AtomicLong,
         deadline: Long,
@@ -950,26 +1009,15 @@ class SpeedTestRunner(private val context: Context) {
             (0 until DOWNLOAD_STREAMS).map { stream ->
                 async(Dispatchers.IO) {
                     runCatching {
-                        val connection = open(proxy, provider.downloadUrl(stream))
-                        try {
-                            if (connection.responseCode != HttpURLConnection.HTTP_OK) {
-                                lastTransferError = "HTTP ${connection.responseCode}"
-                                throw IOException("HTTP ${connection.responseCode}")
-                            }
-                            connection.inputStream.use { input ->
-                                val buffer = ByteArray(BUFFER_BYTES)
-                                while (!cancelled.get() &&
-                                    System.currentTimeMillis() < deadline &&
-                                    counter.get() < ConfigSpeedTest.DOWNLOAD_MAX_BYTES
-                                ) {
-                                    val read = input.read(buffer)
-                                    if (read < 0) break
-                                    counter.addAndGet(read.toLong())
-                                }
-                            }
-                        } finally {
-                            close(connection)
-                        }
+                        tunnel.download(
+                            url = provider.downloadUrl(stream),
+                            counter = counter,
+                            maxBytes = ConfigSpeedTest.DOWNLOAD_MAX_BYTES,
+                            deadline = deadline,
+                            isCancelled = { cancelled.get() },
+                        )
+                    }.onFailure { error ->
+                        lastTransferError = error.message ?: error.javaClass.simpleName
                     }
                 }
             }.awaitAll()
@@ -988,7 +1036,7 @@ class SpeedTestRunner(private val context: Context) {
      * slow uplink still moves countable bytes early.
      */
     private suspend fun uploadStreams(
-        proxy: Proxy,
+        tunnel: SpeedTunnel,
         provider: Provider,
         counter: AtomicLong,
         deadline: Long,
@@ -1010,50 +1058,25 @@ class SpeedTestRunner(private val context: Context) {
                                 .coerceAtLeast(1).toInt()
                         )
                         val started = System.nanoTime()
-                        var written = 0
-                        val connection = open(proxy, provider.uploadUrl(stream))
+                        val before = counter.get()
                         val ok = runCatching {
-                            connection.requestMethod = "POST"
-                            connection.doOutput = true
-                            connection.setRequestProperty(
-                                "Content-Type", "application/octet-stream"
+                            tunnel.upload(
+                                url = provider.uploadUrl(stream),
+                                body = body,
+                                size = size,
+                                counter = counter,
+                                deadline = deadline,
+                                isCancelled = { cancelled.get() },
                             )
-                            connection.setFixedLengthStreamingMode(size)
-                            connection.outputStream.use { output ->
-                                while (written < size && !cancelled.get() &&
-                                    System.currentTimeMillis() < deadline
-                                ) {
-                                    val slice = minOf(UPLOAD_SLICE_BYTES, size - written)
-                                    output.write(body, written, slice)
-                                    output.flush()
-                                    written += slice
-                                    counter.addAndGet(slice.toLong())
-                                }
-                            }
-                            if (connection.responseCode != HttpURLConnection.HTTP_OK) {
-                                lastTransferError = "HTTP ${connection.responseCode}"
-                                throw IOException("HTTP ${connection.responseCode}")
-                            }
-                            connection.inputStream.use { it.readBytes() }
                         }.onFailure { error ->
-                            if (error !is IOException ||
-                                lastTransferError?.startsWith("HTTP") != true
-                            ) {
-                                lastTransferError =
-                                    error.message ?: error.javaClass.simpleName
-                            }
+                            lastTransferError = error.message ?: error.javaClass.simpleName
                             LogUtil.w(
                                 AppConfig.TAG,
                                 "SpeedTest: upload request via ${provider.name} failed " +
-                                    "after $written of $size bytes",
+                                    "after ${counter.get() - before} of $size bytes",
                                 error,
                             )
                         }.isSuccess
-                        // Keep a good connection pooled for the next request
-                        // (keep-alive through the tunnel); only a failed one
-                        // is disconnected.
-                        activeConnections -= connection
-                        if (!ok) runCatching { connection.disconnect() }
                         if (ok) {
                             consecutiveFailures = 0
                             // Aim for about 0.35 s per request, so the
@@ -1079,56 +1102,18 @@ class SpeedTestRunner(private val context: Context) {
     }
 
     /** Exit IP/ISP/country through the tunnel; null when every source fails. */
-    private fun fetchExitInfo(proxy: Proxy): ConfigSpeedTest.ExitInfo? {
-        runCatching { fetchText(proxy, "$SPEED_HOST/meta") }.getOrNull()
+    private fun fetchExitInfo(tunnel: SpeedTunnel): ConfigSpeedTest.ExitInfo? {
+        runCatching { tunnel.getText("$SPEED_HOST/meta") }.getOrNull()
             ?.let { ConfigSpeedTest.parseExitInfo(it) }
             ?.takeIf { it.ip != null && it.isp != null }
             ?.let { return it }
         val ipApiUrl = MmkvManager.decodeSettingsString(AppConfig.PREF_IP_API_URL)
             .takeIf { !it.isNullOrBlank() } ?: AppConfig.IP_API_URL
-        runCatching { fetchText(proxy, ipApiUrl) }.getOrNull()
+        runCatching { tunnel.getText(ipApiUrl) }.getOrNull()
             ?.let { ConfigSpeedTest.parseExitInfo(it) }
             ?.let { return it }
-        return runCatching { fetchText(proxy, "$SPEED_HOST/cdn-cgi/trace") }.getOrNull()
+        return runCatching { tunnel.getText("$SPEED_HOST/cdn-cgi/trace") }.getOrNull()
             ?.let { ConfigSpeedTest.parseTrace(it) }
-    }
-
-    private fun fetchText(proxy: Proxy, url: String): String {
-        val connection = open(proxy, url)
-        try {
-            if (connection.responseCode != HttpURLConnection.HTTP_OK) {
-                throw IOException("HTTP ${connection.responseCode}")
-            }
-            return connection.inputStream.use { input ->
-                input.readBytes().toString(Charsets.UTF_8)
-            }
-        } finally {
-            close(connection)
-        }
-    }
-
-    private fun open(proxy: Proxy, url: String): HttpURLConnection {
-        val connection = URL(url).openConnection(proxy) as HttpURLConnection
-        connection.connectTimeout = CONNECT_TIMEOUT_MS
-        connection.readTimeout = READ_TIMEOUT_MS
-        connection.useCaches = false
-        // Browser agent + Cloudflare referer: Cloudflare's speed test
-        // refuses non-browser agents (403) even from exits it serves
-        // to a browser, which read as a dead tunnel.
-        connection.setRequestProperty("User-Agent", BROWSER_USER_AGENT)
-        if (url.contains("speed.cloudflare.com")) {
-            connection.setRequestProperty("Referer", "https://speed.cloudflare.com/")
-            connection.setRequestProperty("Origin", "https://speed.cloudflare.com")
-        }
-        // Identity, so a compressed answer can never inflate the rate.
-        connection.setRequestProperty("Accept-Encoding", "identity")
-        activeConnections += connection
-        return connection
-    }
-
-    private fun close(connection: HttpURLConnection) {
-        activeConnections -= connection
-        runCatching { connection.disconnect() }
     }
 
     private fun baseEntry(guid: String, profile: ProfileItem?): ConfigSpeedTest.Entry {
@@ -1255,9 +1240,6 @@ class SpeedTestRunner(private val context: Context) {
     companion object {
         const val STOPPED = "Stopped"
         private const val SPEED_HOST = "https://speed.cloudflare.com"
-        private const val BROWSER_USER_AGENT =
-            "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 (KHTML, like Gecko) " +
-                "Chrome/131.0 Mobile Safari/537.36"
 
         /**
          * Cloudflare first (anycast, nearest server), then two public
@@ -1295,18 +1277,17 @@ class SpeedTestRunner(private val context: Context) {
         )
         private const val DOWNLOAD_STREAMS = 3
         private const val UPLOAD_STREAMS = 2
-        private const val BUFFER_BYTES = 64 * 1024
         private const val FIRST_UPLOAD_CHUNK = 32 * 1024
         private const val MIN_UPLOAD_CHUNK = 16 * 1024
         private const val MAX_UPLOAD_CHUNK = 1024 * 1024
-        private const val UPLOAD_SLICE_BYTES = 16 * 1024
         private const val MAX_UPLOAD_FAILURES = 4
         private const val UPLOAD_RETRY_DELAY_MS = 250L
         private const val PHASE_GRACE_MS = 700L
         private const val SAMPLE_INTERVAL_MS = 150L
-        private const val CONNECT_TIMEOUT_MS = 6_000
-        private const val READ_TIMEOUT_MS = 6_000
         private const val CONFIG_TIMEOUT_MS = 75_000L
+
+        /** SaeidPG 2.4.9-Spg5: how long a temporary Aether core may take to bring its listener up. */
+        private const val AETHER_TUNNEL_START_TIMEOUT_MS = 45_000L
 
         /** Bytes as a short human size, for the estimate and entry lines. */
         fun formatBytes(bytes: Long): String = when {

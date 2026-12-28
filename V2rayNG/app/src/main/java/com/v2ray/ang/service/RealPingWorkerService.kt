@@ -63,10 +63,15 @@ class RealPingWorkerService(
 
     private val runningCount = AtomicInteger(0)
     private val totalCount = AtomicInteger(0)
+    private val finishedCount = AtomicInteger(0)
 
     fun start() {
+        totalCount.set(guids.size)
+        if (guids.isNotEmpty()) {
+            // SaeidPG 2.4.9-Spg5: the strip above the connection bar shows done / total right away.
+            onEvent(RealPingEvent.Progress("0 / ${guids.size}"))
+        }
         val jobs = guids.map { guid ->
-            totalCount.incrementAndGet()
             scope.launch {
                 runningCount.incrementAndGet()
                 try {
@@ -77,10 +82,11 @@ class RealPingWorkerService(
                 } catch (_: Throwable) {
                     // ignore
                 } finally {
-                    val count = totalCount.decrementAndGet()
-                    val left = runningCount.decrementAndGet()
+                    val finished = finishedCount.incrementAndGet()
+                    val total = totalCount.get()
+                    runningCount.decrementAndGet()
                     if (scope.isActive) {
-                        onEvent(RealPingEvent.Progress("$left / $count"))
+                        onEvent(RealPingEvent.Progress("$finished / $total"))
                     }
                 }
             }

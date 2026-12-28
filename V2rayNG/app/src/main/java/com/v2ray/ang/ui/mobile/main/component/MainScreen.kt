@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
@@ -111,7 +112,6 @@ fun MainScreen(
     var showRemoveConfirm by rememberSaveable(stateSaver = ServerDeleteTarget.Saver) {
         mutableStateOf<ServerDeleteTarget?>(null)
     }
-    var showDonate by rememberSaveable { mutableStateOf(false) }
 
     var shareTarget by remember { mutableStateOf<Triple<String, ProfileItem, Boolean>?>(null) }
     val removeServer: (String, String) -> Unit = { guid, profileName ->
@@ -166,11 +166,7 @@ fun MainScreen(
         onConfirmRemove = { guid -> showRemoveConfirm = null; onAction(MainAction.RemoveServer(guid)) },
         showUpdateAllConfirm = showUpdateAllConfirm,
         onDismissUpdateAll = { showUpdateAllConfirm = false },
-        onConfirmUpdateAll = { showUpdateAllConfirm = false; onAction(MainAction.UpdateSubscriptions) },
-        showDonate = showDonate,
-        onDismissDonate = { showDonate = false },
-        onCopyDonationAddress = { address -> onAction(MainAction.CopyDonationAddress(address)) },
-        onOpenAuthorTelegram = { onAction(MainAction.OpenAuthorTelegram) }
+        onConfirmUpdateAll = { showUpdateAllConfirm = false; onAction(MainAction.UpdateSubscriptions) }
     )
 
     if (shareTarget != null) {
@@ -194,11 +190,13 @@ fun MainScreen(
             initialEnabled = target.profile.cfDialModeEnabled == true,
             initialMode = target.profile.cfDialModeMode,
             initialIpv6 = target.profile.cfDialModeIpv6,
+            initialIpv4 = target.profile.cfDialModeIpv4,
+            initialDomain = target.profile.cfDialModeDomain,
             eligible = CloudflareDialModePreset.isEligible(target.profile),
             switchTitle = stringResource(R.string.cloudflare_profile_switch_title),
             switchSummary = stringResource(R.string.cloudflare_profile_switch_summary),
-            onApply = { enabled, mode, ipv6 ->
-                onAction(MainAction.SetCloudflareDialMode(target.guid, enabled, mode, ipv6))
+            onApply = { enabled, mode, ipv6, ipv4, domain ->
+                onAction(MainAction.SetCloudflareDialMode(target.guid, enabled, mode, ipv6, ipv4, domain))
             },
             onDismiss = { onAction(MainAction.DismissCloudflareDialog) },
         )
@@ -263,7 +261,6 @@ fun MainScreen(
                     },
                     onSearchToggle = { show: Boolean -> showSearch = show },
                     onMenuClick = { scope.launch { drawerState.open() } },
-                    onDonateClick = { showDonate = true },
                     isFavoritesActive = uiState.selectedGroupId == AppConfig.FAVORITES_GROUP_ID,
                     favoriteCount = uiState.favoriteGuids.size,
                     onFavoritesClick = { onAction(MainAction.ToggleFavoritesView) },
@@ -368,29 +365,34 @@ fun MainScreen(
                         }
                     }
                 }
-                MainBottomBar(
-                    displayText = displayText,
-                    isRunning = isRunning,
-                    isDarkTheme = isDarkTheme,
-                    onAction = onAction,
-                    connectionState = connectionBarState(isRunning, uiState.status),
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .onSizeChanged { bottomBarHeightPx = it.height }
-                )
             }
         }
-        // SaeidPG: visible stop button while a delay test runs;
-        // partial results are kept, see MainViewModel.cancelAllPing.
-        if (uiState.isTesting) {
-            Button(
-                onClick = { onAction(MainAction.StopTest) },
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(bottom = 96.dp)
-            ) {
-                Text(stringResource(R.string.action_stop_test))
+        // SaeidPG 2.4.9-Spg5: while a delay test runs, the testing progress strip sits directly above the
+        // connection bar in the same bottom column (the old floating pill overlapped the bar's top edge and
+        // the test report). Partial results are kept, see MainViewModel.cancelAllPing.
+        val testingState = remember(uiState.isTesting, uiState.status) {
+            testingStripState(uiState.isTesting, uiState.status)
+        }
+        Column(
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .onSizeChanged { bottomBarHeightPx = it.height },
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            if (testingState.visible) {
+                TestingProgressStrip(
+                    state = testingState,
+                    onStop = { onAction(MainAction.StopTest) },
+                )
             }
+            MainBottomBar(
+                displayText = displayText,
+                isRunning = isRunning,
+                isDarkTheme = isDarkTheme,
+                onAction = onAction,
+                connectionState = connectionBarState(isRunning, uiState.status),
+            )
         }
         }
     }
