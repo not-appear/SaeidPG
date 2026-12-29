@@ -5,6 +5,7 @@ import com.v2ray.ang.dto.entities.ProfileItem
 import com.v2ray.ang.enums.AetherProtocol
 import com.v2ray.ang.enums.EConfigType
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Test
 import com.v2ray.ang.ui.mobile.main.component.aetherProtocolLabels
 import com.v2ray.ang.ui.mobile.main.component.serverProtocolDescription
@@ -32,6 +33,44 @@ class MainServerRowModelsTest {
         assertEquals("AETHER / WARP-in-WARP → TOR", description(aether { aetherCommand = "aether --gool-classic --tor" }))
         assertEquals("AETHER / WARP-in-WARP", description(aether { aetherProtocol = "gool" }))
         assertEquals("AETHER / WireGuard over MASQUE", description(aether { aetherProtocol = "wg-over-masque" }))
+    }
+
+    @Test
+    fun aPsiphonCarrierNamesItsExitRegionOnlyWhenOneIsSet() {
+        // SaeidPG 2.4.9-Spg9: the upper-case two-letter exit country in parentheses after PSIPHON.
+        assertEquals(
+            "AETHER / MASQUE → PSIPHON (US)",
+            description(aether { aetherProtocol = "masque"; aetherPsiphon = "chain"; aetherPsiphonRegion = "us" })
+        )
+        assertEquals(
+            "AETHER / PSIPHON (DE)",
+            description(aether { aetherProtocol = "wg"; aetherPsiphon = "only"; aetherPsiphonRegion = "de" })
+        )
+        assertEquals(
+            "AETHER / WireGuard → PSIPHON (IR)",
+            description(aether { aetherProtocol = "wg"; aetherPsiphon = "chain"; aetherPsiphonRegion = " ir " })
+        )
+        // Any country / blank: keep just PSIPHON, never "()".
+        for (blank in listOf(null, "", "  ")) {
+            val text = description(aether { aetherProtocol = "masque"; aetherPsiphon = "chain"; aetherPsiphonRegion = blank })
+            assertEquals("AETHER / MASQUE → PSIPHON", text)
+            assertFalse(text.contains("("), text)
+        }
+        // A regular config with Chain through Psiphon ON shows the carrier after its transport.
+        val chained = ProfileItem.create(EConfigType.VLESS).apply {
+            network = "ws"; security = "tls"; psiphonChainEnabled = true; psiphonChainRegion = "de"
+        }
+        assertEquals("VLESS / ws / tls → PSIPHON (DE)", description(chained))
+        val chainedBlank = ProfileItem.create(EConfigType.VLESS).apply {
+            network = "ws"; security = "tls"; psiphonChainEnabled = true; psiphonChainRegion = ""
+        }
+        assertEquals("VLESS / ws / tls → PSIPHON", description(chainedBlank))
+        assertFalse(description(chainedBlank).contains("("))
+        // Chain through Psiphon OFF: unchanged description.
+        val off = ProfileItem.create(EConfigType.VLESS).apply { network = "ws"; security = "tls" }
+        assertEquals("VLESS / ws / tls", description(off))
+        // A complex type keeps its plain name.
+        assertEquals("CUSTOM", description(ProfileItem.create(EConfigType.CUSTOM).apply { psiphonChainEnabled = true; psiphonChainRegion = "de" }))
     }
 
     @Test

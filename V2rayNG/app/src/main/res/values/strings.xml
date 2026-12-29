@@ -572,7 +572,7 @@
     <string name="psiphon_chain_mode_auto">Automatic</string>
     <string name="psiphon_chain_mode_cdn">CDN fronting only</string>
     <string name="psiphon_chain_mode_direct">Direct only</string>
-    <string name="psiphon_chain_region_label">Exit country (2 letters)</string>
+    <string name="psiphon_chain_region_label">Exit country</string>
     <string name="psiphon_chain_region_any">Any country</string>
     <string name="psiphon_chain_region_invalid">Use a 2-letter country code, or leave blank for Any country</string>
     <string name="psiphon_chain_bundled_title">Use bundled server list</string>
@@ -583,9 +583,12 @@
     <string name="psiphon_chain_clear_failed">Psiphon data could not be cleared</string>
     <string name="psiphon_chain_clear_blocked">Disconnect the tunnel before clearing Psiphon data; the running connection uses it</string>
     <string name="psiphon_chain_failed">Psiphon chain could not start; check that the bundled Psiphon client is available</string>
+    <string name="psiphon_chain_failed_detail">Psiphon chain could not start: %1$s</string>
+    <string name="core_failed_to_start">Xray core failed to start</string>
+    <string name="start_failure_detail">Could not start: %1$s</string>
     <string name="psiphon_chain_no_outbound">This config has no proxy outbound that can be chained through Psiphon</string>
     <string name="title_category_color">Category colour</string>
-    <string name="category_color_hint">Each category carries its own thin rounded pill border on the top tab bar. Pick a colour for this category:</string>
+    <string name="category_color_hint">Each category\'s subscriptions sit in one shared coloured band on the top tab bar. Pick a colour for this category:</string>
     <string name="action_delete_category">Delete category</string>
     <string name="category_uncategorized">Uncategorized</string>
     <string name="category_none">No category</string>

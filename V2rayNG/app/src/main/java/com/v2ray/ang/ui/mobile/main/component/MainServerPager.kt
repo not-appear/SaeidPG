@@ -54,6 +54,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
 import com.v2ray.ang.core.AetherCore
+import com.v2ray.ang.core.PsiphonChain
 import com.v2ray.ang.dto.LocateTarget
 import com.v2ray.ang.dto.entities.ProfileItem
 import com.v2ray.ang.dto.entities.ServersCache
@@ -159,7 +160,12 @@ internal fun serverProtocolDescription(
     val parts = mutableListOf(profile.configType.name)
     if (profile.configType == EConfigType.AETHER) {
         // The tunnel from the outside in, so a profile that runs Psiphon or Tor alone is not named after a WARP protocol it never opens.
-        parts.add(AetherCore.of(profile).path(aetherProtocolLabel).joinToString(" → "))
+        // SaeidPG 2.4.9-Spg9: a PSIPHON carrier names its exit country when one is set: "PSIPHON (DE)".
+        parts.add(
+            AetherCore.of(profile).path(aetherProtocolLabel).joinToString(" → ") { part ->
+                if (part == "PSIPHON") PsiphonChain.withRegionLabel(part, profile.aetherPsiphonRegion) else part
+            }
+        )
     }
     profile.network?.let { network ->
         if (network.isNotBlank() && !network.equals("tcp", ignoreCase = true)) {
@@ -177,7 +183,14 @@ internal fun serverProtocolDescription(
             )
         }
     }
-    return parts.joinToString(" / ")
+    val base = parts.joinToString(" / ")
+    // SaeidPG 2.4.9-Spg9: a regular config with Chain through Psiphon on shows the carrier after
+    // its transport, with the exit country when one is chosen: "VLESS / ws / tls → PSIPHON (DE)".
+    return if (profile.configType != EConfigType.AETHER && PsiphonChain.isActive(profile)) {
+        "$base → ${PsiphonChain.withRegionLabel("PSIPHON", profile.psiphonChainRegion)}"
+    } else {
+        base
+    }
 }
 
 /**

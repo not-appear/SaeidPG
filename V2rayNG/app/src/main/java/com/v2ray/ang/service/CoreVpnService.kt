@@ -33,6 +33,9 @@ class CoreVpnService : VpnService(), ServiceControl {
     private var isRunning = false
     private var tun2SocksService: Tun2SocksControl? = null
     private val isStartingLock = AtomicBoolean(false)
+    // SaeidPG 2.4.9-Spg9: guards the tun descriptor against a double close and lets onDestroy close it
+    // even when a failed teardown step had already set isRunning = false.
+    private var interfaceClosed = false
 
     override fun onCreate() {
         super.onCreate()
@@ -56,26 +59,33 @@ class CoreVpnService : VpnService(), ServiceControl {
         super.onDestroy()
         LogUtil.i(AppConfig.TAG, "StartCore-VPN: Service destroyed")
 
-        // Ensure VPN interface is properly closed when the service is destroyed without
-        // going through stopAllService() (e.g. when killed unexpectedly). isRunning is
-        // set to false at the start of stopAllService(), so this guard prevents a double-close.
+        // SaeidPG 2.4.9-Spg9: the interface is ALWAYS closed when the service is destroyed, not only
+        // when isRunning is still true. A teardown step that failed after isRunning = false used to
+        // leave the tun open, which kept the VPN key icon up and blackholed the phone's internet.
         if (isRunning) {
             // The interface is not all that would outlive the service then: tun2socks, Xray and the
             // Aether core run on in this process, as the other two services stop them in onDestroy.
             // The service is going down already, so this is the teardown without stopSelf().
             stopAllService(isForced = false)
-            try {
-                if (::mInterface.isInitialized) {
-                    mInterface.close()
-                    LogUtil.i(AppConfig.TAG, "StartCore-VPN: VPN interface closed in onDestroy")
-                }
-            } catch (e: Exception) {
-                LogUtil.e(AppConfig.TAG, "StartCore-VPN: Failed to close interface in onDestroy", e)
-            }
         }
+        closeVpnInterface("onDestroy")
 
         unlockStart()
-        NotificationManager.cancelNotification()
+        runCatching { NotificationManager.cancelNotification() }.onFailure {
+            LogUtil.e(AppConfig.TAG, "StartCore-VPN: cancelling the notification on destroy failed", it)
+        }
+    }
+
+    /** Closes the tun descriptor once; a repeated call (stop + onDestroy) is a no-op. */
+    private fun closeVpnInterface(reason: String) {
+        if (interfaceClosed || !::mInterface.isInitialized) return
+        interfaceClosed = true
+        try {
+            mInterface.close()
+            LogUtil.i(AppConfig.TAG, "StartCore-VPN: VPN interface closed ($reason)")
+        } catch (e: Exception) {
+            LogUtil.e(AppConfig.TAG, "StartCore-VPN: Failed to close interface ($reason)", e)
+        }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -186,6 +196,7 @@ class CoreVpnService : VpnService(), ServiceControl {
         val old = mInterface
         // New interface is live now; old fd stays open until the core has been restarted on the new one.
         mInterface = fresh
+        interfaceClosed = false
         isRunning = true
         if (SettingsManager.isUsingHevTun()) {
             try {
@@ -259,12 +270,8 @@ class CoreVpnService : VpnService(), ServiceControl {
             configurePerAppProxy(builder)
 
             // Close the old interface since the parameters have been changed
-            try {
-                if (::mInterface.isInitialized) {
-                    mInterface.close()
-                }
-            } catch (e: Exception) {
-                LogUtil.w(AppConfig.TAG, "StartCore-VPN: closing the old VPN interface failed, guid=${MmkvManager.getSelectServer()}", e)
+            runCatching { closeVpnInterface("reconfigure") }.onFailure {
+                LogUtil.w(AppConfig.TAG, "StartCore-VPN: closing the old VPN interface failed, guid=${MmkvManager.getSelectServer()}", it)
             }
 
             // Configure platform-specific features
@@ -274,6 +281,7 @@ class CoreVpnService : VpnService(), ServiceControl {
             mInterface = establishFallingBackToIpv4(ipv6, { builder.establish()!! }, ::establishWithoutIpv6) { e ->
                 LogUtil.w(AppConfig.TAG, "StartCore-VPN: establishing the VPN interface with IPv6 failed, trying without IPv6, guid=${MmkvManager.getSelectServer()}", e)
             }
+            interfaceClosed = false
             isRunning = true
             return true
         } catch (e: Exception) {
@@ -404,12 +412,21 @@ class CoreVpnService : VpnService(), ServiceControl {
         unlockStart()
         isRunning = false
 
-        tun2SocksService?.stopTun2Socks()
+        // SaeidPG 2.4.9-Spg9: every teardown step is isolated so a failure in one can never skip the
+        // rest; the tun fd is closed in every path (the VPN key icon can no longer stay up with
+        // nothing carrying traffic — dead internet).
+        runCatching { tun2SocksService?.stopTun2Socks() }.onFailure {
+            LogUtil.e(AppConfig.TAG, "StartCore-VPN: stopping tun2socks failed", it)
+        }
         tun2SocksService = null
 
-        RootLanSharing.stopClientSharing(this)
+        runCatching { RootLanSharing.stopClientSharing(this) }.onFailure {
+            LogUtil.e(AppConfig.TAG, "StartCore-VPN: stopping LAN sharing failed", it)
+        }
 
-        CoreServiceManager.stopCoreLoop()
+        runCatching { CoreServiceManager.stopCoreLoop() }.onFailure {
+            LogUtil.e(AppConfig.TAG, "StartCore-VPN: stopping the core loop failed", it)
+        }
 
         if (isForced) {
             //stopSelf has to be called ahead of mInterface.close(). otherwise v2ray core cannot be stooped
@@ -417,7 +434,9 @@ class CoreVpnService : VpnService(), ServiceControl {
             //This can be verified by putting stopself() behind and call stopLoop and startLoop
             //in a row for several times. You will find that later created v2ray core report port in use
             //which means the first v2ray core somehow failed to stop and release the port.
-            stopSelf()
+            runCatching { stopSelf() }.onFailure {
+                LogUtil.e(AppConfig.TAG, "StartCore-VPN: stopSelf failed", it)
+            }
 
             // Add a small delay to allow the async core stop operation to complete
             // before closing the VPN interface, preventing a race condition that can
@@ -426,17 +445,11 @@ class CoreVpnService : VpnService(), ServiceControl {
                 Thread.sleep(100)
             } catch (e: InterruptedException) {
                 LogUtil.w(AppConfig.TAG, "StartCore-VPN: Sleep interrupted", e)
-            }
-
-            try {
-                if (::mInterface.isInitialized) {
-                    mInterface.close()
-                    LogUtil.i(AppConfig.TAG, "StartCore-VPN: VPN interface closed")
-                }
-            } catch (e: Exception) {
-                LogUtil.e(AppConfig.TAG, "StartCore-VPN: Failed to close interface", e)
+                Thread.currentThread().interrupt()
             }
         }
+        // Close ALWAYS (stop and destroy paths); the guard makes a repeated call harmless.
+        closeVpnInterface(if (isForced) "stop" else "destroy")
     }
 
     fun tryLockStart(): Boolean {

@@ -5,42 +5,52 @@ import androidx.compose.ui.graphics.luminance
 import com.v2ray.ang.handler.CategoryColors
 
 /**
- * SaeidPG 2.4.9-Spg8: the subscription-tab palette — sleek rounded coloured category pills.
+ * SaeidPG 2.4.9-Spg9: the subscription-tab palette — one wide, full-height coloured band per
+ * category group instead of a thin border around every tab.
  *
- * Saeid's feedback on Spg7's screenshots: the thick white/boxy border on the active tab was ugly,
- * while he loved the warm amber accent of the `CF · Decoy222` badge. Now each subscription category
- * carries its own curated AMOLED colour ([CategoryColors.PALETTE]) as a thin, sleek, rounded pill
- * border, so categories are told apart by colour at a glance without heavy fills or a white box:
+ * Saeid's words: "دور هر ساب این خط‌های رنگی نباشه. دور گروه باشه. و این باریک نباشه، یعنی دقیقاً به پهنای
+ * همون نواری که ساب‌ها توش قرار گرفتن... نوارهای رنگی بچرخه دور یه گروه" — the colour belongs to the
+ * group: every subscription category owns ONE rounded band spanning the full height of the tab
+ * strip, stroked with a crisp wide (3dp) outline in its curated [CategoryColors] colour and filled
+ * with a calm tint of that colour. Tabs inside the band carry no borders of their own:
  *
- *  - inactive tab: calm dark surface + a thin `1dp` border of its category colour at 60% alpha +
- *    legible muted title (`#B4C2D2`, WCAG AA on the surface);
- *  - active tab: the same category colour, now a `1.5dp` crisp border at full strength, a subtle
- *    translucent fill tint of the category colour (~20% alpha over `#131922`) and a bold pure
- *    white title (WCAG AAA over every tinted surface);
- *  - virtual tabs (Favorites / "All") belong to no category: neutral Cool Silver accent, no fill;
- *  - the calm AMOLED Emerald look is kept: emerald stays reserved for LIVE / CONNECTED status, the
- *    bar stays `#18202B` and the light theme gets a darkened tone of each accent so borders stay
- *    legible on light surfaces too.
+ *  - inactive tab inside the band: transparent, legible muted title (`#B4C2D2`, WCAG AAA on the
+ *    tinted band), small count badge;
+ *  - active tab: a soft highlight pill (white at 16% over the active band in the dark theme,
+ *    accent tint in the light theme) with a bold pure-white title (WCAG AAA);
+ *  - the group that owns the selected tab gets the stronger tint; every band keeps the same crisp
+ *    full-strength group outline;
+ *  - virtual tabs (Favorites / "All") share one neutral Cool Silver band; uncategorized
+ *    subscriptions get the Cool Silver band of their category;
+ *  - light theme darkens each accent through [CategoryColors.toneOnLight] and tints its band over
+ *    white, so text and outline keep their contrast.
  *
  * Pure Kotlin (Compose graphics colors only, no Android imports), covered by MainTabContrastTest.
  */
 internal object MainTabPalette {
 
-    /** Border widths and alpha steps, in one place so the call site and the tests agree. */
-    const val ACTIVE_BORDER_WIDTH_DP = 1.5f
-    const val INACTIVE_BORDER_WIDTH_DP = 1f
-    const val ACTIVE_BORDER_ALPHA = 1f
-    const val INACTIVE_BORDER_ALPHA = 0.60f
-    /** Fill tint of the selected tab: category colour at this alpha over [DarkActiveBase]. */
-    const val ACTIVE_TINT_ALPHA = 0.20f
-    val ACTIVE_TINT_ALPHA_RANGE = 0.16f..0.22f
+    /** The group band is as tall as the strip its tabs sit in (36dp capsule, radius half of that). */
+    const val BAND_HEIGHT_DP = 36f
+    const val BAND_CORNER_DP = 18f
+    /** The group outline is wide, not a thin hairline, as Saeid asked. */
+    const val BAND_BORDER_WIDTH_DP = 3f
+    const val BAND_BORDER_ALPHA = 1f
+    /** Tint of the group colour laid over the dark base: calm when idle, a step stronger when active. */
+    const val BAND_TINT_ALPHA = 0.14f
+    const val BAND_ACTIVE_TINT_ALPHA = 0.20f
+    val BAND_TINT_ALPHA_RANGE = 0.12f..0.22f
+    /** Highlight pill of the selected tab over its active band (dark theme: white overlay). */
+    const val ACTIVE_PILL_ALPHA = 0.16f
+    val ACTIVE_PILL_ALPHA_RANGE = 0.12f..0.20f
+    /** Light-theme tint steps (darkened accent over white) and active pill. */
+    const val LIGHT_BAND_TINT_ALPHA = 0.08f
+    const val LIGHT_BAND_ACTIVE_TINT_ALPHA = 0.12f
+    const val LIGHT_ACTIVE_PILL_ALPHA = 0.20f
 
     // ---- Dark (AMOLED) ----
     val DarkBarSurface = Color(0xFF18202B)
-    /** Base the active tab's translucent category tint is laid over. */
+    /** Base the translucent category band tint is laid over. */
     val DarkActiveBase = Color(0xFF131922)
-    /** Calm dark surface of an inactive category pill. */
-    val DarkInactiveSurface = Color(0xFF131922)
     val DarkActiveTitle = Color(0xFFFFFFFF)
     val DarkInactiveTitle = Color(0xFFB4C2D2)
     val DarkActiveBadgeBg = Color(0xFF2C425B)
@@ -51,7 +61,6 @@ internal object MainTabPalette {
     // ---- Light ----
     val LightBarSurface = Color(0xFFEEF2F6)
     val LightActiveBase = Color(0xFFFFFFFF)
-    val LightInactiveSurface = Color(0xFFF6F8FB)
     val LightActiveTitle = Color(0xFF0B1220)
     val LightInactiveTitle = Color(0xFF334155)
     val LightActiveBadgeBg = Color(0xFF475569)
@@ -59,14 +68,14 @@ internal object MainTabPalette {
     val LightInactiveBadgeBg = Color(0xFFDDE4EC)
     val LightInactiveBadgeText = Color(0xFF334155)
 
-    /** Neutral accent of virtual tabs (Favorites / "All") and any category without a stored colour. */
+    /** Neutral accent of the virtual Favorites / "All" band and any category without a stored colour. */
     val NeutralAccent = Color(0xFF94A3B8)
 
     fun barSurface(dark: Boolean): Color = if (dark) DarkBarSurface else LightBarSurface
 
     /**
-     * The category accent as drawn on tabs: the curated hex colour in the dark (AMOLED) theme, and the
-     * same hue darkened on the light theme so a thin border stays legible on the light bar.
+     * The category accent as drawn in the dark (AMOLED) theme, and the same hue darkened on the
+     * light theme so the wide group outline stays legible on the light bar.
      */
     fun accent(dark: Boolean, hex: String?): Color {
         val normalized = CategoryColors.paletteHex(hex)
@@ -76,30 +85,39 @@ internal object MainTabPalette {
         return Color(0xFF000000L or rgb)
     }
 
-    /** Border stroke colour of a tab: full-strength accent when [selected], 60% alpha otherwise. */
-    fun tabBorder(dark: Boolean, hex: String?, selected: Boolean): Color =
-        accent(dark, hex).copy(alpha = if (selected) ACTIVE_BORDER_ALPHA else INACTIVE_BORDER_ALPHA)
+    /** Wide crisp outline of a group band, at full strength in its curated colour. */
+    fun bandBorder(dark: Boolean, hex: String?): Color =
+        accent(dark, hex).copy(alpha = BAND_BORDER_ALPHA)
 
-    /** Border width in dp: crisp 1.5dp for the active tab, thin 1dp for an inactive one. */
-    fun tabBorderWidthDp(selected: Boolean): Float =
-        if (selected) ACTIVE_BORDER_WIDTH_DP else INACTIVE_BORDER_WIDTH_DP
+    /** Width of the group band outline in dp. */
+    fun bandBorderWidthDp(): Float = BAND_BORDER_WIDTH_DP
 
     /**
-     * Fill behind a tab:
-     *  - selected: the category colour at [ACTIVE_TINT_ALPHA] (0.20) composited over [DarkActiveBase]
-     *    (or a light tint over white in the light theme);
-     *  - inactive: the calm dark/light surface when the tab has a category accent, transparent for
-     *    virtual tabs that belong to no category.
+     * Fill of a group band: its colour at [BAND_TINT_ALPHA] (idle group) or [BAND_ACTIVE_TINT_ALPHA]
+     * (the group holding the selected tab) composited over the calm base of the theme.
+     */
+    fun bandSurface(dark: Boolean, hex: String?, groupActive: Boolean): Color {
+        val base = if (dark) DarkActiveBase else LightActiveBase
+        val alpha = if (dark) {
+            if (groupActive) BAND_ACTIVE_TINT_ALPHA else BAND_TINT_ALPHA
+        } else {
+            if (groupActive) LIGHT_BAND_ACTIVE_TINT_ALPHA else LIGHT_BAND_TINT_ALPHA
+        }
+        return composite(accent(dark, hex), base, alpha)
+    }
+
+    /**
+     * Fill behind one tab inside its group band: transparent for an inactive tab (the band is the
+     * only background it needs, no competing border), and the soft highlight pill for the selected
+     * tab of [hex]'s active band.
      */
     fun tabSurface(dark: Boolean, hex: String?, selected: Boolean): Color {
-        if (selected) {
-            val base = if (dark) DarkActiveBase else LightActiveBase
-            return composite(accent(dark, hex), base, ACTIVE_TINT_ALPHA)
-        }
-        return if (hex != null) {
-            if (dark) DarkInactiveSurface else LightInactiveSurface
+        if (!selected) return Color.Transparent
+        val band = bandSurface(dark, hex, groupActive = true)
+        return if (dark) {
+            composite(Color.White, band, ACTIVE_PILL_ALPHA)
         } else {
-            Color.Transparent
+            composite(accent(false, hex), band, LIGHT_ACTIVE_PILL_ALPHA)
         }
     }
 

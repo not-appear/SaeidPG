@@ -123,7 +123,9 @@ private val notificationNormalBgDark = Color(0xD94A4F54)
 // SaeidPG 2.4.9-Spg5: a success snackbar is a sleek dark elevated surface with a subtle emerald dot
 // (AMOLED Emerald stays for LIVE / CONNECTED status), not a giant bright green block.
 private val notificationSuccessBg = Color(0xF2131A22)
-private val notificationErrorBg = Color(0xD9D50000)
+// SaeidPG 2.4.9-Spg9: a fully opaque solid dark-red error surface (alpha 100%), so the error text is
+// crisp and nothing on the screen behind it (card text, addresses, badges) can bleed through.
+internal val notificationErrorBg = Color(0xFF991B1B)
 private val notificationInfoBg = Color(0xD93F51B5)
 
 @Composable

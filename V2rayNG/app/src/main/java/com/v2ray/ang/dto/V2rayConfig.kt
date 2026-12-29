@@ -109,7 +109,8 @@ data class V2rayConfig(
             var multiplex: MuxBean? = null,
             /*Freedom*/
             var firewall: List<FreedomFirewallBean>? = null,
-            /*Socks (Xray flat outbound: settings.servers[])*/
+            /*Legacy nested SOCKS form. Xray-core v26.12 removed it; use the flat `address` + `port`
+              fields above (the Psiphon chain outbound does; settings.servers is rejected at load).*/
             var servers: ArrayList<Any>? = null,
         ) {
             data class FreedomFirewallBean(

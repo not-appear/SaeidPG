@@ -281,10 +281,13 @@ class MainViewModel(
             }
 
             is MainServiceEvent.StateStartFailure -> {
-                // The daemon attaches a reason only when it is a localized resource string, e.g.
-                // the Aether core stopping or missing on this ABI; the generic text is the fallback.
-                if (!event.message.isNullOrBlank()) {
-                    toastError(event.message)
+                // SaeidPG 2.4.9-Spg9: the daemon attaches a concise, sanitized reason whenever it
+                // has one (localized StartFailure text, or the Xray/Psiphon failure message via
+                // StartFailureReason), so a real cause is shown instead of the bare generic line;
+                // the generic text remains the fallback when nothing specific is known.
+                val reason = event.message?.trim()?.replace(Regex("\\s+"), " ")
+                if (!reason.isNullOrBlank()) {
+                    toastError(reason)
                 } else {
                     toastError(R.string.toast_services_failure)
                 }
@@ -967,6 +970,11 @@ class MainViewModel(
                         categoryShade = tabShades.getOrElse(index) { -1 },
                         categoryStart = tabStarts.getOrElse(index) { false },
                         categoryColor = tabCategoryColors.getOrElse(index) { null },
+                        categoryKey = if (subscription.guid.isEmpty()) {
+                            null
+                        } else {
+                            SubscriptionCategories.key(subscription.subscription.category) ?: ""
+                        },
                         cfDialMode = CloudflareDialModePreset.activeMode(
                             subscription.subscription.cfDialModeEnabled,
                             subscription.subscription.cfDialModeMode,
@@ -1423,11 +1431,14 @@ class MainViewModel(
         setSelectServer(guid)
         val (serverRemarks, subscriptionRemarks) =
             selectedServerNames(guid, uiState.value.groups)
-        _uiState.update {
-            it.copy(
+        _uiState.update { state ->
+            state.copy(
                 selectedGuid = guid,
                 selectedServerRemarks = serverRemarks,
                 selectedSubscriptionRemarks = subscriptionRemarks,
+                // SaeidPG 2.4.9-Spg9: a leftover "Aether core is still connecting" belongs to the
+                // profile just left; the daemon's reload reports the new profile's state next.
+                status = statusAfterConfigSwitch(state.status, state.isRunning),
             )
         }
     }
@@ -2266,6 +2277,15 @@ class MainViewModel(
                 settledWhenRead < shownMoves || !filteredAsSearched -> ReadingFate.READ_AGAIN
                 else -> ReadingFate.SHOW
             }
+
+        /**
+         * SaeidPG 2.4.9-Spg9: the status right after another config is selected while the service
+         * runs. A Connecting left over from the previous config (e.g. an Aether profile's warm-up)
+         * is cleared at once; the daemon then reports the new session (RUNNING, CONNECTING for a
+         * new Aether profile, or START_FAILURE).
+         */
+        internal fun statusAfterConfigSwitch(current: MainStatus, running: Boolean): MainStatus =
+            if (running && current is MainStatus.Connecting) MainStatus.Connected else current
 
         /**
          * The status after a running or stopped signal. A test text survives a repeated signal

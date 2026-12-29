@@ -10,23 +10,24 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.v2ray.ang.R
 import com.v2ray.ang.core.CoreServiceManager
 import com.v2ray.ang.core.PsiphonChain
 import com.v2ray.ang.core.PsiphonChainManager
+import com.v2ray.ang.core.PsiphonRegions
 import com.v2ray.ang.extension.toast
 import com.v2ray.ang.extension.toastError
 import com.v2ray.ang.ui.mobile.compose.FormDropdownField
-import com.v2ray.ang.ui.mobile.compose.FormTextField
 import com.v2ray.ang.ui.mobile.compose.SettingsSwitchItem
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -50,7 +51,28 @@ fun PsiphonChainFields(state: ServerUiState) {
     )
     val modeKeys = PsiphonChain.MODES
     val currentMode = PsiphonChain.normalizedMode(state.psiphonChainMode)
-    val regionInvalid = !PsiphonChain.isValidRegion(state.psiphonChainRegion)
+    // SaeidPG 2.4.9-Spg9: the exit country is picked from a dropdown of every supported Psiphon exit
+    // region (same bundled-list + remembered source as the Aether picker), not typed as two letters.
+    val locale = LocalConfiguration.current.locales[0]
+    val loadedRegions by produceState(initialValue = emptyList<String>()) {
+        value = withContext(Dispatchers.IO) { PsiphonChainManager.availableRegions(context) }
+    }
+    val currentRegion = PsiphonChain.normalizeRegion(state.psiphonChainRegion).orEmpty()
+    val anyCountry = stringResource(R.string.psiphon_chain_region_any)
+    val regionCodes = remember(loadedRegions, currentRegion, locale) {
+        PsiphonRegions.sortedCodes(
+            PsiphonRegions.codes(loadedRegions, current = currentRegion),
+            locale,
+        )
+    }
+    val regionLabels = remember(regionCodes, locale) {
+        regionCodes.map { PsiphonRegions.label(it, locale) }
+    }
+    val selectedRegionLabel = if (currentRegion.isNotEmpty()) {
+        PsiphonRegions.label(currentRegion, locale)
+    } else {
+        anyCountry
+    }
 
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         SettingsSwitchItem(
@@ -76,15 +98,13 @@ fun PsiphonChainFields(state: ServerUiState) {
                     if (index in modeKeys.indices) state.psiphonChainMode = modeKeys[index]
                 }
             )
-            FormTextField(
+            FormDropdownField(
                 label = stringResource(R.string.psiphon_chain_region_label),
-                value = state.psiphonChainRegion,
-                onValueChange = { state.psiphonChainRegion = it.filter { ch -> ch.isLetter() }.take(2) },
-                keyboardType = KeyboardType.Text,
-                maxLines = 1,
-                isError = regionInvalid,
-                supportingText = if (regionInvalid) stringResource(R.string.psiphon_chain_region_invalid) else null,
-                placeholder = stringResource(R.string.psiphon_chain_region_any),
+                value = selectedRegionLabel,
+                options = listOf(anyCountry) + regionLabels,
+                onValueChange = { picked ->
+                    state.psiphonChainRegion = if (picked == anyCountry) "" else PsiphonRegions.codeOf(picked).orEmpty()
+                },
             )
             SettingsSwitchItem(
                 title = stringResource(R.string.psiphon_chain_bundled_title),

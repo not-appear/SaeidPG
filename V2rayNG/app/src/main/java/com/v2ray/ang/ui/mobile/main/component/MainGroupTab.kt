@@ -1,7 +1,7 @@
 package com.v2ray.ang.ui.mobile.main.component
 
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
@@ -15,11 +15,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -35,15 +37,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
-import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -55,17 +54,25 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 
 private val TAB_BAR_PADDING = 3.dp
+private val BAND_INNER_HORIZONTAL = 4.dp
+private val BAND_INNER_VERTICAL = 3.dp
 private val TAB_SPACING = 2.dp
+private val BAND_SPACING = 8.dp
 private val TAB_HEIGHT = 30.dp
+private val TAB_MAX_TEXT_WIDTH = 140.dp
 private val SELECTED_TAB_MARGIN = 12.dp
+private val BAND_HEIGHT = MainTabPalette.BAND_HEIGHT_DP.dp
 
 /**
- * Subscription group tabs: a floating rounded bar whose selected tab is a tinted pill and whose
- * server count is a small badge.
+ * Subscription group tabs, SaeidPG 2.4.9-Spg9: the strip is a horizontal row of category bands.
+ * Tabs of the same category/group sit inside ONE shared rounded band spanning the full height of
+ * the strip, outlined in that group's [CategoryColors] colour with a wide 3dp crisp stroke and a
+ * calm tint of the same colour (see [MainTabPalette]); the active tab inside it gets a soft
+ * highlight pill, inactive tabs carry no borders of their own. Consecutive bands have clear 8dp
+ * spacing, so the colour visibly rotates from one group to the next.
  *
- * While all tabs fit, they share the bar width equally (like Telegram's folder tabs); once they
- * no longer fit, they keep their natural width and the bar scrolls horizontally, keeping the
- * selected tab in view.
+ * While all bands fit, the row is centred in the bar width; once they no longer fit, the strip
+ * scrolls horizontally, keeping the selected tab in view.
  */
 @Composable
 fun GroupTabBar(
@@ -75,10 +82,13 @@ fun GroupTabBar(
     onTabClick: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    if (groups.isEmpty()) return
     val selectedIndex = selectedTabIndex.coerceIn(0, groups.lastIndex)
     val colors = MaterialTheme.colorScheme
     // The plain surface color equals the screen background in dark mode, so the bar needs its own tone there.
     val dark = colors.surface.luminance() < 0.5f
+    val bands = remember(groups) { MainTabGroups.bands(groups) }
+    val scrollState = rememberScrollState()
 
     Surface(
         modifier = modifier
@@ -90,26 +100,25 @@ fun GroupTabBar(
         shadowElevation = 3.dp
     ) {
         BoxWithConstraints {
-            val barPaddingPx = with(LocalDensity.current) { TAB_BAR_PADDING.roundToPx() }
-            val availablePx = constraints.maxWidth - 2 * barPaddingPx
+            val viewportWidth = maxWidth
             Row(
-                Modifier
-                    .horizontalScroll(rememberScrollState())
-                    .padding(TAB_BAR_PADDING)
+                modifier = Modifier
+                    .horizontalScroll(scrollState)
+                    .widthIn(min = viewportWidth)
+                    .padding(TAB_BAR_PADDING),
+                horizontalArrangement = Arrangement.spacedBy(BAND_SPACING, Alignment.CenterHorizontally),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                EqualOrNaturalTabsLayout(availablePx = availablePx) {
-                    groups.forEachIndexed { index, group ->
-                        key(group.id) {
-                            val serverFlow = remember(group.id, mainViewModel) {
-                                mainViewModel.serversForGroup(group.id)
-                            }
-                            GroupTabItem(
-                                group = group,
-                                selected = index == selectedIndex,
-                                serverFlow = serverFlow,
-                                onClick = { onTabClick(index) }
-                            )
-                        }
+                bands.forEach { band ->
+                    key(band.key ?: "__virtual__", band.startIndex) {
+                        GroupBand(
+                            band = band,
+                            groups = groups,
+                            selectedIndex = selectedIndex,
+                            dark = dark,
+                            mainViewModel = mainViewModel,
+                            onTabClick = onTabClick
+                        )
                     }
                 }
             }
@@ -117,45 +126,47 @@ fun GroupTabBar(
     }
 }
 
-/**
- * Lays the tabs out in a row. If every tab fits in an equal share of [availablePx] they all get
- * that share; otherwise, if they still fit together, the spare space is spread evenly; otherwise
- * they keep their natural width (the parent scrolls).
- */
+/** One category/group: a rounded band at the full height of the strip wrapping all its tabs. */
 @Composable
-private fun EqualOrNaturalTabsLayout(
-    availablePx: Int,
-    content: @Composable () -> Unit
+private fun GroupBand(
+    band: TabBand,
+    groups: List<GroupMapItem>,
+    selectedIndex: Int,
+    dark: Boolean,
+    mainViewModel: MainViewModel,
+    onTabClick: (Int) -> Unit
 ) {
-    Layout(content = content) { measurables, _ ->
-        if (measurables.isEmpty()) return@Layout layout(0, 0) {}
-
-        val spacing = TAB_SPACING.roundToPx()
-        val tabHeight = TAB_HEIGHT.roundToPx()
-        val count = measurables.size
-        val gaps = spacing * (count - 1)
-        val natural = measurables.map { it.maxIntrinsicWidth(tabHeight) }
-        val equalShare = (availablePx - gaps) / count
-
-        val widths = when {
-            availablePx <= 0 -> natural
-            natural.all { it <= equalShare } -> List(count) { equalShare }
-            natural.sum() + gaps <= availablePx -> {
-                val extra = (availablePx - gaps - natural.sum()) / count
-                natural.map { it + extra }
-            }
-
-            else -> natural
-        }
-
-        val placeables = measurables.mapIndexed { i, measurable ->
-            measurable.measure(Constraints.fixed(widths[i], tabHeight))
-        }
-        layout(widths.sum() + gaps, tabHeight) {
-            var x = 0
-            placeables.forEach { placeable ->
-                placeable.placeRelative(x, 0)
-                x += placeable.width + spacing
+    val shape = RoundedCornerShape(MainTabPalette.BAND_CORNER_DP.dp)
+    val groupActive = band.contains(selectedIndex)
+    val accentHex = band.colorHex
+    Row(
+        modifier = Modifier
+            .height(BAND_HEIGHT)
+            .clip(shape)
+            .background(MainTabPalette.bandSurface(dark, accentHex, groupActive))
+            .border(
+                width = MainTabPalette.bandBorderWidthDp().dp,
+                color = MainTabPalette.bandBorder(dark, accentHex),
+                shape = shape
+            )
+            .padding(horizontal = BAND_INNER_HORIZONTAL, vertical = BAND_INNER_VERTICAL),
+        horizontalArrangement = Arrangement.spacedBy(TAB_SPACING),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        for (index in band.startIndex until band.endIndex) {
+            val group = groups[index]
+            key(group.id) {
+                val serverFlow = remember(group.id, mainViewModel) {
+                    mainViewModel.serversForGroup(group.id)
+                }
+                GroupTabItem(
+                    group = group,
+                    accentHex = accentHex,
+                    selected = index == selectedIndex,
+                    dark = dark,
+                    serverFlow = serverFlow,
+                    onClick = { onTabClick(index) }
+                )
             }
         }
     }
@@ -165,19 +176,20 @@ private fun EqualOrNaturalTabsLayout(
 @Composable
 private fun GroupTabItem(
     group: GroupMapItem,
+    accentHex: String?,
     selected: Boolean,
+    dark: Boolean,
     serverFlow: StateFlow<List<ServersCache>>,
     onClick: () -> Unit
 ) {
     // SaeidPG: stable count from setup; see GroupMapItem.serverCount.
     val count = group.serverCount
-    val colors = MaterialTheme.colorScheme
     val bringIntoView = remember { BringIntoViewRequester() }
     var size by remember { mutableStateOf(IntSize.Zero) }
     val marginPx = with(LocalDensity.current) { SELECTED_TAB_MARGIN.toPx() }
 
-    // Bring the tab in with some room around it so the pill never ends up flush against the bar's
-    // rounded edge; at the first and last tab the scroll stops at the bar's own inner padding.
+    // Bring the tab in with some room around it so the highlight pill never ends up flush against
+    // the band's rounded edge; at the first and last tab the scroll stops at the bar's padding.
     LaunchedEffect(selected) {
         if (selected) {
             val laidOutSize = snapshotFlow { size }.first { it != IntSize.Zero }
@@ -187,19 +199,9 @@ private fun GroupTabItem(
         }
     }
 
-    // SaeidPG 2.4.9-Spg8: each subscription category carries its own thin, rounded coloured
-    // border (CategoryColors palette) instead of a boxy white border. Inactive pills keep a calm
-    // dark surface + a 1dp border at 60% alpha; the selected pill gets the same colour at 1.5dp,
-    // a subtle translucent tint of it (20% over #131922) and a bold pure-white title. Virtual
-    // tabs (Favorites / All) belong to no category and use the neutral Cool Silver accent.
-    val dark = colors.surface.luminance() < 0.5f
-    val accentHex = group.categoryColor
+    // SaeidPG 2.4.9-Spg9: no per-tab border any more — only the selected tab gets a soft
+    // highlight pill over its group's band; inactive tabs stay calm and transparent.
     val tabBackground = MainTabPalette.tabSurface(dark, accentHex, selected)
-    val tabBorder = Modifier.border(
-        width = MainTabPalette.tabBorderWidthDp(selected).dp,
-        color = MainTabPalette.tabBorder(dark, accentHex, selected),
-        shape = CircleShape,
-    )
 
     // One selectable node: name, count and selected state are announced together.
     Row(
@@ -208,18 +210,13 @@ private fun GroupTabItem(
             .onSizeChanged { size = it },
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // SaeidPG 2.4.9-Spg8: a small extra gap marks the start of a new subscription-category
-        // block along the top bar (the category's own accent border does the colour separation).
-        if (group.categoryStart) {
-            Spacer(Modifier.width(6.dp))
-        }
         Row(
             modifier = Modifier
+                .height(TAB_HEIGHT)
                 .clip(CircleShape)
                 .background(tabBackground)
-                .then(tabBorder)
                 .selectable(selected = selected, role = Role.Tab, onClick = onClick)
-                .padding(horizontal = 12.dp),
+                .padding(horizontal = 10.dp),
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -229,7 +226,7 @@ private fun GroupTabItem(
                 Spacer(Modifier.width(4.dp))
             }
             Text(
-                modifier = Modifier.weight(1f, fill = false),
+                modifier = Modifier.widthIn(max = TAB_MAX_TEXT_WIDTH),
                 text = group.remarks,
                 style = MaterialTheme.typography.bodySmall,
                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,

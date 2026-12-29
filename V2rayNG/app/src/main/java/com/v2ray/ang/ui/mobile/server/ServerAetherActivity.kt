@@ -59,6 +59,7 @@ import com.v2ray.ang.core.AetherCore
 import com.v2ray.ang.core.AetherCoreManager
 import com.v2ray.ang.core.AetherExit
 import com.v2ray.ang.core.AetherScanResult
+import com.v2ray.ang.core.PsiphonRegions
 import com.v2ray.ang.dto.entities.ProfileItem
 import com.v2ray.ang.enums.AetherProtocol
 import com.v2ray.ang.enums.AetherPsiphon
@@ -821,15 +822,15 @@ private fun AetherRegionField(
     val locale = LocalConfiguration.current.locales[0]
     val any = stringResource(none)
     val current = value.trim().uppercase(Locale.ROOT)
-    fun nameOf(code: String): String =
-        runCatching { Locale.Builder().setRegion(code).build().getDisplayCountry(locale) }.getOrNull()?.takeIf { it.isNotBlank() } ?: code
-    val codes = (regions + listOfNotNull(current.takeIf { it.isNotEmpty() })).distinct().sortedBy { nameOf(it) }
-    val labels = codes.map { code -> "${nameOf(code)} ($code)" }
+    val codes = PsiphonRegions.sortedCodes(regions + listOfNotNull(current.takeIf { it.isNotEmpty() }), locale)
+    val labels = codes.map { code -> PsiphonRegions.label(code, locale) }
     FormDropdownField(
         label = stringResource(label),
-        value = codes.indexOf(current).takeIf { it >= 0 }?.let { labels[it] } ?: any,
+        value = if (current in codes) PsiphonRegions.label(current, locale) else any,
         options = listOf(any) + labels,
-        onValueChange = { picked -> onValueChange(if (picked == any) "" else codes.getOrNull(labels.indexOf(picked)).orEmpty()) },
+        onValueChange = { picked ->
+            onValueChange(if (picked == any) "" else PsiphonRegions.codeOf(picked).orEmpty())
+        },
         supportingText = supportingText
     )
 }

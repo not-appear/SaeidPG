@@ -124,6 +124,24 @@ object PsiphonServerList {
      */
     fun regionsOf(line: String): List<String>? = leavesFrom.find(line)?.groupValues?.get(1)?.split(' ')
 
+    private val noticeRegions = Regex(""""regions"\s*:\s*\[([^\]]*)]""")
+    private val quotedRegion = Regex(""""([A-Za-z]{2})"""")
+
+    /**
+     * SaeidPG 2.4.9-Spg9: the regions of the stock Psiphon client's `AvailableEgressRegions` notice
+     * line as the ConsoleClient writes it with `-formatNotices`:
+     * `<timestamp> AvailableEgressRegions {"regions":["CA",...]}`. Null for any other line.
+     */
+    fun regionsOfNotice(line: String): List<String>? {
+        if (!line.contains("AvailableEgressRegions")) return null
+        val body = line.substringAfter("AvailableEgressRegions")
+        val array = noticeRegions.find(body)?.groupValues?.get(1) ?: return null
+        return quotedRegion.findAll(array)
+            .map { it.groupValues[1].uppercase(Locale.ROOT) }
+            .toList()
+            .takeIf { it.isNotEmpty() }
+    }
+
     /** Keeps [regions] as Psiphon's last report, in place of the one before: the report is the whole set, so the last one is the truth. */
     fun remember(regions: Collection<String>) {
         MmkvManager.encodeSettings(AppConfig.PREF_PSIPHON_REGIONS, regions.toSortedSet().joinToString(","))

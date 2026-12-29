@@ -12,6 +12,7 @@ import com.v2ray.ang.util.Utils
 import java.io.BufferedReader
 import java.io.File
 import java.util.Locale
+import java.util.concurrent.TimeUnit
 
 /**
  * SaeidPG 2.4.9-Spg8: the general "Chain through Psiphon" option for regular Xray configs
@@ -58,17 +59,32 @@ object PsiphonChain {
     const val MODE_CDN = "cdn"
     const val MODE_DIRECT = "direct"
 
-    /** The stock Psiphon protocol names (protocol.TunnelProtocol constants) used by the mode filters. */
+    /**
+     * The stock Psiphon protocol names (protocol.TunnelProtocol constants) used by the mode filters.
+     *
+     * SaeidPG 2.4.9-Spg9: checked against the bundled `libpsiphon-tunnel-core.so` (stock
+     * Psiphon-Labs/psiphon-tunnel-core v0.0.0-20260828000332) and its protocol.TunnelProtocol
+     * constants. The old list had `UNFRONTED-MEEK-HTTP-OSSH` and `DIRECT`, names the stock client
+     * does not know (the real unfronted HTTP name is `UNFRONTED-MEEK-HTTPS-OSSH`), which made
+     * `LimitTunnelProtocols.Validate()` reject the Direct-only config at init. The CDN list now
+     * carries the real CDN-fronted protocols the bundled binary supports (the same set Aether's
+     * Psiphon mode uses); QUIC fronting stays out because the default-disabled stock protocols
+     * (`DefaultDisabledTunnelProtocols`) cannot be selected by a client.
+     */
     val CDN_FRONTING_PROTOCOLS: List<String> = listOf(
-        "FRONTED-MEEK-HTTP-OSSH",
+        "FRONTED-MEEK-CDN-OSSH",
+        "FRONTED-MEEK-CDN-HTTP-OSSH",
         "FRONTED-MEEK-OSSH",
+        "FRONTED-MEEK-HTTP-OSSH",
     )
     val DIRECT_ONLY_PROTOCOLS: List<String> = listOf(
-        "UNFRONTED-MEEK-HTTP-OSSH",
-        "UNFRONTED-MEEK-OSSH",
-        "DIRECT",
         "SSH",
         "OSSH",
+        "TLS-OSSH",
+        "UNFRONTED-MEEK-OSSH",
+        "UNFRONTED-MEEK-HTTPS-OSSH",
+        "UNFRONTED-MEEK-SESSION-TICKET-OSSH",
+        "SHADOWSOCKS-OSSH",
     )
 
     /** Modes the picker may offer (only these three are real). */
@@ -84,6 +100,16 @@ object PsiphonChain {
         MODE_CDN -> "CDN fronting only"
         MODE_DIRECT -> "Direct only"
         else -> "Automatic"
+    }
+
+    /**
+     * SaeidPG 2.4.9-Spg9: [label] with the upper-case two-letter exit country in parentheses when
+     * [region] names one, e.g. `PSIPHON (DE)`; a blank region (Any country) keeps just the label,
+     * never `()`.
+     */
+    fun withRegionLabel(label: String, region: String?): String {
+        val code = normalizeRegion(region) ?: return label
+        return "$label ($code)"
     }
 
     /** A two-letter ISO-3166 exit country code (upper-case), or null for "Any country" (blank). */
@@ -133,23 +159,35 @@ object PsiphonChain {
         obj.addProperty("DataRootDirectory", dataRoot)
         obj.addProperty("EgressRegion", normalizeRegion(region).orEmpty())
         // Public placeholder sponsor/propagation values used by open-source ConsoleClient builds; the
-        // signed server list and the Psiphon broker supply the real server information.
+        // signed server list and the Psiphon broker supply the real server information. ClientPlatform
+        // and ClientVersion are the values Aether's bundled Psiphon mode sends; the inproxy
+        // probabilities stay at 0 so a chained client only opens ordinary tunnels.
         obj.addProperty("PropagationChannelId", "FFFFFFFFFFFFFFFF")
         obj.addProperty("SponsorId", "FFFFFFFFFFFFFFFF")
+        obj.addProperty("ClientPlatform", "Android")
+        obj.addProperty("ClientVersion", "1")
         obj.addProperty("UseIndistinguishableTLS", true)
+        // The legacy field is still accepted by the bundled stock client (config.Commit promotes it
+        // through promoteLegacyTransferURL, whose symbol the binary carries). The double slash is the
+        // canonical Psiphon server-list URL (its S3 key starts with '/').
         obj.addProperty("RemoteServerListUrl", "https://s3.amazonaws.com//psiphon/web/mjr4-p23r-puwl/server_list_compressed")
         obj.addProperty("RemoteServerListSignaturePublicKey", serverListSignatureKey)
         obj.addProperty("RemoteServerListDownloadFilename", "remote_server_list")
+        obj.addProperty("InproxyTunnelProtocolPreferProbability", 0)
+        obj.addProperty("InproxyTunnelProtocolSelectionProbability", 0)
         protocolLimits(mode)?.let { limits ->
             val array = JsonArray()
             limits.forEach { array.add(it) }
             obj.add("LimitTunnelProtocols", array)
+            // As in Aether's CDN/Direct Psiphon shapes: tactics must not widen a deliberate protocol filter.
+            obj.addProperty("DisableTactics", true)
         }
         return obj.toString()
     }
 
     /**
-     * Adds the Psiphon SOCKS outbound to [v2rayConfig] and chains proxy outbounds through it via
+     * Adds the Psiphon SOCKS outbound to [v2rayConfig] (Xray 26.12 flat outbound settings: address +
+     * port directly in settings) and chains proxy outbounds through it via
      * `streamSettings.sockopt.dialerProxy`. Outbounds that already dial through another outbound
      * (e.g. the last hop of a proxy chain) are chained; direct/blocked/dns/loopback and the
      * built-in freedom outbounds are left untouched. Returns true when at least one outbound was chained.
@@ -165,15 +203,28 @@ object PsiphonChain {
             if (protocol !in PROXY_PROTOCOLS) continue
             val existingDialer = outbound.streamSettings?.sockopt?.dialerProxy
             if (!existingDialer.isNullOrEmpty()) continue
-            outbound.ensureSockopt().dialerProxy = TAG_OUTBOUND
+            // Keep a streamSettings-less outbound (WireGuard) that way: its sockopt carries only
+            // dialerProxy, no default "tcp" network that Xray would not expect on it.
+            val stream = outbound.streamSettings ?: V2rayConfig.OutboundBean.StreamSettingsBean(network = null).also {
+                outbound.streamSettings = it
+            }
+            val sockopt = stream.sockopt ?: V2rayConfig.OutboundBean.StreamSettingsBean.SockoptBean().also {
+                stream.sockopt = it
+            }
+            sockopt.dialerProxy = TAG_OUTBOUND
             chained++
         }
         if (chained == 0) return false
-        val socksSettings = V2rayConfig.OutboundBean.OutSettingsBean().apply {
-            servers = arrayListOf(
-                mapOf("address" to AppConfig.LOOPBACK, "port" to socksPort)
-            )
-        }
+        // SaeidPG 2.4.9-Spg9 ROOT-CAUSE FIX: Xray-core v26.12.x removed the nested SOCKS outbound
+        // form. `settings.servers` fails config load with `The feature SOCKS outbound
+        // "settings.servers" has been removed and migrated to flat "settings" ("address", "port"
+        // ... directly in "settings")`, which aborted every start with Chain through Psiphon on. The
+        // stock socks outbound now uses the flat schema Xray 26.12 validates (Configuration OK):
+        // `"settings": {"address": "127.0.0.1", "port": <socksPort>}`.
+        val socksSettings = V2rayConfig.OutboundBean.OutSettingsBean(
+            address = AppConfig.LOOPBACK,
+            port = socksPort,
+        )
         v2rayConfig.outbounds.add(
             V2rayConfig.OutboundBean(
                 tag = TAG_OUTBOUND,
@@ -201,6 +252,9 @@ object PsiphonChainManager {
     const val BINARY_NAME = "libpsiphon-tunnel-core.so"
     private const val STATE_DIR = "psiphon-chain"
     private const val WORK_DIR = "psiphon-chain/work"
+
+    /** How long a fresh client gets to reject its config (bad flags/keys) before Xray is handed its port. */
+    private const val EARLY_EXIT_WAIT_MS = 250L
 
     private val lock = Any()
     private var process: Process? = null
@@ -269,14 +323,33 @@ object PsiphonChainManager {
         }
         ready = false
         lastNotice = null
-        val started = ProcessBuilder(command)
-            .directory(workDir)
-            .redirectErrorStream(true)
-            .start()
+        val started = try {
+            ProcessBuilder(command)
+                .directory(workDir)
+                .redirectErrorStream(true)
+                .start()
+        } catch (e: Exception) {
+            stopLocked()
+            throw IllegalStateException("Psiphon client could not be started: ${e.message ?: e.javaClass.simpleName}", e)
+        }
         process = started
         runningKey = key
         runningPort = port
         startNoticeReader(started)
+        // A config the client refuses makes it exit during init (e.g. an unknown LimitTunnelProtocols
+        // name or a missing DataRootDirectory). Report that exit and the last notice instead of handing
+        // Xray a port nobody listens on; the process is gone by then but the state must be cleared too.
+        val exitedEarly = try {
+            started.waitFor(EARLY_EXIT_WAIT_MS, TimeUnit.MILLISECONDS)
+        } catch (_: InterruptedException) {
+            Thread.currentThread().interrupt()
+            false
+        }
+        if (exitedEarly) {
+            val detail = lastNotice?.takeIf { it.isNotBlank() } ?: "Psiphon client exited right after start"
+            stopLocked()
+            throw IllegalStateException(detail)
+        }
         LogUtil.i(AppConfig.TAG, "PsiphonChain: started Psiphon client on 127.0.0.1:$port (${command.drop(1).joinToString(" ")})")
         return port
     }
@@ -290,8 +363,13 @@ object PsiphonChainManager {
                         if (line.isNotEmpty()) {
                             lastNotice = line
                             LogUtil.i(AppConfig.TAG, "PsiphonChain: $line")
+                            // `-formatNotices` lines carry the notice type and its JSON data, so the
+                            // AvailableEgressRegions report enriches the region picker like Aether's.
+                            PsiphonServerList.regionsOfNotice(line)?.let(PsiphonServerList::remember)
                             val lower = line.lowercase(Locale.ROOT)
-                            if ("tunnel established" in lower || "connected to" in lower || "tunnel connection" in lower) {
+                            if ("tunnel established" in lower || "connected to" in lower || "tunnel connection" in lower ||
+                                "tunnelconnected" in lower || "connectedserver" in lower
+                            ) {
                                 ready = true
                             }
                         }
@@ -305,19 +383,51 @@ object PsiphonChainManager {
 
     fun currentPort(): Int = synchronized(lock) { runningPort }
 
+    /**
+     * The exit countries the bundled server list offers, plus those Psiphon reported at runtime and
+     * the fallback list when no list could be read; the same source the Aether Psiphon picker uses.
+     */
+    fun availableRegions(context: Context): List<String> {
+        val entries = runCatching {
+            PsiphonServerList.entriesFile(
+                File(Utils.userAssetPath(context)),
+                File(context.filesDir, STATE_DIR),
+            ) { problem ->
+                LogUtil.w(AppConfig.TAG, "PsiphonChain: psiphon_servers.dat is not usable: ${problem.message}")
+            }
+        }.getOrNull()
+        val listed = entries?.let { file ->
+            runCatching { PsiphonServerList.regions(file.readText()) }.getOrDefault(emptySet())
+        }.orEmpty()
+        return PsiphonRegions.codes(listed = listed, remembered = PsiphonServerList.remembered())
+    }
+
     fun stop() {
         synchronized(lock) { stopLocked() }
     }
 
     private fun stopLocked() {
-        try {
-            process?.destroy()
-        } catch (_: Exception) {
-        }
+        val running = process
         process = null
         runningKey = null
         runningPort = 0
         ready = false
+        lastNotice = null
+        if (running != null) {
+            try {
+                running.destroy()
+                // Reap the child so no zombie stays behind; escalate when it ignores the signal.
+                if (!running.waitFor(500, TimeUnit.MILLISECONDS)) {
+                    running.destroyForcibly()
+                    running.waitFor(500, TimeUnit.MILLISECONDS)
+                }
+            } catch (_: InterruptedException) {
+                Thread.currentThread().interrupt()
+                runCatching { running.destroyForcibly() }
+            } catch (_: Exception) {
+                runCatching { running.destroyForcibly() }
+            }
+        }
     }
 
     /** Forgets what Psiphon learned: stops the client and deletes its datastore. */

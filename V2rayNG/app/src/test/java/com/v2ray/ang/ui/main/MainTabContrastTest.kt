@@ -2,20 +2,127 @@ package com.v2ray.ang.ui.main
 
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.unit.dp
+import com.v2ray.ang.dto.GroupMapItem
 import com.v2ray.ang.handler.CategoryColors
+import com.v2ray.ang.ui.mobile.main.component.MainTabGroups
 import com.v2ray.ang.ui.mobile.main.component.MainTabPalette
+import com.v2ray.ang.ui.mobile.main.component.TabBand
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotEquals
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
+import java.io.File
 import kotlin.math.abs
 
 /**
- * SaeidPG 2.4.9-Spg8: the subscription-tab palette — each category carries its own curated AMOLED
- * accent as a sleek 1dp/1.5dp rounded pill border; the active tab adds a subtle translucent tint
- * (~20% of the category colour over #131922) and a bold pure-white title; no boxy white border.
+ * SaeidPG 2.4.9-Spg9: the subscription-tab strip palette and grouping — ONE wide, full-height
+ * coloured band per subscription category (crisp 3dp outline + subtle tint in its curated
+ * [CategoryColors] colour) wrapping all its tabs; no per-tab borders; the active tab gets a soft
+ * highlight pill with a bold pure-white title (WCAG AAA); inactive titles stay legible (#B4C2D2).
  */
 class MainTabContrastTest {
+
+    private fun item(
+        id: String,
+        remarks: String,
+        key: String?,
+        color: String?,
+        count: Int = 1,
+    ) = GroupMapItem(
+        id = id,
+        remarks = remarks,
+        serverCount = count,
+        categoryColor = color,
+        categoryKey = key,
+    )
+
+    private fun source(relativeUnderSrcMain: String): String {
+        val candidates = listOf(
+            File("src/main/$relativeUnderSrcMain"),
+            File("app/src/main/$relativeUnderSrcMain"),
+            File("V2rayNG/app/src/main/$relativeUnderSrcMain"),
+        )
+        return candidates.firstOrNull { it.isFile }?.readText()
+            ?: error("missing source $relativeUnderSrcMain: ${candidates.map { it.absolutePath }}")
+    }
+
+    @Test
+    fun tabsOfOneCategoryFormOneSingleBandAndBandBoundariesCoverEveryTab() {
+        val groups = listOf(
+            item("fav", "Favorites", null, null, count = 4),
+            item("all", "All", null, null, count = 40),
+            item("cf1", "CF · Decoy222", "cf subs", "#F59E0B"),
+            item("cf2", "CF · oob.0", "cf subs", "#F59E0B"),
+            item("cf3", "CF Backup", "cf subs", "#F59E0B"),
+            item("my1", "My Host", "my host", "#2DD4A0"),
+            item("free1", "Free 1", "free subs", "#38BDF8"),
+            item("free2", "Free 2", "free subs", "#38BDF8"),
+            item("un1", "Uncategorized 1", "", CategoryColors.UNCATEGORIZED_HEX),
+            item("un2", "Uncategorized 2", "", CategoryColors.UNCATEGORIZED_HEX),
+        )
+
+        val bands = MainTabGroups.bands(groups)
+
+        assertEquals(5, bands.size)
+        assertEquals(
+            listOf(TabBand(null, 0, 2, null), TabBand("cf subs", 2, 5, "#F59E0B"), TabBand("my host", 5, 6, "#2DD4A0"),
+                TabBand("free subs", 6, 8, "#38BDF8"), TabBand("", 8, 10, CategoryColors.UNCATEGORIZED_HEX)),
+            bands,
+        )
+        // Every tab lies in exactly one band, in order, with no gap or overlap.
+        var cursor = 0
+        bands.forEach { band ->
+            assertEquals(cursor, band.startIndex)
+            assertTrue(band.endIndex > band.startIndex)
+            cursor = band.endIndex
+        }
+        assertEquals(groups.size, cursor)
+        // One single band per category: no category key appears in two bands.
+        val realKeys = bands.filterNot { it.isVirtual }.map { it.key }
+        assertEquals(realKeys.size, realKeys.toSet().size, "each category must get exactly one band")
+        // All tabs inside a band carry that band's group key and colour.
+        bands.forEach { band ->
+            for (i in band.startIndex until band.endIndex) {
+                assertEquals(band.key, groups[i].categoryKey)
+                assertEquals(band.colorHex, groups[i].categoryColor)
+            }
+            assertTrue(band.contains(band.startIndex) && band.contains(band.endIndex - 1))
+            assertFalse(band.contains(band.endIndex))
+        }
+        // Virtual Favorites + All share one neutral band; uncategorized is a real band of its own.
+        assertTrue(bands.first().isVirtual)
+        assertNull(bands.first().colorHex)
+        assertFalse(bands.last().isVirtual)
+        assertEquals("", bands.last().key)
+        // Empty / single inputs are handled.
+        assertEquals(emptyList<TabBand>(), MainTabGroups.bands(emptyList()))
+        assertEquals(listOf(TabBand("only", 0, 1, "#F59E0B")), MainTabGroups.bands(listOf(item("a", "A", "only", "#F59E0B"))))
+    }
+
+    @Test
+    fun theTabStripWiresGroupKeysAndDrawsBandsInsteadOfPerTabBorders() {
+        val viewModel = source("java/com/v2ray/ang/vm/MainViewModel.kt")
+        assertTrue(viewModel.contains("categoryKey = if (subscription.guid.isEmpty())"))
+        assertTrue(viewModel.contains("SubscriptionCategories.key(subscription.subscription.category) ?: \"\""))
+
+        val tab = source("java/com/v2ray/ang/ui/mobile/main/component/MainGroupTab.kt")
+        assertTrue(tab.contains("MainTabGroups.bands(groups)"))
+        assertTrue(tab.contains("GroupBand("))
+        assertTrue(tab.contains("MainTabPalette.bandBorder("))
+        assertTrue(tab.contains("MainTabPalette.bandSurface("))
+        assertTrue(tab.contains("MainTabPalette.tabSurface("))
+        // Only the group band has a border now: exactly one `.border(` in the file (inside GroupBand).
+        assertEquals(1, Regex("""\.border\(""").findAll(tab).count())
+        assertFalse(tab.contains("tabBorder"))
+        assertFalse(tab.contains("tabBorderWidthDp"))
+        // The band is as tall as the tab strip (36dp capsule) with clear spacing between groups.
+        assertEquals(MainTabPalette.BAND_HEIGHT_DP.dp, 36.dp)
+        assertTrue(tab.contains("private val BAND_SPACING = 8.dp"))
+        assertTrue(tab.contains("private val BAND_HEIGHT = MainTabPalette.BAND_HEIGHT_DP.dp"))
+    }
 
     @Test
     fun everyCategoryAccentIsTheCuratedPaletteColourInDarkAndUniquePerSwatch() {
@@ -31,101 +138,105 @@ class MainTabContrastTest {
     }
 
     @Test
-    fun inactivePillHasCalmDarkSurfaceAndThinTranslucentCategoryBorder() {
-        assertEquals(1f, MainTabPalette.tabBorderWidthDp(selected = false))
-        assertEquals(1f, MainTabPalette.INACTIVE_BORDER_WIDTH_DP)
-        assertTrue(MainTabPalette.INACTIVE_BORDER_ALPHA in 0.55f..0.65f)
-        val hex = "#F59E0B"
-        val border = MainTabPalette.tabBorder(dark = true, hex = hex, selected = false)
-        assertEquals(MainTabPalette.INACTIVE_BORDER_ALPHA, border.alpha, 0.001f)
-        assertEquals(Color(0xFFF59E0B).copy(alpha = MainTabPalette.INACTIVE_BORDER_ALPHA), border)
-        // Inactive tabs keep the calm dark surface, not a bright fill.
-        assertEquals(Color(0xFF131922), MainTabPalette.tabSurface(dark = true, hex = hex, selected = false))
-        assertEquals(MainTabPalette.DarkInactiveSurface, MainTabPalette.tabSurface(true, hex, false))
-        // Virtual tabs (Favorites / "All") belong to no category: transparent, neutral accent.
-        assertEquals(Color.Transparent, MainTabPalette.tabSurface(true, null, false))
-        assertEquals(MainTabPalette.NeutralAccent, MainTabPalette.accent(true, null))
-    }
-
-    @Test
-    fun activePillUsesSameCategoryColourWithCrisperBorderAndTranslucentTint() {
-        assertEquals(1.5f, MainTabPalette.tabBorderWidthDp(selected = true))
-        assertEquals(1.5f, MainTabPalette.ACTIVE_BORDER_WIDTH_DP)
-        assertEquals(1f, MainTabPalette.ACTIVE_BORDER_ALPHA)
-        assertTrue(MainTabPalette.ACTIVE_TINT_ALPHA in MainTabPalette.ACTIVE_TINT_ALPHA_RANGE)
-        assertTrue(MainTabPalette.ACTIVE_TINT_ALPHA in 0.16f..0.22f)
+    fun groupBandHasAWideFullStrengthOutlineAndAFullHeightCapsuleShape() {
+        // Not a thin hairline: 3dp, at least 2.5dp, drawn in the category colour at full strength.
+        assertEquals(3f, MainTabPalette.BAND_BORDER_WIDTH_DP)
+        assertEquals(3f, MainTabPalette.bandBorderWidthDp())
+        assertTrue(MainTabPalette.BAND_BORDER_WIDTH_DP >= 2.5f, "Saeid asked for a wide band outline")
+        assertEquals(1f, MainTabPalette.BAND_BORDER_ALPHA)
+        assertEquals(MainTabPalette.BAND_HEIGHT_DP / 2f, MainTabPalette.BAND_CORNER_DP, "full-height capsule")
+        assertEquals(36f, MainTabPalette.BAND_HEIGHT_DP)
 
         val hex = "#F59E0B"
-        val border = MainTabPalette.tabBorder(dark = true, hex = hex, selected = true)
+        val border = MainTabPalette.bandBorder(dark = true, hex = hex)
         assertEquals(1f, border.alpha, 0.001f)
         assertEquals(Color(0xFFF59E0B), border)
-        // No boxy white border any more.
-        assertNotEquals(MainTabPalette.DarkActiveTitle, border)
-
-        val activeSurface = MainTabPalette.tabSurface(dark = true, hex = hex, selected = true)
-        val expected = MainTabPalette.composite(Color(0xFFF59E0B), Color(0xFF131922), MainTabPalette.ACTIVE_TINT_ALPHA)
-        assertEquals(expected, activeSurface)
-        // The tint is subtle: clearly closer to the dark base than to the bright accent.
-        assertTrue(abs(activeSurface.luminance() - Color(0xFF131922).luminance()) <
-            abs(activeSurface.luminance() - Color(0xFFF59E0B).luminance()))
+        assertEquals(MainTabPalette.bandBorder(true, null), MainTabPalette.NeutralAccent)
+        // The band fill is a subtle tint of the group colour over the dark base, stronger when active.
+        assertTrue(MainTabPalette.BAND_TINT_ALPHA in MainTabPalette.BAND_TINT_ALPHA_RANGE)
+        assertTrue(MainTabPalette.BAND_ACTIVE_TINT_ALPHA > MainTabPalette.BAND_TINT_ALPHA)
+        val idle = MainTabPalette.bandSurface(true, hex, groupActive = false)
+        val active = MainTabPalette.bandSurface(true, hex, groupActive = true)
+        assertEquals(MainTabPalette.composite(Color(0xFFF59E0B), Color(0xFF131922), MainTabPalette.BAND_TINT_ALPHA), idle)
+        assertEquals(MainTabPalette.composite(Color(0xFFF59E0B), Color(0xFF131922), MainTabPalette.BAND_ACTIVE_TINT_ALPHA), active)
+        assertTrue(active.luminance() > idle.luminance(), "the active group's band tint is a visible step stronger")
+        assertTrue(active.luminance() < Color(0xFFF59E0B).luminance(), "band tint stays calm, not a bright fill")
     }
 
     @Test
-    fun activeTitleIsPureWhiteBoldAndReachesWcagAaaOnEveryCategoryTint() {
+    fun inactiveTabsCarryNoFillOrBorderAndStayReadableOnEveryBand() {
+        CategoryColors.PALETTE_HEXES.forEach { hex ->
+            assertEquals(Color.Transparent, MainTabPalette.tabSurface(true, hex, selected = false), "$hex inactive tab")
+            val band = MainTabPalette.bandSurface(true, hex, groupActive = false)
+            assertTrue(
+                MainTabPalette.contrastRatio(MainTabPalette.DarkInactiveTitle, band) >= 4.5f,
+                "$hex inactive title on its band"
+            )
+        }
+        assertEquals(Color.Transparent, MainTabPalette.tabSurface(true, null, selected = false), "virtual inactive tab")
+        assertEquals(Color(0xFFB4C2D2), MainTabPalette.DarkInactiveTitle)
+        assertTrue(MainTabPalette.contrastRatio(MainTabPalette.DarkInactiveTitle, MainTabPalette.bandSurface(true, null, false)) >= 4.5f)
+        assertTrue(MainTabPalette.contrastRatio(MainTabPalette.DarkInactiveTitle, MainTabPalette.DarkBarSurface) >= 4.5f)
+    }
+
+    @Test
+    fun activeTabGetsASoftPillAndPureWhiteBoldTitleAtWcagAaaOnEveryBand() {
         assertEquals(Color(0xFFFFFFFF), MainTabPalette.DarkActiveTitle)
         assertEquals(MainTabPalette.DarkActiveTitle, MainTabPalette.titleColor(dark = true, selected = true))
         assertEquals(MainTabPalette.DarkInactiveTitle, MainTabPalette.titleColor(dark = true, selected = false))
+        assertTrue(MainTabPalette.ACTIVE_PILL_ALPHA in MainTabPalette.ACTIVE_PILL_ALPHA_RANGE)
         CategoryColors.PALETTE_HEXES.forEach { hex ->
-            val surface = MainTabPalette.tabSurface(dark = true, hex = hex, selected = true)
-            val ratio = MainTabPalette.contrastRatio(MainTabPalette.DarkActiveTitle, surface)
-            assertTrue(ratio >= 7f, "$hex white active title was $ratio:1")
+            val band = MainTabPalette.bandSurface(true, hex, groupActive = true)
+            val pill = MainTabPalette.tabSurface(true, hex, selected = true)
+            assertEquals(
+                MainTabPalette.composite(Color.White, band, MainTabPalette.ACTIVE_PILL_ALPHA),
+                pill,
+                "$hex active pill"
+            )
+            // The pill is visibly a step lighter than its band (a soft highlight, still dark).
+            assertTrue(pill.luminance() > band.luminance(), "$hex pill highlight")
+            assertTrue(pill.luminance() < Color(0xFFF59E0B).luminance() * 0.4f || pill.luminance() < 0.35f)
+            // Bold pure-white title: AAA (>= 7:1) on the pill and on the band.
+            assertTrue(MainTabPalette.contrastRatio(MainTabPalette.DarkActiveTitle, pill) >= 7f, "$hex white on pill")
+            assertTrue(MainTabPalette.contrastRatio(MainTabPalette.DarkActiveTitle, band) >= 7f, "$hex white on band")
         }
-        assertTrue(MainTabPalette.DarkActiveTitle.luminance() > MainTabPalette.DarkInactiveTitle.luminance())
-        assertTrue(MainTabPalette.DarkInactiveTitle.luminance() < 0.6f)
+        // The neutral virtual band behaves the same.
+        val neutralPill = MainTabPalette.tabSurface(true, null, selected = true)
+        assertTrue(MainTabPalette.contrastRatio(MainTabPalette.DarkActiveTitle, neutralPill) >= 7f)
     }
 
     @Test
-    fun inactiveTitlesStayReadableOnTheCalmDarkSurfaceButClearlyMuted() {
-        val title = MainTabPalette.DarkInactiveTitle
-        assertEquals(Color(0xFFB4C2D2), title)
+    fun everyGroupOutlineStandsOutAgainstItsBandAndTheBar() {
         CategoryColors.PALETTE_HEXES.forEach { hex ->
-            val surface = MainTabPalette.tabSurface(dark = true, hex = hex, selected = false)
-            assertTrue(MainTabPalette.contrastRatio(title, surface) >= 4.5f, "inactive title on $hex surface")
+            val border = MainTabPalette.bandBorder(dark = true, hex = hex)
+            val idleBand = MainTabPalette.bandSurface(true, hex, groupActive = false)
+            val activeBand = MainTabPalette.bandSurface(true, hex, groupActive = true)
+            assertTrue(MainTabPalette.contrastRatio(border, idleBand) >= 4.5f, "$hex border on idle band")
+            assertTrue(MainTabPalette.contrastRatio(border, activeBand) >= 3f, "$hex border on active band (non-text UI)")
+            assertTrue(MainTabPalette.contrastRatio(border, MainTabPalette.DarkBarSurface) >= 4.5f, "$hex border on bar")
         }
-        assertTrue(MainTabPalette.contrastRatio(title, MainTabPalette.DarkBarSurface) >= 4.5f)
-        assertTrue(title.luminance() < MainTabPalette.DarkActiveTitle.luminance() * 0.6f)
+        // The virtual group's neutral outline reads too.
+        val neutralBorder = MainTabPalette.bandBorder(true, null)
+        assertTrue(MainTabPalette.contrastRatio(neutralBorder, MainTabPalette.bandSurface(true, null, false)) >= 4.5f)
+        assertTrue(MainTabPalette.contrastRatio(neutralBorder, MainTabPalette.DarkBarSurface) >= 4.5f)
     }
 
     @Test
-    fun bordersAndTintedSurfacesAreDistinguishableForEveryPaletteColour() {
-        CategoryColors.PALETTE_HEXES.forEach { hex ->
-            val activeBorder = MainTabPalette.tabBorder(dark = true, hex = hex, selected = true)
-            val activeSurface = MainTabPalette.tabSurface(dark = true, hex = hex, selected = true)
-            val inactiveSurface = MainTabPalette.tabSurface(dark = true, hex = hex, selected = false)
-            // Full-strength active border stands out (>= 3.5:1, WCAG non-text UI) on the tinted surface and >= 4.5:1 on the calm surface.
-            assertTrue(MainTabPalette.contrastRatio(activeBorder, activeSurface) >= 3.5f, "$hex active border")
-            assertTrue(MainTabPalette.contrastRatio(activeBorder, inactiveSurface) >= 4.5f, "$hex on inactive surface")
-            assertTrue(MainTabPalette.contrastRatio(activeBorder, MainTabPalette.DarkBarSurface) >= 4.5f)
-            // 60% inactive border composite still reads as a border over the calm surface (>= 2.5:1).
-            val inactiveComposite = MainTabPalette.composite(activeBorder, inactiveSurface, MainTabPalette.INACTIVE_BORDER_ALPHA)
-            assertTrue(MainTabPalette.contrastRatio(inactiveComposite, inactiveSurface) >= 2.5f, "$hex inactive border")
-        }
-    }
-
-    @Test
-    fun theActivePillBadgeIsClearerThanTheInactiveOne() {
+    fun badgesStayReadableInsideTheirBand() {
         val activeBadge = MainTabPalette.contrastRatio(MainTabPalette.DarkActiveBadgeText, MainTabPalette.DarkActiveBadgeBg)
         val inactiveBadge = MainTabPalette.contrastRatio(MainTabPalette.DarkInactiveBadgeText, MainTabPalette.DarkInactiveBadgeBg)
         assertTrue(activeBadge >= 7f, "active badge contrast $activeBadge")
         assertTrue(inactiveBadge >= 4.5f, "inactive badge contrast $inactiveBadge")
         assertNotEquals(MainTabPalette.DarkActiveBadgeBg, MainTabPalette.DarkInactiveBadgeBg)
         assertTrue(MainTabPalette.DarkActiveBadgeBg.luminance() > MainTabPalette.DarkInactiveBadgeBg.luminance())
-        // Inactive count pill text stays readable on the calm category surface.
-        assertTrue(MainTabPalette.contrastRatio(MainTabPalette.DarkInactiveBadgeText, MainTabPalette.DarkInactiveSurface) >= 4.5f)
+        // The inactive badge's own opaque background stands out from the tinted band it sits on.
+        assertTrue(
+            abs(MainTabPalette.DarkInactiveBadgeBg.luminance() - MainTabPalette.bandSurface(true, "#2DD4A0", false).luminance()) > 0.002f
+        )
     }
 
     @Test
-    fun theLightThemeKeepsTheSameHierarchyWithDarkenedCategoryTones() {
+    fun theLightThemeKeepsTheSameHierarchyWithDarkenedCategoryBands() {
         assertEquals(Color(0xFFEEF2F6), MainTabPalette.LightBarSurface)
         assertEquals(MainTabPalette.LightBarSurface, MainTabPalette.barSurface(false))
         assertEquals(Color(0xFF18202B), MainTabPalette.barSurface(true))
@@ -133,12 +244,18 @@ class MainTabContrastTest {
             val accent = MainTabPalette.accent(dark = false, hex = hex)
             // Light-theme tone is darkened but keeps the palette hue family.
             assertTrue(accent.luminance() < Color(CategoryColors.argb(hex)!!).luminance())
-            assertTrue(MainTabPalette.contrastRatio(accent, MainTabPalette.LightBarSurface) >= 3f, "$hex light border")
-            val activeSurface = MainTabPalette.tabSurface(dark = false, hex = hex, selected = true)
-            assertTrue(MainTabPalette.contrastRatio(MainTabPalette.LightActiveTitle, activeSurface) >= 7f, "$hex light title")
-            val inactiveSurface = MainTabPalette.tabSurface(dark = false, hex = hex, selected = false)
-            assertTrue(MainTabPalette.contrastRatio(MainTabPalette.LightInactiveTitle, inactiveSurface) >= 4.5f)
-            assertTrue(MainTabPalette.contrastRatio(accent, inactiveSurface) >= 3f)
+            assertTrue(MainTabPalette.contrastRatio(accent, MainTabPalette.LightBarSurface) >= 3f, "$hex light outline")
+            val idleBand = MainTabPalette.bandSurface(false, hex, groupActive = false)
+            val activeBand = MainTabPalette.bandSurface(false, hex, groupActive = true)
+            val pill = MainTabPalette.tabSurface(false, hex, selected = true)
+            assertTrue(MainTabPalette.contrastRatio(MainTabPalette.LightActiveTitle, activeBand) >= 7f, "$hex light active title on band")
+            assertTrue(MainTabPalette.contrastRatio(MainTabPalette.LightActiveTitle, pill) >= 7f, "$hex light active title on pill")
+            assertTrue(MainTabPalette.contrastRatio(MainTabPalette.LightInactiveTitle, idleBand) >= 4.5f, "$hex light inactive title")
+            assertTrue(MainTabPalette.contrastRatio(accent, activeBand) >= 3f, "$hex light outline on band")
+            // Light-theme pill is a stronger tint than its band (one visible step).
+            assertTrue(pill.luminance() < activeBand.luminance(), "$hex light pill")
+            assertTrue(pill.luminance() < idleBand.luminance(), "$hex light pill on idle band")
+            assertEquals(Color.Transparent, MainTabPalette.tabSurface(false, hex, selected = false))
         }
         assertEquals(MainTabPalette.LightActiveTitle, MainTabPalette.titleColor(dark = false, selected = true))
         assertEquals(MainTabPalette.LightInactiveTitle, MainTabPalette.titleColor(dark = false, selected = false))
@@ -160,5 +277,9 @@ class MainTabContrastTest {
         // composite with alpha 0 gives the background, alpha 1 the foreground.
         assertEquals(Color(0xFF131922), MainTabPalette.composite(Color.White, Color(0xFF131922), 0f))
         assertEquals(Color.White, MainTabPalette.composite(Color.White, Color(0xFF131922), 1f))
+        // No leftover per-tab border helper on the palette.
+        val palette = source("java/com/v2ray/ang/ui/mobile/main/component/MainTabPalette.kt")
+        assertFalse(palette.contains("fun tabBorder("))
+        assertFalse(palette.contains("fun tabBorderWidthDp("))
     }
 }
