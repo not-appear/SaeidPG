@@ -3,11 +3,15 @@ package com.v2ray.ang.ui.mobile.main.component
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.Button
 import androidx.compose.material3.Text
 import androidx.compose.foundation.pager.HorizontalPager
@@ -99,6 +103,7 @@ fun MainScreen(
         if (connectRequests > 0) onAction(MainAction.RestartService)
     }
 
+
     val isDarkTheme = LocalDarkTheme.current
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val scope = rememberCoroutineScope()
@@ -137,7 +142,10 @@ fun MainScreen(
     }
 
     val latestGroups by rememberUpdatedState(groups)
-    // Height of the floating connection bar, so the server lists can scroll clear of it.
+    // SaeidPG 2.4.9-Spg6: height of the bottom column's inner part (connection bar + testing strip when
+    // visible, WITHOUT the navigation-bar inset, which the outer column adds). The profile lists pad their
+    // bottom by this height + the navigation-bar inset + 16dp breathing room, so the very last card can
+    // always be scrolled completely clear above the connection bar and the phone's navigation buttons.
     var bottomBarHeightPx by remember { mutableIntStateOf(0) }
 
     LaunchedEffect(pagerState) {
@@ -228,6 +236,7 @@ fun MainScreen(
             MainMoreMenuAction.SmartSelect -> onAction(MainAction.SmartSelect)
             MainMoreMenuAction.Diagnostics -> onNavigate(MainDestination.Diagnostics)
             MainMoreMenuAction.SpeedTest -> onNavigate(MainDestination.SpeedTest)
+            MainMoreMenuAction.CleanIpScanner -> onNavigate(MainDestination.CleanIpScanner)
             MainMoreMenuAction.IranPresetToggle -> onAction(MainAction.ToggleIranPreset)
             MainMoreMenuAction.UpdateSubscriptions -> showUpdateAllConfirm = true
             MainMoreMenuAction.UpdateSubscriptionsMore -> showSubscriptionUpdateDialog = true
@@ -280,6 +289,7 @@ fun MainScreen(
                             MainMoreMenuAction.SmartSelect -> onAction(MainAction.SmartSelect)
                             MainMoreMenuAction.Diagnostics -> onNavigate(MainDestination.Diagnostics)
                             MainMoreMenuAction.SpeedTest -> onNavigate(MainDestination.SpeedTest)
+                            MainMoreMenuAction.CleanIpScanner -> onNavigate(MainDestination.CleanIpScanner)
                             MainMoreMenuAction.IranPresetToggle -> onAction(MainAction.ToggleIranPreset)
                             MainMoreMenuAction.UpdateSubscriptions -> showUpdateAllConfirm = true
                             MainMoreMenuAction.UpdateSubscriptionsMore -> showSubscriptionUpdateDialog = true
@@ -290,7 +300,11 @@ fun MainScreen(
             floatingActionButton = {},
         ) { innerPadding ->
             val layoutDirection = LocalLayoutDirection.current
-            val bottomBarHeight = with(LocalDensity.current) { bottomBarHeightPx.toDp() }
+            val bottomColumnHeight = with(LocalDensity.current) { bottomBarHeightPx.toDp() }
+            val navigationBarBottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+            val listBottomInset = MainListInset
+                .bottomPaddingDp(bottomColumnHeight.value, navigationBarBottom.value)
+                .dp
 
             Box(Modifier.fillMaxSize()) {
                 if (groups.isNotEmpty()) {
@@ -359,7 +373,7 @@ fun MainScreen(
                                     start = 0.dp,
                                     top = 0.dp,
                                     end = 0.dp,
-                                    bottom = bottomBarHeight + 8.dp
+                                    bottom = listBottomInset
                                 )
                             )
                         }
@@ -373,27 +387,53 @@ fun MainScreen(
         val testingState = remember(uiState.isTesting, uiState.status) {
             testingStripState(uiState.isTesting, uiState.status)
         }
+        // SaeidPG 2.4.9-Spg6: the navigation-bar inset sits on the outer column; the inner column (bar +
+        // testing strip) is what gets measured, and MainListInset adds the nav inset and 16dp breathing room
+        // on top of that measurement, so nothing is counted twice and the last card always clears the bar.
         Column(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
-                .onSizeChanged { bottomBarHeightPx = it.height },
+                .windowInsetsPadding(WindowInsets.navigationBars),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            if (testingState.visible) {
-                TestingProgressStrip(
-                    state = testingState,
-                    onStop = { onAction(MainAction.StopTest) },
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .onSizeChanged { bottomBarHeightPx = it.height },
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                if (testingState.visible) {
+                    TestingProgressStrip(
+                        state = testingState,
+                        onStop = { onAction(MainAction.StopTest) },
+                    )
+                }
+                MainBottomBar(
+                    displayText = displayText,
+                    isRunning = isRunning,
+                    isDarkTheme = isDarkTheme,
+                    onAction = onAction,
+                    connectionState = connectionBarState(isRunning, uiState.status),
                 )
             }
-            MainBottomBar(
-                displayText = displayText,
-                isRunning = isRunning,
-                isDarkTheme = isDarkTheme,
-                onAction = onAction,
-                connectionState = connectionBarState(isRunning, uiState.status),
-            )
         }
         }
+    }
+}
+
+/**
+ * SaeidPG 2.4.9-Spg6: the bottom padding of the profile lists on the main screen — the measured height of the
+ * bottom column (connection bar + testing strip when visible), plus the navigation-bar inset, plus
+ * [BREATHING_ROOM_DP] so the very last card scrolls completely clear above the bar and the phone's navigation
+ * buttons. Pure, unit-tested in MainListPaddingTest.
+ */
+internal object MainListInset {
+    const val BREATHING_ROOM_DP = 16
+
+    fun bottomPaddingDp(bottomColumnHeightDp: Float, navigationBarDp: Float): Float {
+        val column = if (bottomColumnHeightDp > 0f) bottomColumnHeightDp else 0f
+        val nav = if (navigationBarDp > 0f) navigationBarDp else 0f
+        return column + nav + BREATHING_ROOM_DP
     }
 }

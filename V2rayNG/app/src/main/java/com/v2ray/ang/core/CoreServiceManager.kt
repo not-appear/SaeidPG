@@ -24,6 +24,7 @@ import com.v2ray.ang.extension.delay
 import com.v2ray.ang.extension.isNotNullEmpty
 import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.handler.NotificationManager
+import com.v2ray.ang.handler.CleanIpAutoRotateRuntime
 import com.v2ray.ang.handler.SettingsManager
 import com.v2ray.ang.handler.SpeedtestManager
 import com.v2ray.ang.helper.MessageHelper
@@ -160,6 +161,9 @@ object CoreServiceManager {
             LogUtil.e(AppConfig.TAG, "StartCore-Manager: $message", e)
             MessageHelper.sendMsg2UI(service, AppConfig.MSG_STATE_START_FAILURE, userFacingReason(e))
             NotificationManager.cancelNotification()
+            // SaeidPG 2.4.9-Spg6: in "On fail" auto-rotate mode, move the selected config to the next clean IP
+            // and try again (it holds unless auto-rotate is explicitly enabled with >= 2 clean IPs).
+            CleanIpAutoRotateRuntime.onTunnelFailed(service)
             return false
         }
     }
@@ -184,6 +188,8 @@ object CoreServiceManager {
         currentVpnInterface = vpnInterface
         launchCore(service, vpnInterface)
         startNetworkMonitor(service)
+        // SaeidPG 2.4.9-Spg6: the optional clean-IP periodic watcher (it does nothing while auto-rotate is off).
+        CleanIpAutoRotateRuntime.onTunnelStarted(service)
     }
 
     /**
@@ -447,6 +453,8 @@ object CoreServiceManager {
     fun stopCoreLoop(): Boolean {
         connectionTestScope.coroutineContext.cancelChildren()
         val service = getService() ?: return false
+        // SaeidPG 2.4.9-Spg6: stop the optional clean-IP periodic watcher.
+        CleanIpAutoRotateRuntime.onTunnelStopped()
 
         networkMonitor?.unregister()
         networkMonitor = null
@@ -556,6 +564,8 @@ object CoreServiceManager {
             if (networkMonitor === askedBy) {
                 MessageHelper.sendMsg2UI(service, AppConfig.MSG_STATE_START_FAILURE, userFacingReason(e))
             }
+            // SaeidPG 2.4.9-Spg6: in "On fail" auto-rotate mode, rotate to the next clean IP and retry.
+            CleanIpAutoRotateRuntime.onTunnelFailed(service)
         } finally {
             isReloading = false
         }

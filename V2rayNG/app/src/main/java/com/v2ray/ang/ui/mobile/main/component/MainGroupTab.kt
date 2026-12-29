@@ -190,17 +190,20 @@ private fun GroupTabItem(
     // category is one step darker (shade 1), so the blocks stay readable in both
     // themes. SaeidPG 2.4.9-Spg5: the selected tab is a clean slate/light neutral
     // pill with a crisp border instead of a loud solid emerald slab (AMOLED
-    // Emerald is reserved for LIVE / CONNECTED status).
+    // Emerald is reserved for LIVE / CONNECTED status). SaeidPG 2.4.9-Spg6: the
+    // active tab now stands apart clearly — lighter slate surface (#263447), a
+    // crisp #94A3B8 border at 72%, a pure white title and a clearer pill badge —
+    // while inactive tabs stay recessed and muted (see MainTabPalette).
     val dark = colors.surface.luminance() < 0.5f
     val tabBackground = when {
-        selected -> colors.onSurface.copy(alpha = if (dark) 0.14f else 0.08f)
-        group.categoryShade == 1 -> colors.onSurface.copy(alpha = if (dark) 0.07f else 0.05f)
+        selected -> MainTabPalette.activeSurface(dark)
+        group.categoryShade == 1 -> colors.onSurface.copy(alpha = if (dark) 0.06f else 0.05f)
         else -> Color.Transparent
     }
     val tabBorder = if (selected) {
         Modifier.border(
             width = 1.dp,
-            color = colors.onSurface.copy(alpha = if (dark) 0.30f else 0.20f),
+            color = MainTabPalette.activeBorder(dark),
             shape = CircleShape,
         )
     } else {
@@ -229,8 +232,8 @@ private fun GroupTabItem(
             modifier = Modifier.weight(1f, fill = false),
             text = group.remarks,
             style = MaterialTheme.typography.bodySmall,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-            color = if (selected) colors.onSurface else colors.onSurfaceVariant,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+            color = if (selected) MainTabPalette.activeTitle(dark) else MainTabPalette.inactiveTitle(dark),
             maxLines = 1,
             softWrap = false,
             overflow = TextOverflow.Ellipsis
@@ -242,8 +245,8 @@ private fun GroupTabItem(
                     .defaultMinSize(minWidth = 16.dp, minHeight = 16.dp)
                     .clip(CircleShape)
                     .background(
-                        if (selected) colors.onSurface.copy(alpha = 0.12f)
-                        else colors.onSurfaceVariant.copy(alpha = 0.35f)
+                        if (selected) MainTabPalette.activeBadgeBg(dark)
+                        else MainTabPalette.inactiveBadgeBg(dark)
                     )
                     .padding(horizontal = 4.dp),
                 contentAlignment = Alignment.Center
@@ -251,7 +254,8 @@ private fun GroupTabItem(
                 Text(
                     text = count.toString(),
                     style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, lineHeight = 12.sp),
-                    color = if (selected) colors.onSurface else colors.surface,
+                    color = if (selected) MainTabPalette.activeBadgeText(dark) else MainTabPalette.inactiveBadgeText(dark),
+                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
                     maxLines = 1,
                     softWrap = false
                 )

@@ -36,6 +36,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.v2ray.ang.R
 import com.v2ray.ang.handler.CloudflareDialModePreset
+import com.v2ray.ang.handler.NetworkPresetKind
 
 /** SaeidPG: Mode 1 (IPv4 Decoy222) accent — warm amber. */
 val CloudflareDecoyAmber = Color(0xFFF59E0B)
@@ -146,6 +147,11 @@ fun CloudflareDialModeFields(
                 supportingText = ipv4SupportingText,
                 placeholder = CloudflareDialModePreset.IPV4_DECOY_SERVER,
             )
+            // SaeidPG 2.4.9-Spg6: one tap into the shared clean-IP scanner; the picked IP fills this field.
+            CleanIpScanFieldButton(
+                label = stringResource(R.string.clean_ip_scan_for_ipv4),
+                onPicked = onIpv4Change,
+            )
             FormTextField(
                 label = stringResource(R.string.cloudflare_decoy_domain_label),
                 value = domain,
@@ -155,6 +161,15 @@ fun CloudflareDialModeFields(
                 isError = isDomainError,
                 supportingText = domainSupportingText,
                 placeholder = CloudflareDialModePreset.IPV4_DECOY_DOMAIN,
+                // SaeidPG 2.4.9-Spg6: the ↻ Refresh / Pick button beside the decoy domain — opens the
+                // shared live presets picker (presets/network-presets.json) with 1-click apply.
+                trailingIcon = {
+                    NetworkPresetPickButton(
+                        kind = NetworkPresetKind.DECOY,
+                        currentValue = domain,
+                        onPick = onDomainChange,
+                    )
+                },
             )
         }
         CloudflareModeOption(
@@ -175,6 +190,11 @@ fun CloudflareDialModeFields(
                 isError = isIpv6Error,
                 supportingText = ipv6SupportingText,
                 placeholder = CloudflareDialModePreset.DEFAULT_IPV6,
+            )
+            // SaeidPG 2.4.9-Spg6: one tap into the shared clean-IP scanner; the picked IPv6 fills this field.
+            CleanIpScanFieldButton(
+                label = stringResource(R.string.clean_ip_scan_for_ipv6),
+                onPicked = onIpv6Change,
             )
         }
     }

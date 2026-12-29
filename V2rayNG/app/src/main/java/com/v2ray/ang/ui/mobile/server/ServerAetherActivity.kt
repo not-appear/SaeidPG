@@ -228,7 +228,16 @@ class ServerAetherActivity : BaseServerActivity() {
                         uiState.aetherMasqueSni,
                         { uiState.aetherMasqueSni = it },
                         keyboardType = KeyboardType.Uri,
-                        supportingText = stringResource(R.string.aether_hint_masque_sni)
+                        supportingText = stringResource(R.string.aether_hint_masque_sni),
+                        // SaeidPG 2.4.9-Spg6: the ↻ Refresh / Pick button beside the SNI field — opens the
+                        // shared live presets picker (presets/network-presets.json) with 1-click apply.
+                        trailingIcon = {
+                            com.v2ray.ang.ui.mobile.compose.NetworkPresetPickButton(
+                                kind = com.v2ray.ang.handler.NetworkPresetKind.SNI,
+                                currentValue = uiState.aetherMasqueSni,
+                                onPick = { uiState.aetherMasqueSni = it },
+                            )
+                        },
                     )
                 }
                 if (usesHttp2) {

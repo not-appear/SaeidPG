@@ -59,7 +59,7 @@ import com.v2ray.ang.ui.tv.compose.dpadTopBarFocusNavigation
 import com.v2ray.ang.ui.tv.compose.dpadVerticalFocusNavigation
 import com.v2ray.ang.ui.tv.compose.rememberTvTextFieldState
 
-internal val tvMoreMenuActions = MainMoreMenuAction.entries - setOf(MainMoreMenuAction.RestartService, MainMoreMenuAction.DeleteAll, MainMoreMenuAction.UpdateSubscriptionsMore, MainMoreMenuAction.Diagnostics, MainMoreMenuAction.SpeedTest)
+internal val tvMoreMenuActions = MainMoreMenuAction.entries - setOf(MainMoreMenuAction.RestartService, MainMoreMenuAction.DeleteAll, MainMoreMenuAction.UpdateSubscriptionsMore, MainMoreMenuAction.Diagnostics, MainMoreMenuAction.SpeedTest, MainMoreMenuAction.CleanIpScanner)
 
 internal enum class TvToolbarAction {
     Start, Test, Search, Add, Restart, More;
@@ -266,5 +266,6 @@ private fun MainMoreMenuAction.dispatch(
         MainMoreMenuAction.IranPresetToggle -> onAction(MainAction.ToggleIranPreset)
         MainMoreMenuAction.Diagnostics -> Unit // Not shown in the TV menu.
         MainMoreMenuAction.SpeedTest -> Unit // Not shown in the TV menu.
+        MainMoreMenuAction.CleanIpScanner -> Unit // Not shown in the TV menu.
     }
 }

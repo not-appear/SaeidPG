@@ -8,16 +8,13 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.absolutePadding
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
@@ -145,10 +142,11 @@ fun MainBottomBar(
     Box(
         modifier = modifier
             // On wide screens (tablets, landscape) the bar keeps a phone-like width and stays centered
-            // instead of stretching across the whole screen.
+            // instead of stretching across the whole screen. SaeidPG 2.4.9-Spg6: the navigation-bar inset is
+            // applied by the bottom column in MainScreen (so the profile list adds it once, on top of the
+            // measured bar + testing strip height, see MainListInset).
             .widthIn(max = BAR_MAX_WIDTH)
             .fillMaxWidth()
-            .windowInsetsPadding(WindowInsets.navigationBars)
             .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 14.dp)
     ) {
         // Forced left-to-right so that the button stays on the physical right edge in every language;

@@ -143,13 +143,13 @@ class BackupViewModel(application: Application) : BaseViewModel(application) {
         }
     }
 
-    fun generateBackupFileName(appName: String): String {
-        val dateFormatted = SimpleDateFormat(
-            "yyyy-MM-dd-HH-mm-ss",
-            Locale.getDefault()
-        ).format(System.currentTimeMillis())
-        return "${appName}_${dateFormatted}.zip"
-    }
+    /**
+     * SaeidPG 2.4.9-Spg6: `SaeidPG_Backup_YYYY-MM-DD_HH-mm.zip` (see [BackupNaming]) — the local export name,
+     * the shared file name and the WebDAV temp archive all come from here. Restore never parses the name, so
+     * backups with the old `<app>_yyyy-MM-dd-HH-mm-ss.zip` format (and SaeidNG's) keep restoring exactly.
+     */
+    fun generateBackupFileName(appName: String): String =
+        com.v2ray.ang.handler.BackupNaming.fileName(appName, System.currentTimeMillis())
 
     fun shareBackup(cacheDir: File, appName: String) {
         launchFileOperation("share backup") {

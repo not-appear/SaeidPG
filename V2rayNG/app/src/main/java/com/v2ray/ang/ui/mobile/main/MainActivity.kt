@@ -239,6 +239,7 @@ open class MainActivity : HelperBaseComponentActivity() {
                 mainViewModel.uiState.value.selectedGuid
             )
             MainDestination.CheckUpdate -> Intent(this, CheckUpdateActivity::class.java)
+            MainDestination.CleanIpScanner -> Intent(this, com.v2ray.ang.ui.mobile.CleanIpScannerActivity::class.java)
             MainDestination.BackupRestore -> Intent(this, BackupActivity::class.java)
             MainDestination.About -> Intent(this, AboutActivity::class.java)
             MainDestination.TelegramChannel -> {

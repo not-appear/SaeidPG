@@ -51,6 +51,8 @@ enum class MainMoreMenuAction(@StringRes val labelRes: Int) {
     SmartSelect(R.string.menu_smart_select),
     // SaeidPG: in-app speed test through a config's own tunnel.
     SpeedTest(R.string.menu_speed_test),
+    // SaeidPG 2.4.9-Spg6: the shared clean-IP scanner.
+    CleanIpScanner(R.string.menu_clean_ip_scanner),
     IranPresetToggle(R.string.menu_iran_preset_toggle),
     UpdateSubscriptions(R.string.title_sub_update),
     UpdateSubscriptionsMore(R.string.title_sub_update_more)
