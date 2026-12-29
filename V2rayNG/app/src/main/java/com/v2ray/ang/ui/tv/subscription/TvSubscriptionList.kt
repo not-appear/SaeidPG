@@ -202,13 +202,9 @@ internal fun TvSubscriptionList(
     if (ready) {
         when (dialog) {
             SubscriptionControl.Update -> {
-                // SaeidPG: updating every subscription replaces configs wholesale; warn before it starts.
-                TvConfirmDialog(
-                    message = stringResource(R.string.confirm_update_all_subscriptions),
-                    confirmText = stringResource(R.string.title_sub_update),
-                    onConfirm = { dismiss(); onUpdate(null) },
-                    onDismiss = dismiss
-                )
+                // SaeidPG 2.4.9-Spg8: update immediately, without a confirmation popup.
+                dismiss()
+                onUpdate(null)
             }
             SubscriptionControl.UpdateMore -> {
                 TvSubscriptionUpdateDialog(getUpdatableSubscriptions, onSetUpdateOption,

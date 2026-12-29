@@ -119,6 +119,15 @@ internal object ProfileReplacement {
                     cfDialModeDomain = old.cfDialModeDomain,
                     cfDialModeSource = old.cfDialModeSource,
                     cfDialModeOriginal = old.cfDialModeOriginal,
+                    // SaeidPG 2.4.9-Spg8: per-config auto-rotate and Psiphon chain choices are manual
+                    // settings of this config: a subscription refresh keeps them.
+                    cfAutoRotateEnabled = old.cfAutoRotateEnabled,
+                    cfAutoRotateMode = old.cfAutoRotateMode,
+                    cfAutoRotateIntervalMin = old.cfAutoRotateIntervalMin,
+                    psiphonChainEnabled = old.psiphonChainEnabled,
+                    psiphonChainMode = old.psiphonChainMode,
+                    psiphonChainRegion = old.psiphonChainRegion,
+                    psiphonChainBundledList = old.psiphonChainBundledList,
                 )
             }
             val raw = if (keepStored) oldRaw else incomingRaw

@@ -35,4 +35,16 @@ interface ServiceControl {
      * @return True if the networks were accepted.
      */
     fun setUnderlyingNetworks(networks: Array<Network>?): Boolean = false
+
+    /**
+     * SaeidPG 2.4.9-Spg8: reloads the core in place while keeping the current VPN tun fd open
+     * (fail-closed routing/config reload). Returns true when the core was started again.
+     */
+    fun reloadInPlace(): Boolean = false
+
+    /**
+     * SaeidPG 2.4.9-Spg8: rebuilds the VPN interface for new per-app rules by establishing the new tun
+     * while the old one is still open, restarting the core on it, and closing the old fd afterwards.
+     */
+    fun rebuildVpnInterfaceAtomically(): Boolean = false
 }

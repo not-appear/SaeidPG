@@ -137,6 +137,8 @@ object AppConfig {
     const val PREF_DIAG_PLAIN_SUSPECTED = "pref_diag_plain_suspected"
     /** Subscription categories the user created, JSON array of names in the user's order; see SubscriptionCategories. */
     const val PREF_SUBSCRIPTION_CATEGORIES = "pref_subscription_categories"
+    /** SaeidPG 2.4.9-Spg8: per-category accent colours, JSON object category key -> #RRGGBB; see CategoryColors. */
+    const val PREF_SUBSCRIPTION_CATEGORY_COLORS = "pref_subscription_category_colors"
     /** Categories hidden from the main screen's top tabs, JSON array of names; see SubscriptionCategories. */
     const val PREF_HIDDEN_SUBSCRIPTION_CATEGORIES = "pref_hidden_subscription_categories"
     /** Categories collapsed in the subscription list, JSON array of names ("" = uncategorized). */
@@ -302,6 +304,17 @@ object AppConfig {
     const val MSG_STATE_STOP = 4
     const val MSG_STATE_STOP_SUCCESS = 41
     const val MSG_STATE_RESTART = 5
+    /**
+     * SaeidPG 2.4.9-Spg8: fail-closed in-place reload — keeps the VPN tun fd open and rebuilds the Xray
+     * config on it (Own List / routing / config changes). Packets are held by the open tun and cannot
+     * bypass while the core restarts.
+     */
+    const val MSG_STATE_RELOAD_IN_PLACE = 10
+    /**
+     * SaeidPG 2.4.9-Spg8: atomic per-app VPN rebuild — establish() the new tun while the old one is still
+     * open, restart the core on it, and only then close the old fd (zero-leak handoff).
+     */
+    const val MSG_STATE_REBUILD_VPN = 13
     const val MSG_MEASURE_DELAY = 6
     const val MSG_MEASURE_DELAY_RESULT = 61
     const val MSG_MEASURE_DELAY_CANCEL = 62

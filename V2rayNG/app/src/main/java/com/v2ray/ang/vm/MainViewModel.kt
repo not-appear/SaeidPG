@@ -32,6 +32,9 @@ import com.v2ray.ang.dto.UrlContentRequest
 import com.v2ray.ang.fmt.CustomConfigImport
 import com.v2ray.ang.core.LauncherManager
 import com.v2ray.ang.handler.AngConfigManager
+import com.v2ray.ang.handler.CategoryColors
+import com.v2ray.ang.handler.CleanIpAutoRotateRuntime
+import com.v2ray.ang.handler.CleanIpRotateMode
 import com.v2ray.ang.handler.CloudflareDialModePreset
 import com.v2ray.ang.handler.CloudflareDialModeStore
 import com.v2ray.ang.handler.IranPreset
@@ -464,6 +467,12 @@ class MainViewModel(
             }
             MainAction.DismissCloudflareDialog -> _uiState.update { it.copy(cloudflareTarget = null) }
             is MainAction.SetCloudflareDialMode -> applyCloudflareDialMode(action.guid, action.enabled, action.mode, action.ipv6, action.ipv4, action.domain)
+            is MainAction.SetCloudflareAutoRotate -> {
+                val saved = CleanIpAutoRotateRuntime.setProfileAutoRotate(
+                    action.guid, action.enabled, CleanIpRotateMode.parse(action.mode), action.intervalMinutes
+                )
+                if (!saved) toastError(R.string.toast_failure)
+            }
             MainAction.RemoveAllServers -> removeAllServerAsync()
             MainAction.RemoveDuplicateServers -> removeDuplicateServerAsync()
             MainAction.RemoveInvalidServers -> removeInvalidServerAsync()
@@ -591,7 +600,8 @@ class MainViewModel(
             if (summary.ok && summary.changed) {
                 setupGroupTab(forceRefresh = true).join()
                 if (summary.selectedChanged) {
-                    withContext(Dispatchers.Main.immediate) { LauncherManager.restartService(app) }
+                    // SaeidPG 2.4.9-Spg8: fail-closed in-place reload keeps the VPN tun open.
+                    withContext(Dispatchers.Main.immediate) { LauncherManager.reloadInPlace(app) }
                 }
             }
         }
@@ -914,11 +924,28 @@ class MainViewModel(
                 // resolved favorites only.
                 val favoriteGuids = dataSource.getFavoriteGuids()
                 favoriteGuidSet = favoriteGuids.toSet()
+                val categories = dataSource.getSubscriptionCategories()
                 val tabSubscriptions = SubscriptionCategories.tabSubscriptions(
-                    dataSource.getSubscriptionCategories(),
+                    categories,
                     getSubscriptions(),
                     dataSource.getHiddenSubscriptionCategories()
                 )
+                // SaeidPG 2.4.9-Spg8: each category's curated accent colour for its sleek rounded
+                // pill border (auto-assigned so adjacent categories never share a colour);
+                // Favorites and "All" carry none (null).
+                val categoryColors = CategoryColors.assign(categories, dataSource.getSubscriptionCategoryColors())
+                val tabCategoryColors = tabSubscriptions.map { subscription ->
+                    if (subscription.guid.isEmpty()) {
+                        null
+                    } else {
+                        val categoryKey = SubscriptionCategories.key(subscription.subscription.category)
+                        if (categoryKey != null) {
+                            categoryColors[categoryKey] ?: CategoryColors.defaultHexFor(subscription.subscription.category)
+                        } else {
+                            CategoryColors.UNCATEGORIZED_HEX
+                        }
+                    }
+                }
                 // SaeidPG: alternating light/dark shade per category along
                 // the tab bar, so each category's subscriptions read as one
                 // block; Favorites and "All" carry no shade (-1).
@@ -939,6 +966,7 @@ class MainViewModel(
                         serverCount = dataSource.getServerCount(subscription.guid),
                         categoryShade = tabShades.getOrElse(index) { -1 },
                         categoryStart = tabStarts.getOrElse(index) { false },
+                        categoryColor = tabCategoryColors.getOrElse(index) { null },
                         cfDialMode = CloudflareDialModePreset.activeMode(
                             subscription.subscription.cfDialModeEnabled,
                             subscription.subscription.cfDialModeMode,

@@ -195,7 +195,16 @@ abstract class BaseServerActivity : BaseComponentActivity() {
                     ipv4SupportingText = if (state.cfIpv4Invalid) stringResource(R.string.cloudflare_ipv4_invalid) else null,
                     isDomainError = state.cfDomainInvalid,
                     domainSupportingText = if (state.cfDomainInvalid) stringResource(R.string.cloudflare_decoy_domain_invalid) else null,
+                    // SaeidPG 2.4.9-Spg8: per-config Auto-Rotate right inside the config's dialMode section.
+                    autoRotateEnabled = state.cfAutoRotateEnabled,
+                    autoRotateMode = state.cfAutoRotateMode,
+                    autoRotateIntervalMin = state.cfAutoRotateIntervalMin,
+                    onAutoRotateEnabledChange = { state.cfAutoRotateEnabled = it },
+                    onAutoRotateModeChange = { state.cfAutoRotateMode = it },
+                    onAutoRotateIntervalChange = { state.cfAutoRotateIntervalMin = it },
                 )
+                // SaeidPG 2.4.9-Spg8: general "Chain through Psiphon" for regular configs (bundled stock client).
+                PsiphonChainFields(state)
             }
         }
     }

@@ -1,0 +1,115 @@
+{
+  "version": 1,
+  "updated_at": "2026-12-29",
+  "description": "Tested operator recipes for Aether profiles. Every parameter value matches a real AetherOption value in this repository (AetherProtocol.type, AetherTransport.type, AetherOpener.type, AetherObfuscation.type, AetherScanMode.type, AetherIpVersion.type, AetherFingerprint.type, AetherPsiphon.type, AetherPsiphonMode.type, AetherPsiphonTactics.type).",
+  "recipes": [
+    {
+      "operator": "IR-MCI",
+      "name": "MCI H3 + STUN + Psiphon",
+      "description": "HTTP/3 MASQUE with the STUN opener and the tunnel carried through Psiphon (CDN fronting automatic). Preferred on MCI where UDP is throttled.",
+      "params": {
+        "protocol": "masque",
+        "transport": "h3",
+        "opener": "stun",
+        "obfuscation": "auto",
+        "scan_mode": "balanced",
+        "ip_version": "v4",
+        "fingerprint": "chrome",
+        "psiphon": "chain",
+        "psiphon_mode": "auto",
+        "psiphon_tactics": "auto",
+        "psiphon_bundled_list": true
+      }
+    },
+    {
+      "operator": "IR-MCI",
+      "name": "MCI H2 fallback",
+      "description": "HTTP/2 MASQUE fallback for MCI when HTTP/3 cannot get through.",
+      "params": {
+        "protocol": "masque",
+        "transport": "h2",
+        "opener": "auto",
+        "obfuscation": "firewall",
+        "scan_mode": "balanced",
+        "ip_version": "v4",
+        "fingerprint": "chrome",
+        "psiphon": "off",
+        "psiphon_mode": "auto",
+        "psiphon_tactics": "auto",
+        "psiphon_bundled_list": true
+      }
+    },
+    {
+      "operator": "Irancell",
+      "name": "Irancell H3",
+      "description": "HTTP/3 MASQUE over Irancell with the automatic opener and firewall obfuscation profile.",
+      "params": {
+        "protocol": "masque",
+        "transport": "h3",
+        "opener": "auto",
+        "obfuscation": "firewall",
+        "scan_mode": "balanced",
+        "ip_version": "v4",
+        "fingerprint": "chrome",
+        "psiphon": "off",
+        "psiphon_mode": "auto",
+        "psiphon_tactics": "auto",
+        "psiphon_bundled_list": true
+      }
+    },
+    {
+      "operator": "Irancell",
+      "name": "Irancell WG",
+      "description": "WireGuard WARP tunnel over Irancell.",
+      "params": {
+        "protocol": "wg",
+        "transport": "h3",
+        "opener": "off",
+        "obfuscation": "balanced",
+        "scan_mode": "balanced",
+        "ip_version": "v4",
+        "fingerprint": "chrome",
+        "psiphon": "off",
+        "psiphon_mode": "auto",
+        "psiphon_tactics": "auto",
+        "psiphon_bundled_list": true
+      }
+    },
+    {
+      "operator": "Irancell",
+      "name": "Irancell H2",
+      "description": "HTTP/2 MASQUE fallback over Irancell.",
+      "params": {
+        "protocol": "masque",
+        "transport": "h2",
+        "opener": "auto",
+        "obfuscation": "balanced",
+        "scan_mode": "balanced",
+        "ip_version": "v4",
+        "fingerprint": "chrome",
+        "psiphon": "off",
+        "psiphon_mode": "auto",
+        "psiphon_tactics": "auto",
+        "psiphon_bundled_list": true
+      }
+    },
+    {
+      "operator": "Wi-Fi / Zitel",
+      "name": "Wi-Fi H3 + STUN",
+      "description": "HTTP/3 MASQUE with the STUN opener on fixed/Wi-Fi networks (and Zitel CPEs).",
+      "params": {
+        "protocol": "masque",
+        "transport": "h3",
+        "opener": "stun",
+        "obfuscation": "auto",
+        "scan_mode": "balanced",
+        "ip_version": "v4",
+        "fingerprint": "chrome",
+        "psiphon": "off",
+        "psiphon_mode": "auto",
+        "psiphon_tactics": "auto",
+        "psiphon_bundled_list": true
+      }
+    }
+  ]
+}

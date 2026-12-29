@@ -78,13 +78,11 @@ internal fun TvMainDialogs(
         )
     }
     if (showUpdateAllConfirm) {
-        // SaeidPG: updating every subscription replaces configs wholesale; warn before it starts.
-        TvConfirmDialog(
-            message = stringResource(R.string.confirm_update_all_subscriptions),
-            confirmText = stringResource(R.string.title_sub_update),
-            onConfirm = { showUpdateAllConfirm = false; onAction(MainAction.UpdateSubscriptions) },
-            onDismiss = { showUpdateAllConfirm = false }
-        )
+        // SaeidPG 2.4.9-Spg8: subscription updates run immediately, without a confirmation popup.
+        LaunchedEffect(Unit) {
+            showUpdateAllConfirm = false
+            onAction(MainAction.UpdateSubscriptions)
+        }
     }
     shareTarget?.let { target ->
         TvActionDialog(

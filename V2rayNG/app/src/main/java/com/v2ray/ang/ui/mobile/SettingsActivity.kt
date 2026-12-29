@@ -648,7 +648,8 @@ fun SettingsScreen(
                     onCheckedChange = {
                         directExceptionsEnabled = it
                         SettingsManager.setDirectExceptionsEnabled(it)
-                        SettingsChangeManager.makeRestartService()
+                        // SaeidPG 2.4.9-Spg8: fail-closed in-place routing reload (tun stays open, no disconnect leak).
+                        SettingsChangeManager.makeReloadRouting()
                     }
                 )
                 SettingsMenuItem(
@@ -732,7 +733,8 @@ fun SettingsScreen(
             onEntriesChange = {
                 directExceptions = it
                 SettingsManager.setDirectExceptions(it)
-                SettingsChangeManager.makeRestartService()
+                // SaeidPG 2.4.9-Spg8: apply immediately with a fail-closed in-place routing reload.
+                SettingsChangeManager.makeReloadRouting()
             },
             onDismiss = { showDirectExceptions = false }
         )

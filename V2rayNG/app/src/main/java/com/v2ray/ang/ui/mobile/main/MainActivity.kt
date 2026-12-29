@@ -9,7 +9,16 @@ import android.view.KeyEvent
 import androidx.activity.compose.BackHandler
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.viewModels
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.res.stringResource
+import com.v2ray.ang.handler.VpnLockdownStatus
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
 import com.v2ray.ang.core.LauncherManager
@@ -58,6 +67,9 @@ open class MainActivity : HelperBaseComponentActivity() {
     /** PattNG: whether this screen hands over to the TV screen, see [televisionDestination]. */
     private var forwardingToTv = false
 
+    /** SaeidPG 2.4.9-Spg8: a per-app TUN rebuild requested while connected needs the zero-leak warning first. */
+    private var pendingPerAppWarning by mutableStateOf(false)
+
     /**
      * PattNG: the TV screen, when the phone's main screen opens on a TV, as from the notification, after an import or
      * from the scanner shortcut (upstream opens it from the TV launcher alone), with the intent's extras, so that an
@@ -97,17 +109,33 @@ open class MainActivity : HelperBaseComponentActivity() {
             val selectedProfileSaved = action == ProfileEditorResult.ACTION_SAVED &&
                     data.getStringExtra(ProfileEditorResult.EXTRA_GUID) == mainViewModel.uiState.value.selectedGuid
             mainViewModel.onAction(MainAction.RefreshGroups)
-            if (restartService || selectedProfileSaved) LauncherManager.restartService(this)
+            if (restartService) LauncherManager.restartService(this) else if (selectedProfileSaved) LauncherManager.reloadInPlace(this)
         }
 
     protected val settingsActivityLauncher =
         registerForActivityResult(ActivityResultContracts.StartActivityForResult()) {
-            val restartService = SettingsChangeManager.consumeRestartService()
-            val refreshGroups = SettingsChangeManager.consumeSetupGroupTab()
             mainViewModel.refreshUiSettings()
-            if (refreshGroups) mainViewModel.onAction(MainAction.RefreshGroups)
-            if (restartService) LauncherManager.restartService(this)
+            applyPendingSettingsChanges()
         }
+
+    /**
+     * SaeidPG 2.4.9-Spg8: applies what returning screens asked for. Own List changes reload the core
+     * in place (fail-closed, tun fd kept open); per-app changes do an atomic TUN rebuild, with a
+     * gentle Zero-Leak warning first when the tunnel is connected and Lockdown is not confirmed on.
+     */
+    private fun applyPendingSettingsChanges() {
+        if (SettingsChangeManager.consumeSetupGroupTab()) mainViewModel.onAction(MainAction.RefreshGroups)
+        if (SettingsChangeManager.consumeRestartService()) LauncherManager.restartService(this)
+        if (SettingsChangeManager.consumeReloadRouting()) LauncherManager.reloadInPlace(this)
+        if (SettingsChangeManager.consumeReloadPerApp()) {
+            val state = VpnLockdownStatus.read(this)
+            if (VpnLockdownStatus.needsPerAppRebuildWarning(mainViewModel.uiState.value.isRunning, state)) {
+                pendingPerAppWarning = true
+            } else {
+                LauncherManager.rebuildPerAppVpn(this)
+            }
+        }
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         val destination = televisionDestination()
@@ -122,6 +150,12 @@ open class MainActivity : HelperBaseComponentActivity() {
 
         checkAndRequestPermission(PermissionType.POST_NOTIFICATIONS) {}
         handleRefreshIntent(intent)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        // SaeidPG 2.4.9-Spg8: also picks up live changes when returning from Per-App Proxy (not only Settings).
+        if (!forwardingToTv) applyPendingSettingsChanges()
     }
 
     override fun onStart() {
@@ -149,6 +183,26 @@ open class MainActivity : HelperBaseComponentActivity() {
         if (forwardingToTv) return
         BackHandler { moveTaskToBack(false) }
         MainContent(mainViewModel, ::handleMainAction, ::navigateTo)
+        if (pendingPerAppWarning) {
+            AlertDialog(
+                onDismissRequest = { pendingPerAppWarning = false },
+                title = { Text(stringResource(R.string.zero_leak_warning_title)) },
+                text = { Text(stringResource(R.string.zero_leak_per_app_warning)) },
+                confirmButton = {
+                    TextButton(onClick = {
+                        pendingPerAppWarning = false
+                        LauncherManager.rebuildPerAppVpn(this@MainActivity)
+                    }) { Text(stringResource(R.string.zero_leak_apply_now)) }
+                },
+                dismissButton = {
+                    TextButton(onClick = {
+                        pendingPerAppWarning = false
+                        runCatching { startActivity(VpnLockdownStatus.vpnSettingsIntent()) }
+                    }) { Text(stringResource(R.string.zero_leak_open_vpn_settings)) }
+                },
+                containerColor = MaterialTheme.colorScheme.surface
+            )
+        }
     }
 
     @Composable
@@ -377,7 +431,7 @@ open class MainActivity : HelperBaseComponentActivity() {
         val selected = mainViewModel.uiState.value.selectedGuid
         if (guid != selected) {
             mainViewModel.updateSelectedGuid(guid)
-            LauncherManager.restartService(this)
+            LauncherManager.reloadInPlace(this)
         }
     }
 

@@ -109,6 +109,8 @@ data class V2rayConfig(
             var multiplex: MuxBean? = null,
             /*Freedom*/
             var firewall: List<FreedomFirewallBean>? = null,
+            /*Socks (Xray flat outbound: settings.servers[])*/
+            var servers: ArrayList<Any>? = null,
         ) {
             data class FreedomFirewallBean(
                 var action: String? = null,

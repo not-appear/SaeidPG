@@ -63,6 +63,22 @@ object LauncherManager {
         MessageHelper.sendMsg2Service(context, AppConfig.MSG_STATE_RESTART, "")
     }
 
+    /**
+     * SaeidPG 2.4.9-Spg8: reloads the running core in place while keeping the VPN tun fd open
+     * (fail-closed: Own List / routing / config changes). Does nothing when the service is stopped.
+     */
+    fun reloadInPlace(context: Context) {
+        MessageHelper.sendMsg2Service(context, AppConfig.MSG_STATE_RELOAD_IN_PLACE, "")
+    }
+
+    /**
+     * SaeidPG 2.4.9-Spg8: rebuilds the VPN interface for new per-app rules by establishing the new
+     * tun while the old one is still open and closing the old fd only after the core runs on the new one.
+     */
+    fun rebuildPerAppVpn(context: Context) {
+        MessageHelper.sendMsg2Service(context, AppConfig.MSG_STATE_REBUILD_VPN, "")
+    }
+
     /** Restarts the active daemon, or delegates to the caller's permission-aware start flow. */
     fun restartServiceOrStart(context: Context, startIfStopped: () -> Unit) {
         MessageHelper.sendMsg2ServiceForResult(context, AppConfig.MSG_STATE_RESTART, "") { handled ->

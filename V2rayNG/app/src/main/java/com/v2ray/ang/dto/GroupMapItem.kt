@@ -6,6 +6,10 @@ data class GroupMapItem(
     // SaeidPG: stable count known before any group page loads, so tab widths
     // do not change (and the bar does not jitter) as neighbouring groups preload.
     var serverCount: Int = 0,
+    // SaeidPG 2.4.9-Spg8: the curated accent colour (`#RRGGBB`) of this tab's subscription category,
+    // drawn as the thin rounded pill border (see CategoryColors / MainTabPalette). Null for the
+    // virtual Favorites / "All" tabs, which belong to no category.
+    var categoryColor: String? = null,
     // SaeidPG: which of the two alternating category shades this tab carries
     // in the top bar (0 or 1), so subscriptions of one category read as one
     // block and the next category is a shade apart; -1 for the virtual

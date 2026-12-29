@@ -48,6 +48,7 @@ import com.v2ray.ang.ui.mobile.compose.AppTopBar
 import com.v2ray.ang.ui.mobile.compose.ConfirmDialog
 import com.v2ray.ang.ui.mobile.compose.ItemDivider
 import com.v2ray.ang.ui.mobile.compose.NavigationBarsBottomPadding
+import com.v2ray.ang.ui.mobile.compose.ZeroLeakLockdownCard
 import com.v2ray.ang.ui.mobile.compose.verticalScrollbar
 import com.v2ray.ang.vm.PerAppProxyViewModel
 
@@ -244,6 +245,9 @@ fun PerAppProxyScreen(
                 }
             }
             AppDivider()
+
+            // SaeidPG 2.4.9-Spg8: Zero-Leak Lockdown status check + one-tap Android VPN settings button.
+            ZeroLeakLockdownCard()
 
             LazyColumn(
                 state = listState,

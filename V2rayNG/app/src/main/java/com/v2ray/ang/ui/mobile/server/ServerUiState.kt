@@ -41,6 +41,8 @@ import com.v2ray.ang.enums.AetherTransport
 import com.v2ray.ang.enums.EConfigType
 import com.v2ray.ang.enums.NetworkType
 import com.v2ray.ang.extension.nullIfBlank
+import com.v2ray.ang.handler.CleanIpAutoRotate
+import com.v2ray.ang.handler.CleanIpRotateMode
 import com.v2ray.ang.handler.CloudflareDialModePreset
 import com.v2ray.ang.util.JsonUtil
 
@@ -155,7 +157,16 @@ class ServerUiState(
     cfDialModeDomain: String = CloudflareDialModePreset.IPV4_DECOY_DOMAIN,
     cfDialModeSource: String? = null,
     cfDialModeOriginal: CfDialModeSnapshot? = null,
-    cfEditorInitialFive: CfDialModeSnapshot? = null
+    cfEditorInitialFive: CfDialModeSnapshot? = null,
+    // SaeidPG 2.4.9-Spg8: per-config clean-IP auto-rotate (right inside the Cloudflare dialMode editor).
+    cfAutoRotateEnabled: Boolean = false,
+    cfAutoRotateMode: String = CleanIpRotateMode.ON_FAIL.key,
+    cfAutoRotateIntervalMin: Int = CleanIpAutoRotate.DEFAULT_INTERVAL_MINUTES,
+    // SaeidPG 2.4.9-Spg8: general "Chain through Psiphon" for regular configs.
+    psiphonChainEnabled: Boolean = false,
+    psiphonChainMode: String = com.v2ray.ang.core.PsiphonChain.MODE_AUTO,
+    psiphonChainRegion: String = "",
+    psiphonChainBundledList: Boolean = true
 ) {
     /** The five fields as the editor opened, to tell a null original field from an explicit "" when capturing. */
     private val editorInitialFive: CfDialModeSnapshot? = cfEditorInitialFive
@@ -289,6 +300,13 @@ class ServerUiState(
     private var cfDialModeDomainState by mutableStateOf(cfDialModeDomain)
     var cfDialModeSource by mutableStateOf(cfDialModeSource)
     var cfDialModeOriginal by mutableStateOf(cfDialModeOriginal)
+    var cfAutoRotateEnabled by mutableStateOf(cfAutoRotateEnabled)
+    var cfAutoRotateMode by mutableStateOf(cfAutoRotateMode)
+    var cfAutoRotateIntervalMin by mutableStateOf(cfAutoRotateIntervalMin)
+    var psiphonChainEnabled by mutableStateOf(psiphonChainEnabled)
+    var psiphonChainMode by mutableStateOf(psiphonChainMode)
+    var psiphonChainRegion by mutableStateOf(psiphonChainRegion)
+    var psiphonChainBundledList by mutableStateOf(psiphonChainBundledList)
 
     /**
      * SaeidPG 2.4.9-Spg5: toggling the preset on captures the true original five fields once (from what the form
@@ -677,36 +695,45 @@ class ServerUiState(
             cfDialModeSource = null,
             cfDialModeOriginal = null,
         )
-        if (!cfDialModeEnabled) {
+        val result = if (!cfDialModeEnabled) {
             // Restore the true original snapshot byte-for-byte only while the form still shows it (toggling off
             // restored those values); an edit made after turning the preset off is kept as typed.
-            return if (snapshot != null && visibleCloudflareFieldsMatch(snapshot)) {
+            if (snapshot != null && visibleCloudflareFieldsMatch(snapshot)) {
                 CloudflareDialModePreset.restore(stripped, snapshot)
             } else {
                 stripped
             }
-        }
-        if (!CloudflareDialModePreset.isEligible(built)) {
+        } else if (!CloudflareDialModePreset.isEligible(built)) {
             // A type that cannot take the preset keeps the profile as the editor built it.
-            return stripped
-        }
-        val source = if (initialConfig.cfDialModeEnabled == true &&
-            initialConfig.cfDialModeSource == CloudflareDialModePreset.SOURCE_SUBSCRIPTION &&
-            CloudflareDialModePreset.normalizedMode(initialConfig.cfDialModeMode) == CloudflareDialModePreset.normalizedMode(cfDialModeMode) &&
-            CloudflareDialModePreset.resolvedIpv6(initialConfig.cfDialModeIpv6) == CloudflareDialModePreset.resolvedIpv6(cfDialModeIpv6) &&
-            CloudflareDialModePreset.resolvedIpv4(initialConfig.cfDialModeIpv4) == CloudflareDialModePreset.resolvedIpv4(cfDialModeIpv4) &&
-            CloudflareDialModePreset.resolvedDecoyDomain(initialConfig.cfDialModeDomain) == CloudflareDialModePreset.resolvedDecoyDomain(cfDialModeDomain)
-        ) {
-            CloudflareDialModePreset.SOURCE_SUBSCRIPTION
+            stripped
         } else {
-            CloudflareDialModePreset.SOURCE_PROFILE
+            val source = if (initialConfig.cfDialModeEnabled == true &&
+                initialConfig.cfDialModeSource == CloudflareDialModePreset.SOURCE_SUBSCRIPTION &&
+                CloudflareDialModePreset.normalizedMode(initialConfig.cfDialModeMode) == CloudflareDialModePreset.normalizedMode(cfDialModeMode) &&
+                CloudflareDialModePreset.resolvedIpv6(initialConfig.cfDialModeIpv6) == CloudflareDialModePreset.resolvedIpv6(cfDialModeIpv6) &&
+                CloudflareDialModePreset.resolvedIpv4(initialConfig.cfDialModeIpv4) == CloudflareDialModePreset.resolvedIpv4(cfDialModeIpv4) &&
+                CloudflareDialModePreset.resolvedDecoyDomain(initialConfig.cfDialModeDomain) == CloudflareDialModePreset.resolvedDecoyDomain(cfDialModeDomain)
+            ) {
+                CloudflareDialModePreset.SOURCE_SUBSCRIPTION
+            } else {
+                CloudflareDialModePreset.SOURCE_PROFILE
+            }
+            val effectiveSnapshot = snapshot ?: CloudflareDialModePreset.snapshotOf(stripped)
+            val base = CloudflareDialModePreset.restore(stripped, effectiveSnapshot).copy(cfDialModeOriginal = effectiveSnapshot)
+            when (val outcome = CloudflareDialModePreset.setProfile(base, true, cfDialModeMode, cfDialModeIpv6, source, cfDialModeIpv4, cfDialModeDomain)) {
+                is CloudflareDialModePreset.ProfileOutcome.Updated -> outcome.profile
+                is CloudflareDialModePreset.ProfileOutcome.Skipped -> stripped
+            }
         }
-        val effectiveSnapshot = snapshot ?: CloudflareDialModePreset.snapshotOf(stripped)
-        val base = CloudflareDialModePreset.restore(stripped, effectiveSnapshot).copy(cfDialModeOriginal = effectiveSnapshot)
-        return when (val outcome = CloudflareDialModePreset.setProfile(base, true, cfDialModeMode, cfDialModeIpv6, source, cfDialModeIpv4, cfDialModeDomain)) {
-            is CloudflareDialModePreset.ProfileOutcome.Updated -> outcome.profile
-            is CloudflareDialModePreset.ProfileOutcome.Skipped -> stripped
-        }
+        return result.copy(
+            cfAutoRotateEnabled = cfAutoRotateEnabled,
+            cfAutoRotateMode = CleanIpRotateMode.parse(cfAutoRotateMode).key,
+            cfAutoRotateIntervalMin = CleanIpAutoRotate.normalizeInterval(cfAutoRotateIntervalMin),
+            psiphonChainEnabled = psiphonChainEnabled,
+            psiphonChainMode = com.v2ray.ang.core.PsiphonChain.normalizedMode(psiphonChainMode),
+            psiphonChainRegion = com.v2ray.ang.core.PsiphonChain.normalizeRegion(psiphonChainRegion),
+            psiphonChainBundledList = psiphonChainBundledList,
+        )
     }
 
     // Preserve temporarily hidden fields without changing what a permanent save writes.
@@ -736,6 +763,13 @@ class ServerUiState(
         draft.cfDialModeDomain = cfDialModeDomain
         draft.cfDialModeSource = cfDialModeSource
         draft.cfDialModeOriginal = cfDialModeOriginal
+        draft.cfAutoRotateEnabled = cfAutoRotateEnabled
+        draft.cfAutoRotateMode = cfAutoRotateMode
+        draft.cfAutoRotateIntervalMin = cfAutoRotateIntervalMin
+        draft.psiphonChainEnabled = psiphonChainEnabled
+        draft.psiphonChainMode = psiphonChainMode
+        draft.psiphonChainRegion = psiphonChainRegion
+        draft.psiphonChainBundledList = psiphonChainBundledList
     }
 
     companion object {
@@ -858,7 +892,16 @@ class ServerUiState(
                     ?: CloudflareDialModePreset.IPV4_DECOY_DOMAIN,
                 cfDialModeSource = initialConfig.cfDialModeSource,
                 cfDialModeOriginal = initialConfig.cfDialModeOriginal,
-                cfEditorInitialFive = CloudflareDialModePreset.snapshotOf(initialConfig)
+                cfEditorInitialFive = CloudflareDialModePreset.snapshotOf(initialConfig),
+                cfAutoRotateEnabled = initialConfig.cfAutoRotateEnabled == true,
+                cfAutoRotateMode = CleanIpRotateMode.parse(initialConfig.cfAutoRotateMode).key,
+                cfAutoRotateIntervalMin = CleanIpAutoRotate.normalizeInterval(
+                    initialConfig.cfAutoRotateIntervalMin ?: CleanIpAutoRotate.DEFAULT_INTERVAL_MINUTES
+                ),
+                psiphonChainEnabled = initialConfig.psiphonChainEnabled == true,
+                psiphonChainMode = com.v2ray.ang.core.PsiphonChain.normalizedMode(initialConfig.psiphonChainMode),
+                psiphonChainRegion = initialConfig.psiphonChainRegion ?: "",
+                psiphonChainBundledList = initialConfig.psiphonChainBundledList != false
             )
 
         fun from(

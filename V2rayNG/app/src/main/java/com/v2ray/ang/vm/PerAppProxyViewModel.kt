@@ -62,7 +62,7 @@ class PerAppProxyViewModel(application: Application) : BaseViewModel(application
             currentSelection + packageName
         }
         replaceBlacklist(newSelection)
-        SettingsChangeManager.makeRestartService()
+        SettingsChangeManager.makeReloadPerApp()
     }
 
     private fun loadBlacklist(): Set<String> {
@@ -92,7 +92,7 @@ class PerAppProxyViewModel(application: Application) : BaseViewModel(application
             return
         }
         state.value = enabled
-        SettingsChangeManager.makeRestartService()
+        SettingsChangeManager.makeReloadPerApp()
     }
 
     // Load and filter apps
@@ -268,7 +268,7 @@ class PerAppProxyViewModel(application: Application) : BaseViewModel(application
 
     private fun enablePerAppProxyAndRestart() {
         if (_perAppProxyEnabled.value) {
-            SettingsChangeManager.makeRestartService()
+            SettingsChangeManager.makeReloadPerApp()
         } else {
             setPerAppProxyEnabled(true)
         }

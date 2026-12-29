@@ -115,7 +115,6 @@ fun MainScreen(
     var showDelDuplicateConfirm by remember { mutableStateOf(false) }
     var showDelInvalidConfirm by remember { mutableStateOf(false) }
     var showSubscriptionUpdateDialog by remember { mutableStateOf(false) }
-    var showUpdateAllConfirm by remember { mutableStateOf(false) }
     var showRemoveConfirm by rememberSaveable(stateSaver = ServerDeleteTarget.Saver) {
         mutableStateOf<ServerDeleteTarget?>(null)
     }
@@ -173,10 +172,7 @@ fun MainScreen(
         onConfirmDelInvalid = { showDelInvalidConfirm = false; onAction(MainAction.RemoveInvalidServers) },
         showRemoveConfirm = showRemoveConfirm,
         onDismissRemove = { showRemoveConfirm = null },
-        onConfirmRemove = { guid -> showRemoveConfirm = null; onAction(MainAction.RemoveServer(guid)) },
-        showUpdateAllConfirm = showUpdateAllConfirm,
-        onDismissUpdateAll = { showUpdateAllConfirm = false },
-        onConfirmUpdateAll = { showUpdateAllConfirm = false; onAction(MainAction.UpdateSubscriptions) }
+        onConfirmRemove = { guid -> showRemoveConfirm = null; onAction(MainAction.RemoveServer(guid)) }
     )
 
     if (shareTarget != null) {
@@ -205,6 +201,12 @@ fun MainScreen(
             eligible = CloudflareDialModePreset.isEligible(target.profile),
             switchTitle = stringResource(R.string.cloudflare_profile_switch_title),
             switchSummary = stringResource(R.string.cloudflare_profile_switch_summary),
+            initialAutoRotateEnabled = target.profile.cfAutoRotateEnabled == true,
+            initialAutoRotateMode = target.profile.cfAutoRotateMode,
+            initialAutoRotateIntervalMin = target.profile.cfAutoRotateIntervalMin,
+            onApplyAutoRotate = { rotEnabled, rotMode, rotInterval ->
+                onAction(MainAction.SetCloudflareAutoRotate(target.guid, rotEnabled, rotMode, rotInterval))
+            },
             onApply = { enabled, mode, ipv6, ipv4, domain ->
                 onAction(MainAction.SetCloudflareDialMode(target.guid, enabled, mode, ipv6, ipv4, domain))
             },
@@ -240,7 +242,9 @@ fun MainScreen(
             MainMoreMenuAction.SpeedTest -> onNavigate(MainDestination.SpeedTest)
             MainMoreMenuAction.CleanIpScanner -> onNavigate(MainDestination.CleanIpScanner)
             MainMoreMenuAction.IranPresetToggle -> onAction(MainAction.ToggleIranPreset)
-            MainMoreMenuAction.UpdateSubscriptions -> showUpdateAllConfirm = true
+            // SaeidPG 2.4.9-Spg8: update the active subscription (or all when "All" is selected)
+            // immediately — no confirmation popup; the result toast and progress line report it.
+            MainMoreMenuAction.UpdateSubscriptions -> onAction(MainAction.UpdateSubscriptions)
             MainMoreMenuAction.UpdateSubscriptionsMore -> showSubscriptionUpdateDialog = true
         }
     }
@@ -293,7 +297,8 @@ fun MainScreen(
                             MainMoreMenuAction.SpeedTest -> onNavigate(MainDestination.SpeedTest)
                             MainMoreMenuAction.CleanIpScanner -> onNavigate(MainDestination.CleanIpScanner)
                             MainMoreMenuAction.IranPresetToggle -> onAction(MainAction.ToggleIranPreset)
-                            MainMoreMenuAction.UpdateSubscriptions -> showUpdateAllConfirm = true
+                            // SaeidPG 2.4.9-Spg8: immediate update, no confirmation popup.
+                            MainMoreMenuAction.UpdateSubscriptions -> onAction(MainAction.UpdateSubscriptions)
                             MainMoreMenuAction.UpdateSubscriptionsMore -> showSubscriptionUpdateDialog = true
                         }
                     }

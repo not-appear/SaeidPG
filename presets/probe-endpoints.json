@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "updated_at": "2026-12-29",
+  "description": "Lightweight HTTPS probe endpoints for the Silent-Tunnel (connected but no data) 204 health check and AI service reachability checks. Probes are sent through the active local tunnel, never direct.",
+  "silent_tunnel": [
+    "https://cp.cloudflare.com/generate_204",
+    "https://www.gstatic.com/generate_204"
+  ],
+  "ai_checks": [
+    "https://chatgpt.com/",
+    "https://claude.ai/",
+    "https://gemini.google.com/"
+  ]
+}

@@ -3,8 +3,10 @@ package com.v2ray.ang.dto.entities
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.enums.EConfigType
 import com.v2ray.ang.extension.isNotNullEmpty
+import com.v2ray.ang.handler.CleanIpAutoRotate
+import com.v2ray.ang.handler.CleanIpAutoRotateState
+import com.v2ray.ang.handler.CleanIpRotateMode
 import com.v2ray.ang.util.Utils
-
 data class ProfileItem(
     val configVersion: Int = 4,
     val configType: EConfigType,
@@ -238,7 +240,46 @@ data class ProfileItem(
      * byte-for-byte when the preset is turned off, and used as the base when switching Mode 1 ↔ Mode 2.
      */
     var cfDialModeOriginal: CfDialModeSnapshot? = null,
+
+    /**
+     * SaeidPG 2.4.9-Spg8: per-config clean-IP auto-rotate, right beside the Cloudflare dialMode preset of
+     * this config (default null/false = OFF). Only rotates while the preset is active and the clean-IP cache
+     * has at least two clean IPs, always through the reversible preset snapshot (see CleanIpAutoRotate).
+     */
+    var cfAutoRotateEnabled: Boolean? = null,
+
+    /** SaeidPG 2.4.9-Spg8: "on_fail" (default) or "periodic"; see CleanIpRotateMode. */
+    var cfAutoRotateMode: String? = null,
+
+    /** SaeidPG 2.4.9-Spg8: minutes between rotations in periodic mode (15 / 30 / 60, default 30). */
+    var cfAutoRotateIntervalMin: Int? = null,
+
+    /**
+     * SaeidPG 2.4.9-Spg8: general "Chain through Psiphon" for this regular config, reusing the bundled
+     * libpsiphon-tunnel-core.so (default null/false = off). See PsiphonChain.
+     */
+    var psiphonChainEnabled: Boolean? = null,
+
+    /** SaeidPG 2.4.9-Spg8: "auto" (default), "cdn" (CDN fronting only) or "direct" (Direct only). */
+    var psiphonChainMode: String? = null,
+
+    /** SaeidPG 2.4.9-Spg8: two-letter exit country code; null/blank = Any country. */
+    var psiphonChainRegion: String? = null,
+
+    /** SaeidPG 2.4.9-Spg8: start from the bundled psiphon_servers.dat list (default true). */
+    var psiphonChainBundledList: Boolean? = null,
 ) {
+
+    /**
+     * SaeidPG 2.4.9-Spg8: the clean-IP auto-rotate setting of this config resolved with the scanner's global
+     * fallback: per-config fields win when set, else the global state applies; default OFF.
+     */
+    fun effectiveAutoRotate(global: CleanIpAutoRotateState): CleanIpAutoRotateState =
+        global.copy(
+            enabled = cfAutoRotateEnabled ?: global.enabled,
+            mode = cfAutoRotateMode?.let { CleanIpRotateMode.parse(it) } ?: global.mode,
+            intervalMinutes = CleanIpAutoRotate.normalizeInterval(cfAutoRotateIntervalMin ?: global.intervalMinutes),
+        )
 
     companion object {
         fun create(configType: EConfigType): ProfileItem =

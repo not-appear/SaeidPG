@@ -31,6 +31,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -58,8 +59,14 @@ import com.v2ray.ang.extension.toTrafficString
 import com.v2ray.ang.extension.toast
 import com.v2ray.ang.extension.toastError
 import com.v2ray.ang.core.LauncherManager
+import com.v2ray.ang.handler.CategoryColors
 import com.v2ray.ang.handler.CloudflareDialModePreset
 import com.v2ray.ang.handler.SubscriptionCategories
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import com.v2ray.ang.ui.mobile.base.BaseComponentActivity
 import com.v2ray.ang.ui.mobile.compose.AppTopBar
 import com.v2ray.ang.ui.mobile.compose.CloudflareBadge
@@ -157,9 +164,10 @@ fun SubSettingScreen(
     val hiddenCategories by viewModel.hiddenCategoriesFlow.collectAsStateWithLifecycle()
     // SaeidPG: collapsed sections, persisted across visits and restarts.
     val collapsedCategories by viewModel.collapsedCategoriesFlow.collectAsStateWithLifecycle()
+    // SaeidPG 2.4.9-Spg8: curated accent colour per category, editable in the category menu.
+    val categoryColors by viewModel.categoryColorsFlow.collectAsStateWithLifecycle()
     var showMenu by remember { mutableStateOf(false) }
     var showUpdateDialog by remember { mutableStateOf(false) }
-    var showUpdateAllConfirm by remember { mutableStateOf(false) }
     var removeTarget by remember { mutableStateOf<SubscriptionDeleteTarget?>(null) }
     // PattNG: read off the main thread with the subscriptions, see SubscriptionsViewModel.reload.
     val confirmRemove by viewModel.confirmRemove.collectAsStateWithLifecycle()
@@ -176,6 +184,7 @@ fun SubSettingScreen(
     var showNewCategory by remember { mutableStateOf(false) }
     var renameTarget by remember { mutableStateOf<String?>(null) }
     var deleteCategoryTarget by remember { mutableStateOf<String?>(null) }
+    var colorTarget by remember { mutableStateOf<String?>(null) }
     // SaeidPG: the subscription whose Cloudflare dialMode preset dialog is open.
     var cloudflareTarget by remember { mutableStateOf<SubscriptionCache?>(null) }
     val context = LocalContext.current
@@ -193,7 +202,7 @@ fun SubSettingScreen(
                 context.getString(R.string.cloudflare_sub_restored, result.restored, result.skipped)
             }
             context.toast(message)
-            if (result.selectedChanged) LauncherManager.restartService(context)
+            if (result.selectedChanged) LauncherManager.reloadInPlace(context)
         }
         viewModel.onCloudflareResultShown()
     }
@@ -261,13 +270,10 @@ fun SubSettingScreen(
                             onDismissRequest = { showMenu = false },
                             containerColor = MaterialTheme.colorScheme.surface
                         ) {
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.title_sub_update)) },
-                                onClick = {
-                                    showMenu = false
-                                    showUpdateAllConfirm = true
-                                }
-                            )
+                            // SaeidPG 2.4.9-Spg8: single-subscription refresh runs from each row's
+                            // refresh button immediately (no popup). The menu keeps the previewed
+                            // "choose" update, and "Update ALL subscriptions" is clearly separated
+                            // below a divider so it is never hit by mistake for one subscription.
                             DropdownMenuItem(
                                 text = { Text(stringResource(R.string.title_sub_update_more)) },
                                 onClick = {
@@ -281,6 +287,19 @@ fun SubSettingScreen(
                                     showMenu = false
                                     newCategoryFor = null
                                     showNewCategory = true
+                                }
+                            )
+                            androidx.compose.material3.HorizontalDivider()
+                            DropdownMenuItem(
+                                text = {
+                                    Text(
+                                        text = stringResource(R.string.title_update_all_subscriptions),
+                                        color = MaterialTheme.colorScheme.error
+                                    )
+                                },
+                                onClick = {
+                                    showMenu = false
+                                    onSubUpdate(null)
                                 }
                             )
                         }
@@ -326,6 +345,9 @@ fun SubSettingScreen(
                             name = section.category ?: stringResource(R.string.category_uncategorized),
                             count = totals[section.category] ?: section.subscriptions.size,
                             collapsed = isCollapsed,
+                            colorHex = section.category?.let {
+                                CategoryColors.colorFor(it, categoryColors)
+                            } ?: CategoryColors.UNCATEGORIZED_HEX,
                             onToggle = { viewModel.setCategoryCollapsed(section.category, !isCollapsed) },
                             onMoveUp = section.category?.takeIf { categoryIndex > 0 }
                                 ?.let { name -> { viewModel.moveCategory(name, -1) } },
@@ -336,6 +358,7 @@ fun SubSettingScreen(
                                 { visible: Boolean -> viewModel.setCategoryHidden(name, !visible) }
                             },
                             onRename = section.category?.let { name -> { renameTarget = name } },
+                            onColor = section.category?.let { name -> { colorTarget = name } },
                             onDelete = section.category?.let { name -> { deleteCategoryTarget = name } }
                         )
                     }
@@ -488,6 +511,18 @@ fun SubSettingScreen(
         )
     }
 
+    colorTarget?.let { name ->
+        CategoryColorDialog(
+            categoryName = name,
+            selectedHex = CategoryColors.colorFor(name, categoryColors),
+            onPick = { hex ->
+                colorTarget = null
+                viewModel.setCategoryColor(name, hex)
+            },
+            onDismiss = { colorTarget = null }
+        )
+    }
+
     deleteCategoryTarget?.let { name ->
         DeleteConfirmDialog(
             message = stringResource(R.string.message_delete_category),
@@ -542,17 +577,6 @@ fun SubSettingScreen(
         )
     }
 
-    if (showUpdateAllConfirm) {
-        // SaeidPG: updating every subscription replaces configs wholesale; warn before it starts.
-        ConfirmDialog(
-            title = stringResource(R.string.title_sub_update),
-            message = stringResource(R.string.confirm_update_all_subscriptions),
-            confirmText = stringResource(R.string.title_sub_update),
-            onConfirm = { showUpdateAllConfirm = false; onSubUpdate(null) },
-            onDismiss = { showUpdateAllConfirm = false }
-        )
-    }
-
     if (showUpdateDialog) {
         SubscriptionUpdateDialog(
             onLoadingStateChanged = { loading -> viewModel.setLoading(loading) },
@@ -572,12 +596,14 @@ private fun CategoryHeader(
     name: String,
     count: Int,
     collapsed: Boolean,
+    colorHex: String,
     onToggle: () -> Unit,
     onMoveUp: (() -> Unit)?,
     onMoveDown: (() -> Unit)?,
     visibleInTopBar: Boolean,
     onVisibleChange: ((Boolean) -> Unit)?,
     onRename: (() -> Unit)?,
+    onColor: (() -> Unit)?,
     onDelete: (() -> Unit)?
 ) {
     var showMenu by remember { mutableStateOf(false) }
@@ -595,6 +621,14 @@ private fun CategoryHeader(
             tint = MaterialTheme.colorScheme.onSurfaceVariant
         )
         Spacer(modifier = Modifier.width(4.dp))
+        // SaeidPG 2.4.9-Spg8: the category's accent colour swatch (same colour as its tab pill border).
+        Box(
+            modifier = Modifier
+                .size(10.dp)
+                .clip(CircleShape)
+                .background(CategoryColors.argb(colorHex)?.let { Color(it) } ?: Color(0xFF94A3B8))
+        )
+        Spacer(modifier = Modifier.width(7.dp))
         Text(
             text = name,
             style = MaterialTheme.typography.titleSmall,
@@ -667,6 +701,15 @@ private fun CategoryHeader(
                             onRename()
                         }
                     )
+                    if (onColor != null) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.action_category_color)) },
+                            onClick = {
+                                showMenu = false
+                                onColor()
+                            }
+                        )
+                    }
                     DropdownMenuItem(
                         text = { Text(stringResource(R.string.action_delete_category)) },
                         onClick = {
@@ -678,6 +721,81 @@ private fun CategoryHeader(
             }
         }
     }
+}
+
+@Composable
+private fun CategoryColorDialog(
+    categoryName: String,
+    selectedHex: String,
+    onPick: (String) -> Unit,
+    onDismiss: () -> Unit
+) {
+    androidx.compose.material3.AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Column {
+                Text(stringResource(R.string.title_category_color))
+                Text(
+                    text = categoryName,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(
+                    text = stringResource(R.string.category_color_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                CategoryColors.PALETTE.forEach { swatch ->
+                    val selected = CategoryColors.paletteHex(selectedHex) == swatch.hex
+                    val accent = CategoryColors.argb(swatch.hex)?.let { Color(it) } ?: Color.Gray
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .border(
+                                width = if (selected) 1.5.dp else 1.dp,
+                                color = if (selected) accent else MaterialTheme.colorScheme.outlineVariant,
+                                shape = RoundedCornerShape(12.dp)
+                            )
+                            .clickable { onPick(swatch.hex) }
+                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .size(18.dp)
+                                .clip(CircleShape)
+                                .background(accent)
+                        )
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Text(
+                            text = swatch.name,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                            modifier = Modifier.weight(1f)
+                        )
+                        if (selected) {
+                            Text(
+                                text = "\u2713",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = accent
+                            )
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
+        },
+        containerColor = MaterialTheme.colorScheme.surface
+    )
 }
 
 @Composable

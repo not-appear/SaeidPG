@@ -54,9 +54,6 @@ fun MainDialogs(
     showRemoveConfirm: ServerDeleteTarget?,
     onDismissRemove: () -> Unit,
     onConfirmRemove: (String) -> Unit,
-    showUpdateAllConfirm: Boolean,
-    onDismissUpdateAll: () -> Unit,
-    onConfirmUpdateAll: () -> Unit,
 ) {
     if (showDelAllConfirm) {
         DeleteConfirmDialog(
@@ -87,14 +84,6 @@ fun MainDialogs(
             onDismiss = onDismissRemove
         )
     }
-    if (showUpdateAllConfirm) {
-        // SaeidPG: updating every subscription replaces configs wholesale; warn before it starts.
-        ConfirmDialog(
-            title = stringResource(R.string.title_sub_update),
-            message = stringResource(R.string.confirm_update_all_subscriptions),
-            confirmText = stringResource(R.string.title_sub_update),
-            onConfirm = onConfirmUpdateAll,
-            onDismiss = onDismissUpdateAll
-        )
-    }
+    // SaeidPG 2.4.9-Spg8: the "Update all subscriptions?" confirmation popup was removed —
+    // subscription updates run immediately and report by toast/progress line.
 }

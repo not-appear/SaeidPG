@@ -37,7 +37,7 @@ object CoreConfigManager {
     /**
      * Build the runtime configuration for normal startup.
      */
-    fun getV2rayConfig(context: Context, guid: String): ConfigResult {
+    fun getV2rayConfig(context: Context, guid: String, psiphonSocksPort: Int? = null): ConfigResult {
         try {
             val configContext = CoreConfigContextBuilder.build(context, guid)
                 ?: return ConfigResult(
@@ -69,6 +69,20 @@ object CoreConfigManager {
                 resolveOutboundDomainsToHosts(v2rayConfig, v2rayConfig.getAllProxyOutbound().filter { outbound -> outbound.tag == AppConfig.TAG_EXIT_NODE })
                 // The key of the exit-node carries the content of that profile, so that a test tells it from a changed one.
                 withNodeContent(routed, node)
+            }
+            // SaeidPG 2.4.9-Spg8: general "Chain through Psiphon" — dial the profile's proxy outbound(s)
+            // through the bundled Psiphon client's local SOCKS listener (psiphonSocksPort is set only
+            // when the selected config has the chain switched on).
+            if (psiphonSocksPort != null) {
+                if (!PsiphonChain.applyToConfig(v2rayConfig, psiphonSocksPort)) {
+                    LogUtil.w(AppConfig.TAG, "PsiphonChain: no proxy outbound to chain through Psiphon, guid=$guid")
+                    return ConfigResult(
+                        status = false,
+                        guid = guid,
+                        errorMessage = context.getString(R.string.psiphon_chain_no_outbound),
+                        localizedError = true,
+                    )
+                }
             }
             return toConfigResult(context, configContext, v2rayConfig, core)
         } catch (e: Exception) {

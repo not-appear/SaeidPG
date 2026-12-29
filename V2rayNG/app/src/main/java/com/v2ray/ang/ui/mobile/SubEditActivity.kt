@@ -83,7 +83,7 @@ class SubEditActivity : BaseComponentActivity() {
                             context.getString(R.string.cloudflare_sub_restored, summary.restored, summary.skipped)
                         }
                         context.toast(message)
-                        if (summary.selectedChanged) LauncherManager.restartService(context)
+                        if (summary.selectedChanged) LauncherManager.reloadInPlace(context)
                     } else {
                         context.toast(R.string.cloudflare_sub_failed)
                     }

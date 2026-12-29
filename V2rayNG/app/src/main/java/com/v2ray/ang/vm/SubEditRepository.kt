@@ -96,6 +96,12 @@ interface SubscriptionListSource {
     /** SaeidPG: the categories the user created, in the user's order. */
     suspend fun loadCategories(): List<String>
 
+    /** SaeidPG 2.4.9-Spg8: stored accent colour per category key; see CategoryColors. */
+    suspend fun loadCategoryColors(): Map<String, String> = emptyMap()
+
+    /** SaeidPG 2.4.9-Spg8: stores the accent colour [hex] of the category [name]. False when the storage refused it. */
+    suspend fun setCategoryColor(name: String, hex: String): Boolean = true
+
     /**
      * SaeidPG: puts the subscription [subId] names into [category] (null = uncategorized), creating the category
      * when it is new. False, with nothing written, when the storage refused it.
@@ -207,6 +213,16 @@ class SubEditRepository : SubEditSource, SubscriptionListSource {
 
     override suspend fun loadCategories(): List<String> =
         withContext(Dispatchers.IO) { MmkvManager.decodeSubscriptionCategories() }
+
+    override suspend fun loadCategoryColors(): Map<String, String> =
+        withContext(Dispatchers.IO) { MmkvManager.decodeSubscriptionCategoryColors() }
+
+    override suspend fun setCategoryColor(name: String, hex: String): Boolean =
+        withContext(Dispatchers.IO) {
+            MmkvManager.trySetSubscriptionCategoryColor(name, hex).also { taken ->
+                if (taken) SettingsChangeManager.makeSetupGroupTab()
+            }
+        }
 
     // A refusal is logged by MmkvManager.trySetSubscriptionCategory.
     // SaeidPG: the category decides where the tab stands, so the main screen

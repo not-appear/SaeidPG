@@ -352,7 +352,7 @@ fun SpeedTestScreen(
             activeGuid = guid
             // Same as tapping the config in the main list: a running
             // tunnel restarts onto it, a stopped one just records it.
-            LauncherManager.restartService(context)
+            LauncherManager.reloadInPlace(context)
             context.toastSuccess(R.string.speed_test_active)
         }
     }

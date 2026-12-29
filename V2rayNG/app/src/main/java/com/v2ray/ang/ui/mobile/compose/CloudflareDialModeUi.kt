@@ -35,7 +35,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.v2ray.ang.R
+import com.v2ray.ang.handler.CleanIpAutoRotate
 import com.v2ray.ang.handler.CloudflareDialModePreset
+import com.v2ray.ang.handler.CleanIpRotateMode
 import com.v2ray.ang.handler.NetworkPresetKind
 
 /** SaeidPG: Mode 1 (IPv4 Decoy222) accent — warm amber. */
@@ -119,6 +121,14 @@ fun CloudflareDialModeFields(
     ipv4SupportingText: String? = null,
     isDomainError: Boolean = false,
     domainSupportingText: String? = null,
+    // SaeidPG 2.4.9-Spg8: per-config clean-IP auto-rotate controls, right inside the dialMode editor/dialog.
+    // Null callbacks keep the field hidden (subscription preset has no per-config auto-rotate).
+    autoRotateEnabled: Boolean? = null,
+    autoRotateMode: String? = null,
+    autoRotateIntervalMin: Int? = null,
+    onAutoRotateEnabledChange: ((Boolean) -> Unit)? = null,
+    onAutoRotateModeChange: ((String) -> Unit)? = null,
+    onAutoRotateIntervalChange: ((Int) -> Unit)? = null,
 ) {
     val normalized = CloudflareDialModePreset.normalizedMode(mode)
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -197,6 +207,56 @@ fun CloudflareDialModeFields(
                 onPicked = onIpv6Change,
             )
         }
+        // SaeidPG 2.4.9-Spg8: per-config Auto-Rotate (toggle + On fail / Periodic + interval), visible right
+        // here in the config's Cloudflare dialMode section while the preset is on; default OFF.
+        if (onAutoRotateEnabledChange != null && enabled) {
+            SettingsSwitchItem(
+                title = stringResource(R.string.clean_ip_auto_rotate_title),
+                summary = stringResource(R.string.clean_ip_auto_rotate_profile_summary),
+                checked = autoRotateEnabled == true,
+                onCheckedChange = onAutoRotateEnabledChange,
+            )
+            if (autoRotateEnabled == true) {
+                val modeKey = CleanIpRotateMode.parse(autoRotateMode)
+                CloudflareModeOption(
+                    title = stringResource(R.string.clean_ip_rotate_mode_on_fail),
+                    summary = stringResource(R.string.clean_ip_rotate_mode_on_fail_summary),
+                    accent = Color(0xFF2DD4A0),
+                    selected = modeKey == CleanIpRotateMode.ON_FAIL,
+                    enabled = true,
+                    onClick = { onAutoRotateModeChange?.invoke(CleanIpRotateMode.ON_FAIL.key) },
+                )
+                CloudflareModeOption(
+                    title = stringResource(R.string.clean_ip_rotate_mode_periodic),
+                    summary = stringResource(R.string.clean_ip_rotate_mode_periodic_summary),
+                    accent = CloudflareOobCyan,
+                    selected = modeKey == CleanIpRotateMode.PERIODIC,
+                    enabled = true,
+                    onClick = { onAutoRotateModeChange?.invoke(CleanIpRotateMode.PERIODIC.key) },
+                )
+                if (modeKey == CleanIpRotateMode.PERIODIC && onAutoRotateIntervalChange != null) {
+                    val allowed = CleanIpAutoRotate.ALLOWED_INTERVALS_MINUTES
+                    val currentInterval = CleanIpAutoRotate.normalizeInterval(
+                        autoRotateIntervalMin ?: CleanIpAutoRotate.DEFAULT_INTERVAL_MINUTES
+                    )
+                    val labels = allowed.map { stringResource(R.string.clean_ip_rotate_interval, it) }
+                    FormDropdownField(
+                        label = stringResource(R.string.clean_ip_auto_rotate_interval_label),
+                        value = stringResource(R.string.clean_ip_rotate_interval, currentInterval),
+                        options = labels,
+                        onValueChange = { chosen ->
+                            val index = labels.indexOf(chosen)
+                            if (index in allowed.indices) onAutoRotateIntervalChange(allowed[index])
+                        }
+                    )
+                }
+                Text(
+                    text = stringResource(R.string.clean_ip_rotate_silent_note),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
     }
 }
 
@@ -264,10 +324,22 @@ fun CloudflareDialModeDialog(
     note: String? = null,
     initialIpv4: String? = null,
     initialDomain: String? = null,
+    // SaeidPG 2.4.9-Spg8: per-config auto-rotate shown in the config dialog (null callback = hidden).
+    initialAutoRotateEnabled: Boolean = false,
+    initialAutoRotateMode: String? = null,
+    initialAutoRotateIntervalMin: Int? = null,
+    onApplyAutoRotate: ((enabled: Boolean, mode: String, intervalMinutes: Int) -> Unit)? = null,
     onApply: (enabled: Boolean, mode: String, ipv6: String?, ipv4: String?, domain: String?) -> Unit,
     onDismiss: () -> Unit,
 ) {
     var enabled by remember(initialEnabled) { mutableStateOf(initialEnabled) }
+    var autoRotateEnabled by remember(initialAutoRotateEnabled) { mutableStateOf(initialAutoRotateEnabled) }
+    var autoRotateMode by remember(initialAutoRotateMode) {
+        mutableStateOf(CleanIpRotateMode.parse(initialAutoRotateMode).key)
+    }
+    var autoRotateIntervalMin by remember(initialAutoRotateIntervalMin) {
+        mutableStateOf(CleanIpAutoRotate.normalizeInterval(initialAutoRotateIntervalMin ?: CleanIpAutoRotate.DEFAULT_INTERVAL_MINUTES))
+    }
     var mode by remember(initialMode) { mutableStateOf(CloudflareDialModePreset.normalizedMode(initialMode)) }
     var ipv6 by remember(initialIpv6) { mutableStateOf(initialIpv6.orEmpty()) }
     var ipv4 by remember(initialIpv4) {
@@ -333,6 +405,12 @@ fun CloudflareDialModeDialog(
                     ipv4SupportingText = if (ipv4Invalid) stringResource(R.string.cloudflare_ipv4_invalid) else null,
                     isDomainError = domainInvalid,
                     domainSupportingText = if (domainInvalid) stringResource(R.string.cloudflare_decoy_domain_invalid) else null,
+                    autoRotateEnabled = autoRotateEnabled,
+                    autoRotateMode = autoRotateMode,
+                    autoRotateIntervalMin = autoRotateIntervalMin,
+                    onAutoRotateEnabledChange = if (onApplyAutoRotate != null) { { autoRotateEnabled = it } } else null,
+                    onAutoRotateModeChange = if (onApplyAutoRotate != null) { { autoRotateMode = it } } else null,
+                    onAutoRotateIntervalChange = if (onApplyAutoRotate != null) { { autoRotateIntervalMin = it } } else null,
                 )
                 if (!note.isNullOrBlank()) {
                     Text(
@@ -347,6 +425,11 @@ fun CloudflareDialModeDialog(
             TextButton(
                 enabled = eligible && !ipv6Invalid && !ipv4Invalid && !domainInvalid,
                 onClick = {
+                    onApplyAutoRotate?.invoke(
+                        enabled && autoRotateEnabled,
+                        autoRotateMode,
+                        autoRotateIntervalMin,
+                    )
                     onApply(
                         enabled,
                         CloudflareDialModePreset.normalizedMode(mode),

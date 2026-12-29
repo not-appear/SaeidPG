@@ -237,7 +237,7 @@ fun FinalMaskFinderScreen(guid: String, onBackClick: () -> Unit) {
             }
             profile = updated
             appliedTitle = candidate.title
-            if (MmkvManager.getSelectServer() == guid) LauncherManager.restartService(context)
+            if (MmkvManager.getSelectServer() == guid) LauncherManager.reloadInPlace(context)
             context.toastSuccess(context.getString(R.string.final_mask_finder_applied, candidate.title))
         }
     }

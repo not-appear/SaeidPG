@@ -27,6 +27,7 @@ import com.v2ray.ang.handler.NotificationManager
 import com.v2ray.ang.handler.CleanIpAutoRotateRuntime
 import com.v2ray.ang.handler.SettingsManager
 import com.v2ray.ang.handler.SpeedtestManager
+import com.v2ray.ang.handler.ZeroLeakReload
 import com.v2ray.ang.helper.MessageHelper
 import com.v2ray.ang.service.DialerNativeService
 import com.v2ray.ang.service.DialerWebviewService
@@ -210,7 +211,21 @@ object CoreServiceManager {
         val config = MmkvManager.decodeServerConfig(guid) ?: error("Failed to decode server config")
 
         LogUtil.i(AppConfig.TAG, "StartCore-Manager: Starting core loop for ${config.remarks}")
-        val result = CoreConfigManager.getV2rayConfig(service, guid)
+        // SaeidPG 2.4.9-Spg8: general "Chain through Psiphon" — start (or reuse) the bundled stock
+        // Psiphon client for this config and thread its local SOCKS port into Xray's outbounds.
+        val psiphonSocksPort: Int? = if (PsiphonChain.isActive(config)) {
+            try {
+                PsiphonChainManager.ensureRunning(service, config)
+            } catch (e: Exception) {
+                LogUtil.e(AppConfig.TAG, "StartCore-Manager: Psiphon chain failed to start for guid=$guid", e)
+                throw StartFailure(service.getString(R.string.psiphon_chain_failed))
+            }
+        } else {
+            // No Psiphon chain for this config: stop a leftover client from a previous config.
+            PsiphonChainManager.stop()
+            null
+        }
+        val result = CoreConfigManager.getV2rayConfig(service, guid, psiphonSocksPort)
         LogUtil.d(AppConfig.TAG, result.content)
         if (!result.status) {
             if (result.localizedError) throw StartFailure(result.errorMessage)
@@ -464,6 +479,8 @@ object CoreServiceManager {
         NotificationManager.cancelNotification()
         cancelAetherWarmUp()
         AetherCoreManager.stop()
+        // SaeidPG 2.4.9-Spg8: the general Psiphon chain client stops with the tunnel.
+        PsiphonChainManager.stop()
 
         if (isRunning()) {
             CoroutineScope(Dispatchers.IO).launch {
@@ -524,6 +541,71 @@ object CoreServiceManager {
     private fun claimReload(askedBy: NetworkMonitor): Boolean =
         ReloadOutcome.handoverReloads(askedBy, current = networkMonitor, coreRunning = isRunning(), reloading = isReloading)
             .also { if (it) isReloading = true }
+
+    /**
+     * SaeidPG 2.4.9-Spg8: fail-closed in-place reload of the running core. The VPN tun fd owned by the
+     * service is NEVER closed here: Xray stops and starts again on the same fd, so during the reload the
+     * open tun still captures every packet (they are held/dropped, never sent raw). Used for Own List /
+     * routing changes and config changes while connected.
+     */
+    fun reloadCoreInPlace(reason: String): Boolean {
+        val service = getService() ?: return false
+        if (!isRunning() || isReloading) return false
+        val monitor = networkMonitor ?: return false
+        isReloading = true
+        try {
+            connectionTestScope.coroutineContext.cancelChildren()
+            LogUtil.i(AppConfig.TAG, "StartCore-Manager: in-place reload ($reason) start...")
+            coreController.stopLoop()
+            val ok = launchCore(service, currentVpnInterface, isReload = true, goesOn = { networkMonitor === monitor })
+            if (ok) LogUtil.i(AppConfig.TAG, "StartCore-Manager: in-place reload ($reason) finished") else LogUtil.w(AppConfig.TAG, "StartCore-Manager: in-place reload ($reason) stopped meanwhile")
+            return ok
+        } catch (e: Exception) {
+            val message = e.message?.takeUnless { it.isBlank() } ?: e.javaClass.simpleName
+            LogUtil.e(AppConfig.TAG, "StartCore-Manager: in-place reload ($reason) failed: $message, guid=${MmkvManager.getSelectServer()}", e)
+            if (networkMonitor === monitor) {
+                MessageHelper.sendMsg2UI(service, AppConfig.MSG_STATE_START_FAILURE, userFacingReason(e))
+            }
+            return false
+        } finally {
+            isReloading = false
+        }
+    }
+
+    /**
+     * SaeidPG 2.4.9-Spg8: restarts the core on the newly established VPN interface of an atomic
+     * per-app TUN rebuild. The caller established the new interface BEFORE calling this, and keeps
+     * the old fd open until this returns, so there is never a moment without an active VPN interface.
+     */
+    fun reloadOnNewVpnInterface(service: Service, newInterface: ParcelFileDescriptor, oldInterface: ParcelFileDescriptor?): Boolean {
+        if (!isRunning() || isReloading) return false
+        val monitor = networkMonitor ?: return false
+        isReloading = true
+        try {
+            connectionTestScope.coroutineContext.cancelChildren()
+            LogUtil.i(AppConfig.TAG, "StartCore-Manager: per-app ready-to-dial rebuild start...")
+            coreController.stopLoop()
+            currentVpnInterface = newInterface
+            val ok = launchCore(service, newInterface, isReload = true, goesOn = { networkMonitor === monitor })
+            // Old fd closes only after the new interface is ready AND the core has been retried on it.
+            if (ZeroLeakReload.mayCloseOldInterface(newInterfaceReady = true, coreRestartedOnNewInterface = true)) {
+                runCatching { oldInterface?.close() }
+            }
+            if (ok) LogUtil.i(AppConfig.TAG, "StartCore-Manager: per-app rebuild finished") else LogUtil.w(AppConfig.TAG, "StartCore-Manager: per-app rebuild stopped meanwhile")
+            return ok
+        } catch (e: Exception) {
+            val message = e.message?.takeUnless { it.isBlank() } ?: e.javaClass.simpleName
+            LogUtil.e(AppConfig.TAG, "StartCore-Manager: per-app rebuild failed: $message, guid=${MmkvManager.getSelectServer()}", e)
+            // Fail closed: the new interface stays up (packets held by the tun), no direct fallback.
+            if (networkMonitor === monitor) {
+                MessageHelper.sendMsg2UI(service, AppConfig.MSG_STATE_START_FAILURE, userFacingReason(e))
+            }
+            runCatching { oldInterface?.close() }
+            return false
+        } finally {
+            isReloading = false
+        }
+    }
 
     /**
      * Restarts the core in place after the upstream network changed: the service, the notification
@@ -904,6 +986,32 @@ object CoreServiceManager {
                 AppConfig.MSG_MEASURE_DELAY -> {
                     if (isOrderedBroadcast) resultCode = Activity.RESULT_OK
                     measureV2rayDelay(intent.getStringExtra("content").orEmpty())
+                }
+
+                AppConfig.MSG_STATE_RELOAD_IN_PLACE -> {
+                    // SaeidPG 2.4.9-Spg8: fail-closed live routing/config reload (tun fd kept open).
+                    if (isOrderedBroadcast) resultCode = Activity.RESULT_OK
+                    val pendingResult = goAsync()
+                    CoroutineScope(Dispatchers.Default).launch {
+                        try {
+                            serviceControl.reloadInPlace()
+                        } finally {
+                            pendingResult.finish()
+                        }
+                    }
+                }
+
+                AppConfig.MSG_STATE_REBUILD_VPN -> {
+                    // SaeidPG 2.4.9-Spg8: atomic per-app VPN rebuild (establish new before closing old).
+                    if (isOrderedBroadcast) resultCode = Activity.RESULT_OK
+                    val pendingResult = goAsync()
+                    CoroutineScope(Dispatchers.Default).launch {
+                        try {
+                            serviceControl.rebuildVpnInterfaceAtomically()
+                        } finally {
+                            pendingResult.finish()
+                        }
+                    }
                 }
             }
 

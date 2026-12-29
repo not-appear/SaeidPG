@@ -142,6 +142,14 @@ sealed interface MainAction {
         val ipv4: String? = null,
         val domain: String? = null,
     ) : MainAction
+
+    /** SaeidPG 2.4.9-Spg8: per-config clean-IP auto-rotate set from the config's dialMode dialog. */
+    data class SetCloudflareAutoRotate(
+        val guid: String,
+        val enabled: Boolean,
+        val mode: String,
+        val intervalMinutes: Int,
+    ) : MainAction
     data class ShareQRCode(val guid: String) : MainAction
     data class ShareClipboard(val guid: String) : MainAction
     data class ShareFullContent(val guid: String) : MainAction

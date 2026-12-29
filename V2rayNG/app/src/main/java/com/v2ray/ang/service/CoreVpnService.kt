@@ -138,6 +138,69 @@ class CoreVpnService : VpnService(), ServiceControl {
         return super<VpnService>.setUnderlyingNetworks(networks)
     }
 
+    /**
+     * SaeidPG 2.4.9-Spg8: fail-closed in-place reload for Own List / routing / config changes. The
+     * tun fd ([mInterface]) is kept open untouched; only the core restarts on it, so packets keep
+     * going into the open tun (held/dropped) and can never escape raw during the reload.
+     */
+    override fun reloadInPlace(): Boolean {
+        if (!isRunning || !::mInterface.isInitialized) return false
+        return CoreServiceManager.reloadCoreInPlace("service control")
+    }
+
+    /**
+     * SaeidPG 2.4.9-Spg8: zero-leak per-app TUN rebuild.
+     *
+     * Order matters and is enforced here:
+     *  1. build and [Builder.establish] the NEW interface while the old one is still open (the VPN
+     *     stays active; Android atomically swaps the interface to the new fd);
+     *  2. restart the core on the new fd;
+     *  3. only then close the old fd.
+     * The old interface is never closed before the new one is ready. If step 1 fails, nothing is
+     * touched (old interface + core keep running).
+     */
+    @Synchronized
+    override fun rebuildVpnInterfaceAtomically(): Boolean {
+        if (!isRunning || !::mInterface.isInitialized) return false
+        val ipv6 = MmkvManager.decodeSettingsBool(AppConfig.PREF_IPV6_ENABLED, AppConfig.DEFAULT_IPV6_ENABLED)
+        fun establishFresh(useIpv6: Boolean): ParcelFileDescriptor {
+            val builder = Builder()
+            configureNetworkSettings(builder, useIpv6)
+            configurePerAppProxy(builder)
+            configurePlatformFeatures(builder)
+            return builder.establish()!!
+        }
+        val fresh: ParcelFileDescriptor = try {
+            try {
+                establishFresh(ipv6)
+            } catch (e: Exception) {
+                LogUtil.w(AppConfig.TAG, "StartCore-VPN: per-app rebuild establish with IPv6 failed, retrying without it, guid=${MmkvManager.getSelectServer()}", e)
+                if (!ipv6) throw e
+                establishFresh(false)
+            }
+        } catch (e: Exception) {
+            // Old interface and core are untouched: fail closed on the existing tunnel.
+            LogUtil.e(AppConfig.TAG, "StartCore-VPN: per-app rebuild could not establish the new interface; keeping the old one, guid=${MmkvManager.getSelectServer()}", e)
+            return false
+        }
+        val old = mInterface
+        // New interface is live now; old fd stays open until the core has been restarted on the new one.
+        mInterface = fresh
+        isRunning = true
+        if (SettingsManager.isUsingHevTun()) {
+            try {
+                tun2SocksService?.stopTun2Socks()
+            } catch (e: Exception) {
+                LogUtil.w(AppConfig.TAG, "StartCore-VPN: stopping tun2socks for per-app rebuild failed", e)
+            }
+            runTun2socks()
+        }
+        val restarted = CoreServiceManager.reloadOnNewVpnInterface(this, fresh, null)
+        // Close the old descriptor only after the new interface is ready and the core was retried on it.
+        runCatching { old.close() }
+        return restarted
+    }
+
     override fun attachBaseContext(newBase: Context?) {
         val context = newBase?.let(AppLocaleManager::localizedContext)
         super.attachBaseContext(context)

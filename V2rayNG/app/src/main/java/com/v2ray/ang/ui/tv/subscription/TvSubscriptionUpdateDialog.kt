@@ -110,9 +110,9 @@ internal fun TvSubscriptionUpdateDialog(
 
     AlertDialog(onDismissRequest = onDismiss, title = { Text(stringResource(R.string.title_sub_update_more)) }, text = {
         Column(Modifier.verticalScroll(rememberScrollState())) {
-            // SaeidPG: warn that updating replaces configs before the selected subscriptions update.
+            // SaeidPG 2.4.9-Spg8: an informational note, not a confirmation popup.
             Text(
-                text = stringResource(R.string.confirm_update_all_subscriptions),
+                text = stringResource(R.string.update_subscriptions_safety_note),
                 style = MaterialTheme.typography.bodySmall,
                 modifier = Modifier.padding(bottom = 8.dp)
             )

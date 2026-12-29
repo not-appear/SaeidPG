@@ -1003,13 +1003,53 @@ object MmkvManager {
      */
     fun decodeSubscriptionCategories(): List<String> {
         val stored = SubscriptionCategories.parse(decodeSettingsString(AppConfig.PREF_SUBSCRIPTION_CATEGORIES))
-        if (decodeSettingsBool(AppConfig.PREF_SUBSCRIPTION_CATEGORIES_SEEDED, false)) return stored
+        if (decodeSettingsBool(AppConfig.PREF_SUBSCRIPTION_CATEGORIES_SEEDED, false)) {
+            // SaeidPG 2.4.9-Spg8: every category carries a colour; a category without one (a
+            // restored backup, a hand-edited list) gets its curated colour assigned the first time.
+            syncSubscriptionCategoryColors(stored)
+            return stored
+        }
         val seeded = SubscriptionCategories.seed(stored, seeded = false)
         if (seeded != stored) encodeSubscriptionCategories(seeded)
         if (!encodeSettings(AppConfig.PREF_SUBSCRIPTION_CATEGORIES_SEEDED, true)) {
             LogUtil.e(TAG, "MmkvManager: the storage refused the subscription categories seeded mark")
         }
+        syncSubscriptionCategoryColors(seeded)
         return seeded
+    }
+
+    /** SaeidPG 2.4.9-Spg8: the stored category accent colours (category key -> #RRGGBB); see CategoryColors. */
+    fun decodeSubscriptionCategoryColors(): Map<String, String> =
+        CategoryColors.parse(decodeSettingsString(AppConfig.PREF_SUBSCRIPTION_CATEGORY_COLORS))
+
+    /** SaeidPG 2.4.9-Spg8: stores [colors] as the category accent colours; whether the storage took it. */
+    private fun encodeSubscriptionCategoryColors(colors: Map<String, String>): Boolean =
+        encodeSettings(AppConfig.PREF_SUBSCRIPTION_CATEGORY_COLORS, CategoryColors.serialize(colors)).also { taken ->
+            if (!taken) LogUtil.e(TAG, "MmkvManager: the storage refused the subscription category colours")
+        }
+
+    /**
+     * SaeidPG 2.4.9-Spg8: gives every category in [categories] a stored colour (curated palette,
+     * adjacent categories never share one), keeping the existing colours. Called under the profile
+     * index lock, from every category change. Whether the storage holds the result (true when
+     * nothing needed writing).
+     */
+    private fun syncSubscriptionCategoryColors(categories: List<String>): Boolean {
+        val current = decodeSubscriptionCategoryColors()
+        val assigned = CategoryColors.assign(categories, current)
+        if (assigned == current) return true
+        return encodeSubscriptionCategoryColors(assigned)
+    }
+
+    /**
+     * SaeidPG 2.4.9-Spg8: sets the accent colour of the category [name] to [hex] (a curated palette
+     * colour, see [CategoryColors]); false when [hex] is not one of the palette or storage refused it.
+     */
+    fun trySetSubscriptionCategoryColor(name: String, hex: String): Boolean = withProfileIndexLock {
+        val normalized = CategoryColors.paletteHex(hex) ?: return@withProfileIndexLock false
+        val current = decodeSubscriptionCategoryColors()
+        val updated = CategoryColors.withColor(current, name, normalized)
+        updated == current || encodeSubscriptionCategoryColors(updated)
     }
 
     /**
@@ -1070,6 +1110,7 @@ object MmkvManager {
         val categories = decodeSubscriptionCategories()
         val created = normalized != null && !SubscriptionCategories.contains(categories, normalized)
         if (created && !encodeSubscriptionCategories(categories + normalized)) return@withProfileIndexLock false
+        if (created) syncSubscriptionCategoryColors(categories + normalized)
         // The spelling already created wins over a differently cased one.
         val stored = normalized?.let { name -> categories.firstOrNull { it.equals(name, ignoreCase = true) } ?: name }
         val taken = changeStoredSubscription(subId, "with its category", newIfUnreadable = true) { item ->
@@ -1090,7 +1131,10 @@ object MmkvManager {
     fun trySaveSubscriptionCategoryOrder(categories: List<String>): Boolean = withProfileIndexLock {
         // Read first, so a first reorder still seeds the presets and marks them seeded.
         decodeSubscriptionCategories()
-        encodeSubscriptionCategories(SubscriptionCategories.parse(SubscriptionCategories.serialize(categories)))
+        val parsed = SubscriptionCategories.parse(SubscriptionCategories.serialize(categories))
+        val saved = encodeSubscriptionCategories(parsed)
+        if (saved) syncSubscriptionCategoryColors(parsed)
+        saved
     }
 
     /** SaeidPG: the categories hidden from the main screen's top tabs, as stored in settings storage. */
@@ -1175,7 +1219,9 @@ object MmkvManager {
     fun tryCreateSubscriptionCategory(name: String): Boolean = withProfileIndexLock {
         val categories = decodeSubscriptionCategories()
         val added = SubscriptionCategories.add(categories, name)
-        added == categories || encodeSubscriptionCategories(added)
+        val saved = added == categories || encodeSubscriptionCategories(added)
+        if (saved) syncSubscriptionCategoryColors(added)
+        saved
     }
 
     /**
@@ -1203,6 +1249,10 @@ object MmkvManager {
             restoreSubscriptionCategories(rewritten, old)
             return@withProfileIndexLock false
         }
+        // SaeidPG 2.4.9-Spg8: the category's colour follows its new name.
+        val colors = decodeSubscriptionCategoryColors()
+        val colorsRenamed = CategoryColors.rename(colors, old, normalized)
+        if (colorsRenamed != colors) encodeSubscriptionCategoryColors(colorsRenamed)
         val hiddenTaken = hiddenRenamed == hidden || encodeHiddenSubscriptionCategories(hiddenRenamed)
         val collapsedTaken = hiddenTaken &&
             (collapsedRenamed == collapsed || encodeCollapsedSubscriptionCategories(collapsedRenamed))
@@ -1231,6 +1281,10 @@ object MmkvManager {
             restoreSubscriptionCategories(rewritten, name)
             return@withProfileIndexLock false
         }
+        // SaeidPG 2.4.9-Spg8: the deleted category's colour leaves with it.
+        val colors = decodeSubscriptionCategoryColors()
+        val colorsRemoved = CategoryColors.remove(colors, name)
+        if (colorsRemoved != colors) encodeSubscriptionCategoryColors(colorsRemoved)
         val hiddenTaken = !SubscriptionCategories.isHidden(hidden, name) ||
             encodeHiddenSubscriptionCategories(hidden.filterNot { SubscriptionCategories.same(it, name) })
         val collapsedTaken = hiddenTaken &&

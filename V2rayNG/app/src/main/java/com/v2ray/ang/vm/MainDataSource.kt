@@ -36,6 +36,8 @@ interface MainDataSource : Closeable {
 
     /** SaeidPG: the created categories in the user's order; that order drives the top tab order. */
     fun getSubscriptionCategories(): List<String> = emptyList()
+    /** SaeidPG 2.4.9-Spg8: stored accent colour per category key; see CategoryColors. */
+    fun getSubscriptionCategoryColors(): Map<String, String> = emptyMap()
     fun getSubscriptionItem(id: String): SubscriptionItem?
 
     fun getServerGuidList(groupId: String): List<String>

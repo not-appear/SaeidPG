@@ -187,26 +187,19 @@ private fun GroupTabItem(
         }
     }
 
-    // SaeidPG 2.4.9-Spg7: each subscription category block carries one of two clearly
-    // different slate fills (see MainTabPalette), all tabs of a category share it, and
-    // the first tab of a new block gets a crisp divider + gap before it, so neighbouring
-    // categories read as separate blocks at a glance. The selected tab keeps a brighter
-    // elevated surface, a solid #CBD5E1 border and a bold pure-white title on top of both
-    // category fills (AMOLED Emerald is still reserved for LIVE / CONNECTED status).
+    // SaeidPG 2.4.9-Spg8: each subscription category carries its own thin, rounded coloured
+    // border (CategoryColors palette) instead of a boxy white border. Inactive pills keep a calm
+    // dark surface + a 1dp border at 60% alpha; the selected pill gets the same colour at 1.5dp,
+    // a subtle translucent tint of it (20% over #131922) and a bold pure-white title. Virtual
+    // tabs (Favorites / All) belong to no category and use the neutral Cool Silver accent.
     val dark = colors.surface.luminance() < 0.5f
-    val tabBackground = when {
-        selected -> MainTabPalette.activeSurface(dark)
-        else -> MainTabPalette.categorySurface(dark, group.categoryShade) ?: Color.Transparent
-    }
-    val tabBorder = if (selected) {
-        Modifier.border(
-            width = MainTabPalette.ACTIVE_BORDER_WIDTH_DP.dp,
-            color = MainTabPalette.activeBorder(dark),
-            shape = CircleShape,
-        )
-    } else {
-        Modifier
-    }
+    val accentHex = group.categoryColor
+    val tabBackground = MainTabPalette.tabSurface(dark, accentHex, selected)
+    val tabBorder = Modifier.border(
+        width = MainTabPalette.tabBorderWidthDp(selected).dp,
+        color = MainTabPalette.tabBorder(dark, accentHex, selected),
+        shape = CircleShape,
+    )
 
     // One selectable node: name, count and selected state are announced together.
     Row(
@@ -215,16 +208,9 @@ private fun GroupTabItem(
             .onSizeChanged { size = it },
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // SaeidPG 2.4.9-Spg7: a subtle vertical divider and a wider gap mark the start of a
-        // new subscription-category block (the layout's own 2dp tab spacing sits before it).
+        // SaeidPG 2.4.9-Spg8: a small extra gap marks the start of a new subscription-category
+        // block along the top bar (the category's own accent border does the colour separation).
         if (group.categoryStart) {
-            Spacer(Modifier.width(2.dp))
-            Box(
-                modifier = Modifier
-                    .width(1.dp)
-                    .height(18.dp)
-                    .background(MainTabPalette.categoryDivider(dark))
-            )
             Spacer(Modifier.width(6.dp))
         }
         Row(
@@ -247,7 +233,7 @@ private fun GroupTabItem(
                 text = group.remarks,
                 style = MaterialTheme.typography.bodySmall,
                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                color = if (selected) MainTabPalette.activeTitle(dark) else MainTabPalette.inactiveTitle(dark),
+                color = MainTabPalette.titleColor(dark, selected),
                 maxLines = 1,
                 softWrap = false,
                 overflow = TextOverflow.Ellipsis

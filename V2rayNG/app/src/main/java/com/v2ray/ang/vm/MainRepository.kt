@@ -154,6 +154,9 @@ class MainRepository(
     override fun getSubscriptionCategories(): List<String> =
         MmkvManager.decodeSubscriptionCategories()
 
+    override fun getSubscriptionCategoryColors(): Map<String, String> =
+        MmkvManager.decodeSubscriptionCategoryColors()
+
     override fun getServerGuidList(groupId: String): List<String> =
         when {
             // SaeidPG: the virtual Favorites group, in starred order; a starred

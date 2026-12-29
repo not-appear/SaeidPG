@@ -9,6 +9,7 @@ import androidx.lifecycle.viewmodel.viewModelFactory
 import com.v2ray.ang.R
 import com.v2ray.ang.dto.entities.SubscriptionCache
 import com.v2ray.ang.extension.moveItem
+import com.v2ray.ang.handler.CategoryColors
 import com.v2ray.ang.handler.SubscriptionCategories
 import com.v2ray.ang.handler.CloudflareDialModePreset
 import com.v2ray.ang.handler.CloudflareDialModeStore
@@ -52,6 +53,10 @@ class SubscriptionsViewModel(
     /** SaeidPG: the categories the user created, in the user's order, read with the subscriptions, see [reload]. */
     private val _categoriesFlow = MutableStateFlow<List<String>>(emptyList())
     val categoriesFlow: StateFlow<List<String>> = _categoriesFlow.asStateFlow()
+
+    /** SaeidPG 2.4.9-Spg8: curated accent colour per category key, read with the subscriptions. */
+    private val _categoryColorsFlow = MutableStateFlow<Map<String, String>>(emptyMap())
+    val categoryColorsFlow: StateFlow<Map<String, String>> = _categoryColorsFlow.asStateFlow()
 
     /** SaeidPG: categories hidden from the main screen's top tabs, read with the subscriptions. */
     private val _hiddenCategoriesFlow = MutableStateFlow<List<String>>(emptyList())
@@ -119,8 +124,14 @@ class SubscriptionsViewModel(
         var asked = changes
         return viewModelScope.launch {
             suspend fun readAll() = storage.withLock {
-                Triple(source.loadSubscriptions(), source.confirmsRemove(), source.loadCategories()) to
-                    (source.loadHiddenCategories() to source.loadCollapsedCategories())
+                SubscriptionReload(
+                    subscriptions = source.loadSubscriptions(),
+                    confirmRemove = source.confirmsRemove(),
+                    categories = source.loadCategories(),
+                    hiddenCategories = source.loadHiddenCategories(),
+                    collapsedCategories = source.loadCollapsedCategories(),
+                    categoryColors = source.loadCategoryColors(),
+                )
             }
             var read = readAll()
             // The writes of the changes asked for meanwhile wait for the storage, and have it before the next reading.
@@ -128,13 +139,13 @@ class SubscriptionsViewModel(
                 asked = changes
                 read = readAll()
             }
-            val (loaded, confirm, categories) = read.first
-            _categoriesFlow.value = categories
-            _hiddenCategoriesFlow.value = read.second.first
-            _collapsedCategoriesFlow.value = read.second.second
-            _confirmRemove.value = confirm
+            _categoriesFlow.value = read.categories
+            _hiddenCategoriesFlow.value = read.hiddenCategories
+            _collapsedCategoriesFlow.value = read.collapsedCategories
+            _categoryColorsFlow.value = CategoryColors.assign(read.categories, read.categoryColors)
+            _confirmRemove.value = read.confirmRemove
             subscriptions.clear()
-            subscriptions.addAll(loaded)
+            subscriptions.addAll(read.subscriptions)
             _subsFlow.value = subscriptions.toList()
         }.also { reloadJob = it }
     }
@@ -227,6 +238,7 @@ class SubscriptionsViewModel(
         if (shown.subscription.category == normalized) return
         changes++
         _categoriesFlow.value = SubscriptionCategories.add(_categoriesFlow.value, normalized)
+        _categoryColorsFlow.value = CategoryColors.assign(_categoriesFlow.value, _categoryColorsFlow.value)
         val stored = normalized?.let { name ->
             _categoriesFlow.value.firstOrNull { it.equals(name, ignoreCase = true) } ?: name
         }
@@ -243,6 +255,7 @@ class SubscriptionsViewModel(
         if (SubscriptionCategories.contains(_categoriesFlow.value, normalized)) return
         changes++
         _categoriesFlow.value = _categoriesFlow.value + normalized
+        _categoryColorsFlow.value = CategoryColors.assign(_categoriesFlow.value, _categoryColorsFlow.value)
         store(changesGroups = false) { source.createCategory(normalized) }
     }
 
@@ -258,6 +271,7 @@ class SubscriptionsViewModel(
         val shown = if (old in renamed) renamed else SubscriptionCategories.add(renamed, normalized)
         changes++
         _categoriesFlow.value = shown
+        _categoryColorsFlow.value = CategoryColors.rename(_categoryColorsFlow.value, old, normalized)
         _hiddenCategoriesFlow.value = _hiddenCategoriesFlow.value.map { if (SubscriptionCategories.same(it, old)) normalized else it }
         _collapsedCategoriesFlow.value = _collapsedCategoriesFlow.value.map { if (SubscriptionCategories.same(it, old)) normalized else it }
         subscriptions.replaceAll {
@@ -274,6 +288,7 @@ class SubscriptionsViewModel(
     fun deleteCategory(name: String) {
         changes++
         _categoriesFlow.value = SubscriptionCategories.remove(_categoriesFlow.value, name)
+        _categoryColorsFlow.value = CategoryColors.remove(_categoryColorsFlow.value, name)
         _hiddenCategoriesFlow.value = _hiddenCategoriesFlow.value.filterNot { SubscriptionCategories.same(it, name) }
         _collapsedCategoriesFlow.value = _collapsedCategoriesFlow.value.filterNot { SubscriptionCategories.same(it, name) }
         subscriptions.replaceAll {
@@ -296,9 +311,23 @@ class SubscriptionsViewModel(
         if (moved == shown) return
         changes++
         _categoriesFlow.value = moved
+        _categoryColorsFlow.value = CategoryColors.assign(moved, _categoryColorsFlow.value)
         // SaeidPG: the category order is the top tab order, so the main screen is told
         // even when this write lands after the list has closed.
         store(changesGroups = true) { source.saveCategoryOrder(moved) }
+    }
+
+    /**
+     * SaeidPG 2.4.9-Spg8: sets the accent colour [hex] (a curated palette colour) of the category [name],
+     * shown at once and stored so. Nothing when [hex] is not one of the palette colours.
+     */
+    fun setCategoryColor(name: String, hex: String) {
+        val normalized = CategoryColors.paletteHex(hex) ?: return
+        val updated = CategoryColors.withColor(_categoryColorsFlow.value, name, normalized)
+        if (updated == _categoryColorsFlow.value) return
+        changes++
+        _categoryColorsFlow.value = updated
+        store(changesGroups = true) { source.setCategoryColor(name, normalized) }
     }
 
     /**
@@ -433,3 +462,13 @@ class SubscriptionsViewModel(
         )
     }
 }
+
+/** One reading of what the subscription list shows, all read under the storage lock. */
+private data class SubscriptionReload(
+    val subscriptions: List<SubscriptionCache>,
+    val confirmRemove: Boolean,
+    val categories: List<String>,
+    val hiddenCategories: List<String>,
+    val collapsedCategories: List<String>,
+    val categoryColors: Map<String, String>,
+)

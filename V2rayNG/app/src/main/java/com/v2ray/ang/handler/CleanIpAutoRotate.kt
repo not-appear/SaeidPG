@@ -15,7 +15,17 @@ enum class CleanIpRotateMode(val key: String) {
 }
 
 /** SaeidPG 2.4.9-Spg6: what woke the auto-rotation up. */
-enum class CleanIpRotateTrigger { TUNNEL_FAILED, PERIODIC_TICK }
+enum class CleanIpRotateTrigger {
+    TUNNEL_FAILED,
+    PERIODIC_TICK,
+
+    /**
+     * SaeidPG 2.4.9-Spg8: two consecutive real-data health probes failed while the tunnel still reported
+     * Connected — the "Silent Tunnel" (connected, no data) case. Handled like a tunnel failure (only in
+     * On fail mode, same cooldown), so a dead-but-connected IP rotates to the next clean IP from cache.
+     */
+    DATA_PROBE_FAILED,
+}
 
 /**
  * SaeidPG 2.4.9-Spg6: persisted auto-rotate settings and cursor. [enabled] is strictly **false** by default —
@@ -94,7 +104,7 @@ object CleanIpAutoRotate {
         if (clean.size < MIN_CLEAN_IPS) return CleanIpRotateDecision.Hold(REASON_NOT_ENOUGH_CLEAN_IPS)
 
         when (trigger) {
-            CleanIpRotateTrigger.TUNNEL_FAILED -> {
+            CleanIpRotateTrigger.TUNNEL_FAILED, CleanIpRotateTrigger.DATA_PROBE_FAILED -> {
                 if (state.mode != CleanIpRotateMode.ON_FAIL) {
                     return CleanIpRotateDecision.Hold(REASON_MODE_MISMATCH)
                 }
@@ -131,5 +141,43 @@ object CleanIpAutoRotate {
                 lastRotatedIp = next.ip,
             ),
         )
+    }
+}
+
+/**
+ * SaeidPG 2.4.9-Spg8: the Silent-Tunnel detector fed by the real-data health probe: two consecutive
+ * failed probes while the tunnel still reports Connected mean "connected, no data" and trigger the
+ * auto-rotation. One successful probe resets the streak. Pure, unit-tested.
+ */
+class SilentTunnelDetector(private val threshold: Int = DEFAULT_THRESHOLD) {
+
+    companion object {
+        const val DEFAULT_THRESHOLD = 2
+    }
+
+    private var consecutiveFailures = 0
+
+    val failures: Int get() = consecutiveFailures
+
+    /** Records one successful probe; clears the failure streak. */
+    fun recordSuccess() {
+        consecutiveFailures = 0
+    }
+
+    /**
+     * Records one failed probe. Returns true once [threshold] consecutive probes failed (the moment
+     * to rotate); a rotation or a success resets the streak.
+     */
+    fun recordFailure(): Boolean {
+        consecutiveFailures++
+        if (consecutiveFailures >= threshold) {
+            consecutiveFailures = 0
+            return true
+        }
+        return false
+    }
+
+    fun reset() {
+        consecutiveFailures = 0
     }
 }
