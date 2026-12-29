@@ -11,8 +11,9 @@ import com.v2ray.ang.handler.CategoryColors
  * Saeid's words: "دور هر ساب این خط‌های رنگی نباشه. دور گروه باشه. و این باریک نباشه، یعنی دقیقاً به پهنای
  * همون نواری که ساب‌ها توش قرار گرفتن... نوارهای رنگی بچرخه دور یه گروه" — the colour belongs to the
  * group: every subscription category owns ONE rounded band spanning the full height of the tab
- * strip, stroked with a crisp wide (3dp) outline in its curated [CategoryColors] colour and filled
- * with a calm tint of that colour. Tabs inside the band carry no borders of their own:
+ * strip, stroked with a crisp hairline (1.5dp, halved from 3dp in SaeidPG 2.4.9-Spg10) outline in
+ * its curated [CategoryColors] colour and filled with a calm tint of that colour. Tabs inside the
+ * band carry no borders of their own:
  *
  *  - inactive tab inside the band: transparent, legible muted title (`#B4C2D2`, WCAG AAA on the
  *    tinted band), small count badge;
@@ -32,8 +33,11 @@ internal object MainTabPalette {
     /** The group band is as tall as the strip its tabs sit in (36dp capsule, radius half of that). */
     const val BAND_HEIGHT_DP = 36f
     const val BAND_CORNER_DP = 18f
-    /** The group outline is wide, not a thin hairline, as Saeid asked. */
-    const val BAND_BORDER_WIDTH_DP = 3f
+    /**
+     * The group outline: crisp and clean, twice as fine as the 3dp capsule of Spg9 (Saeid asked
+     * for half the thickness in SaeidPG 2.4.9-Spg10) while the coloured band itself stays full-width.
+     */
+    const val BAND_BORDER_WIDTH_DP = 1.5f
     const val BAND_BORDER_ALPHA = 1f
     /** Tint of the group colour laid over the dark base: calm when idle, a step stronger when active. */
     const val BAND_TINT_ALPHA = 0.14f

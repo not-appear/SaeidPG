@@ -295,8 +295,10 @@ class AetherCoreTest {
     @Test
     fun aCoreNamesItsTunnelFromTheOutsideIn() {
         assertEquals(listOf("WIREGUARD"), AetherCore.of(pinned).path)
-        assertEquals(listOf("WIREGUARD", "PSIPHON"), AetherCore.of(pinned.copy(aetherPsiphon = "chain")).path)
-        assertEquals(listOf("PSIPHON"), AetherCore.of(pinned.copy(aetherPsiphon = "only")).path)
+        // SaeidPG 2.4.9-Spg10: a Psiphon carrier names its exit country — (Auto) for Any country.
+        assertEquals(listOf("WIREGUARD", "PSIPHON (Auto)"), AetherCore.of(pinned.copy(aetherPsiphon = "chain")).path)
+        assertEquals(listOf("WIREGUARD", "PSIPHON (US)"), AetherCore.of(pinned.copy(aetherPsiphon = "chain", aetherPsiphonRegion = "us")).path)
+        assertEquals(listOf("PSIPHON (Auto)"), AetherCore.of(pinned.copy(aetherPsiphon = "only")).path)
         assertEquals(listOf("TOR", "MASQUE"), AetherCore.of(pinned.copy(aetherProtocol = "masque", aetherTor = "reverse")).path)
         assertEquals(listOf("WG_OVER_MASQUE", "TOR"), AetherCore.ofCommand("aether --gool --tor")!!.path)
         assertEquals(listOf("GOOL", "TOR"), AetherCore.ofCommand("aether --gool-classic --tor")!!.path)

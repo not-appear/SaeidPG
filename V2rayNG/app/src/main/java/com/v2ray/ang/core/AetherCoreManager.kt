@@ -1,6 +1,9 @@
 package com.v2ray.ang.core
 
 import android.content.Context
+import android.system.ErrnoException
+import android.system.Os
+import android.system.OsConstants
 import android.util.Log
 import androidx.annotation.StringRes
 import com.google.gson.JsonParser
@@ -78,6 +81,9 @@ object AetherCoreManager {
 
     /** The option that names Psiphon's own listener. */
     internal const val PSIPHON_BIND = "--psiphon-bind"
+
+    /** The option that names the Psiphon exit region the client leaves from, e.g. `US`; absent for Any country. */
+    internal const val PSIPHON_REGION = "--psiphon-region"
 
     /** The option that names Tor's own listener. */
     internal const val TOR_BIND = "--tor-bind"
@@ -214,6 +220,34 @@ object AetherCoreManager {
 
     private val logLevels = setOf("ERROR", "WARN", "INFO", "DEBUG", "TRACE")
     private val procDir = File("/proc")
+
+    /**
+     * SaeidPG 2.4.9-Spg10: whether the process [pid] still lives, asked of the kernel. A living process
+     * of this app's uid takes signal 0; one of another uid fails with EPERM and is alive as well, and
+     * only ESRCH means no such process is left. Any other failure cannot tell, so the process is not
+     * called dead.
+     *
+     * Liveness is asked this way rather than of `/proc/<pid>`: an Android release build's app
+     * processes are not dumpable, and `/proc` is mounted `hidepid=2`, so `stat` on `/proc/<owner>` of
+     * the daemon fails from the test service or the UI process as if the daemon were gone. The probe
+     * then took the live session's core for a leftover of a dead owner and killed it (see [reapStale]).
+     * Replaceable for tests.
+     */
+    internal var processLiveness: (Int) -> Boolean = ::systemProcessAlive
+
+    /** [processLiveness] as the kernel answers it: `kill(pid, 0)`. */
+    internal fun systemProcessAlive(pid: Int): Boolean = try {
+        Os.kill(pid, 0)
+        true
+    } catch (e: ErrnoException) {
+        e.errno != OsConstants.ESRCH
+    } catch (_: Throwable) {
+        true
+    }
+
+    /** Whether the owner named in [environ] lives, as [alive] says; null when [environ] names no owner. */
+    internal fun ownerAliveOf(environ: List<String>?, alive: (Int) -> Boolean = processLiveness): Boolean? =
+        ownerPid(environ)?.let(alive)
 
     private val lifecycle = Executors.newSingleThreadExecutor { task ->
         Thread(task, "aether-core").apply { isDaemon = true }
@@ -542,7 +576,7 @@ object AetherCoreManager {
                 if (shape != AetherPsiphonMode.DIRECT) {
                     AetherPsiphonCdnSet.join(AetherPsiphonCdnSet.parse(profile.aetherPsiphonCdnSets))?.let { addAll(listOf("--psiphon-cdn-sets", it)) }
                 }
-                if (psiphon != AetherPsiphon.OFF) settingValue(profile.aetherPsiphonRegion)?.let { addAll(listOf("--psiphon-region", it)) }
+                if (psiphon != AetherPsiphon.OFF) settingValue(profile.aetherPsiphonRegion)?.let { addAll(listOf(PSIPHON_REGION, it)) }
                 // Whether Psiphon fetches its tactics; automatic is the core's own choice and needs no word.
                 AetherPsiphonTactics.fromString(profile.aetherPsiphonTactics).core?.let { addAll(listOf("--psiphon-tactics", it)) }
                 // The bundled list, unless the profile wants Psiphon to fetch a fresh one before it dials anything.
@@ -950,7 +984,10 @@ object AetherCoreManager {
         val process = try {
             withContext(Dispatchers.IO) {
                 try {
-                    reapStale(context, null)
+                    // A core of its own (a scan, a test, a renewal) never reaps the session's core, nor one
+                    // it cannot tell from it: the session's core holds the one Aether listen port and the
+                    // Psiphon datastore, and ending it would drop the live connection.
+                    reapStale(context, null, killSessions = false)
                     startProcess(context, arguments, keysDir = keysDir).also(spawned::set)
                 } catch (e: IOException) {
                     LogUtil.e(AppConfig.TAG, "AetherCore: failed to launch $source", e)
@@ -1240,12 +1277,14 @@ object AetherCoreManager {
      * daemon, the editor or the test service without their child processes following, and a
      * survivor on the session port would otherwise make every later start fail until a reboot.
      * Returns the pids of the processes it killed, the cores and the helpers [reapOrphans] had to
-     * kill: a killed process holds its listeners until it is gone, see [awaitGone].
+     * kill: a killed process holds its listeners until it is gone, see [awaitGone]. With [killSessions]
+     * false, as a probe starts its core, a core that carries the session mark or whose environment could
+     * not be read is never ended: see [isReapable].
      */
-    internal fun reapStale(context: Context, bindAddress: String?): Set<Int> {
+    internal fun reapStale(context: Context, bindAddress: String?, killSessions: Boolean = true): Set<Int> {
         val killed = mutableSetOf<Int>()
         for (core in coreProcesses(context)) {
-            if (!isStale(core.argv, core.ownerAlive, bindAddress)) continue
+            if (!isReapable(core.argv, core.ownerAlive, core.sessionMarked, bindAddress, killSessions)) continue
             LogUtil.w(
                 AppConfig.TAG,
                 "AetherCore: killing a leftover core process, pid=${core.pid} bind=${bindAddressOf(core.argv)} ownerAlive=${core.ownerAlive}"
@@ -1255,6 +1294,22 @@ object AetherCoreManager {
         }
         return killed + reapOrphans(context, killed)
     }
+
+    /**
+     * Whether [reapStale] ends a core with these findings: one that is stale ([isStale]) and, where
+     * [killSessions] is false, one the caller can tell from the session — a probe core, whose
+     * environment carries no session mark ([sessionMarked] == false). A probe never ends the
+     * daemon's session core, nor a core whose environment could not be read and may be the session's.
+     * A session start passes [killSessions] = true: it reaps a leftover session core holding its
+     * listener address too.
+     */
+    internal fun isReapable(
+        argv: List<String>,
+        ownerAlive: Boolean?,
+        sessionMarked: Boolean?,
+        bindAddress: String?,
+        killSessions: Boolean,
+    ): Boolean = (killSessions || sessionMarked == false) && isStale(argv, ownerAlive, bindAddress)
 
     /** Waits, at most [EXIT_WAIT_MS], until none of the processes [pids] is left in /proc; false when one still is. */
     private fun awaitGone(pids: Set<Int>): Boolean =
@@ -1368,8 +1423,22 @@ object AetherCoreManager {
      * [arguments] without the SOCKS listeners, the log level and the upstream proxy: what tells one tunnel
      * from another. The session's core dials out through Xray and its profile does not say so.
      */
-    internal fun tunnelArguments(arguments: List<String>): List<String> =
-        listOf("--log-level", "--bind", TOR_BIND, PSIPHON_BIND, UPSTREAM).fold(arguments, ::withoutOption)
+    internal fun tunnelArguments(arguments: List<String>): List<String> {
+        val kept = listOf("--log-level", "--bind", TOR_BIND, PSIPHON_BIND, UPSTREAM).fold(arguments, ::withoutOption)
+        // SaeidPG 2.4.9-Spg10: the app unpacks its Psiphon server list beside the identity folder before
+        // the core starts and gives the core its real path, where a freshly built profile still names
+        // [SHIPPED_LIST]. The list only says where the Psiphon client starts dialling, not the tunnel it
+        // runs, so both spellings are one tunnel and the live session is recognised as the profile it runs.
+        return withValueAfter(kept, PSIPHON_SERVER_ENTRIES, SHIPPED_LIST)
+    }
+
+    /** [arguments] with the word after every [flag] given as [value]; a flag with no word after it stays as it is. */
+    internal fun withValueAfter(arguments: List<String>, flag: String, value: String): List<String> =
+        arguments.toMutableList().also { words ->
+            for (index in words.indices) {
+                if (words[index] == flag && index + 1 < words.size) words[index + 1] = value
+            }
+        }
 
     /** [arguments] without every [flag] and the value after it. */
     internal fun withoutOption(arguments: List<String>, flag: String): List<String> {
@@ -1436,15 +1505,26 @@ object AetherCoreManager {
     internal fun pathOf(argv: List<String>, label: (AetherProtocol) -> String = AetherProtocol::name): List<String> {
         val tor = torModeOf(argv)
         val psiphon = psiphonModeOf(argv)
+        val psiphonName = psiphonLabelOf(argv)
         if (tor == AetherTor.ONLY) return listOf(TOR_NAME)
-        if (psiphon == AetherPsiphon.ONLY) return listOf(PSIPHON_NAME)
+        if (psiphon == AetherPsiphon.ONLY) return listOf(psiphonName)
         return buildList {
             if (tor == AetherTor.REVERSE) add(TOR_NAME)
-            if (psiphon == AetherPsiphon.REVERSE) add(PSIPHON_NAME)
+            if (psiphon == AetherPsiphon.REVERSE) add(psiphonName)
             add(label(protocolOf(argv)))
-            if (psiphon == AetherPsiphon.CHAIN) add(PSIPHON_NAME)
+            if (psiphon == AetherPsiphon.CHAIN) add(psiphonName)
             if (tor == AetherTor.CHAIN) add(TOR_NAME)
         }
+    }
+
+    /**
+     * SaeidPG 2.4.9-Spg10: the Psiphon carrier as a card names it, with its exit country in
+     * parentheses: `PSIPHON (US)` for the two-letter region the command sets by [PSIPHON_REGION],
+     * and `PSIPHON (Auto)` when it names none (Any country).
+     */
+    internal fun psiphonLabelOf(argv: List<String>): String {
+        val region = PsiphonChain.normalizeRegion(valueAfter(argv, PSIPHON_REGION))
+        return "$PSIPHON_NAME (${region ?: "Auto"})"
     }
 
     /** The carriers as [pathOf] names them, beside the names of [AetherProtocol]. */
@@ -1476,9 +1556,11 @@ object AetherCoreManager {
     private val sessionAddress: String get() = "${AppConfig.LOOPBACK}:$socksPort"
 
     /**
-     * A core process of this app found in /proc; [ownerAlive] is null when its owner could not be
-     * read, [sessionMarked] when its environment could not. [exit] is the key of the exit-node of a
-     * session core, see [EXIT_ENV]; null when its environment could not be read or names none.
+     * A core process of this app found in /proc; [ownerAlive] is the liveness of the owner its
+     * environment names, asked of the kernel (see [processLiveness]), or null when its environment
+     * could not be read or names no owner; [sessionMarked] when its environment could not be read.
+     * [exit] is the key of the exit-node of a session core, see [EXIT_ENV]; null when its
+     * environment could not be read or names none.
      */
     internal class CoreProcess(
         val pid: Int,
@@ -1496,7 +1578,7 @@ object AetherCoreManager {
             val argv = readNulSeparated(File(entry, "cmdline")) ?: return@mapNotNull null
             if (argv.firstOrNull() != binary) return@mapNotNull null
             val environ = readNulSeparated(File(entry, "environ"))
-            val ownerAlive = ownerPid(environ)?.let { File(procDir, it.toString()).isDirectory }
+            val ownerAlive = ownerAliveOf(environ)
             CoreProcess(pid, argv, ownerAlive, environ?.let(::isSessionMarked), environ?.let(::exitKeyOf))
         }
     }

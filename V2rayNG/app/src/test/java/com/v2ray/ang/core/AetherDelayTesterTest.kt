@@ -16,6 +16,7 @@ import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import java.io.DataInputStream
+import java.io.File
 import java.io.IOException
 import java.net.InetAddress
 import java.net.ServerSocket
@@ -161,6 +162,43 @@ class AetherDelayTesterTest {
             ended.close()
             assertFalse(AetherDelayTester.awaitListening(socks.port, ended, deadlineAfterMs(2_000), needsWord = true))
         }
+    }
+
+    @Test
+    fun theLivePsiphonSessionIsMeasuredThroughItsOwnListener() {
+        // SaeidPG 2.4.9-Spg10: the live core's command line carries the unpacked Psiphon list's real path,
+        // where the profile's fresh arguments name the shipped list; both are one tunnel, so the
+        // connected profile is measured through the live session rather than skipped as another core.
+        val port = AetherCoreManager.socksPort
+        val unpacked = File("/data/user/0/com.saeid.saeidpg/files/aether/psiphon_servers.dat")
+        for (mode in listOf("chain", "reverse", "only")) {
+            val profile = aether(AetherProtocol.MASQUE).apply { aetherPsiphon = mode }
+            val built = AetherCoreManager.buildArguments(profile, port)
+            val running = AetherCoreManager.withShippedList(built, unpacked)
+            val live = AetherDelayTester.LiveSession(running, port, listening = true, exit = AetherExit.of(profile).key)
+            assertEquals(Route.ACTIVE_SESSION, AetherDelayTester.route("a", AetherCore.of(profile), "a", live), mode)
+            // Another profile beside that session is still left alone, never given a core on its port.
+            assertEquals(
+                Route.SKIP,
+                AetherDelayTester.route("b", AetherCore.of(aether(AetherProtocol.WIREGUARD)), "a", live),
+                mode
+            )
+        }
+    }
+
+    @Test
+    fun aConnectingSessionIsWaitedForAndItsListenerIsNeverReplaced() = runBlocking {
+        // SaeidPG 2.4.9-Spg10: the live session's listener answering ends the wait at once...
+        SocksStub().use { socks ->
+            assertTrue(AetherDelayTester.awaitSocksPort(socks.port, deadlineAfterMs(2_000)))
+        }
+        // ...and a port nobody listens on ends it at the deadline, not before.
+        val closed = ServerSocket(0).use { it.localPort }
+        val started = System.nanoTime()
+        assertFalse(AetherDelayTester.awaitSocksPort(closed, deadlineAfterMs(200)))
+        val elapsedMs = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started)
+        assertTrue(elapsedMs >= 150, "gave up after $elapsedMs ms, before its deadline")
+        assertTrue(elapsedMs < 3_000, "kept waiting after its deadline: $elapsedMs ms")
     }
 
     private fun deadlineAfterMs(ms: Long): Long = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(ms)

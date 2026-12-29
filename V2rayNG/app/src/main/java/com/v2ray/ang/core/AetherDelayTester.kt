@@ -108,7 +108,10 @@ object AetherDelayTester {
      * session that runs another profile (whose core holds that one port). [probe] gets the SOCKS port and the
      * deadline of [probeBudgetMs]; a test tunnel waits up to [startBudgetMs] for its listener, and its probe
      * either shares that deadline or, with [resetProbeDeadlineAfterStart], gets a fresh [probeBudgetMs] once the
-     * listener is up. The temporary core is ended as soon as [probe] returns. [configuration] is the configuration
+     * listener is up. A live session that runs this core while its tunnel is still connecting is waited for, at most
+     * [startBudgetMs], until its listener answers, and [probe] then runs through it with a fresh [probeBudgetMs];
+     * [CoreAccess.NotReady] when it does not answer in time, never a second core on its port. The temporary core is
+     * ended as soon as [probe] returns. [configuration] is the configuration
      * under test, whose exit-node a chain's hop is (see [AetherCoreManager.withProcess]).
      */
     internal suspend fun <T : Any> access(
@@ -135,6 +138,18 @@ object AetherDelayTester {
                 probe(session?.port ?: AetherCoreManager.socksPort, deadlineAfter(probeBudgetMs))
             )
 
+            // SaeidPG 2.4.9-Spg10: the live session runs this core and is still bringing its tunnel up.
+            // Wait for its listener, and never start a second core beside it on the one Aether port: a
+            // competing core would find the port taken, and its start must not touch the session either.
+            Route.NOT_READY -> {
+                val port = session?.port ?: AetherCoreManager.socksPort
+                if (awaitSocksPort(port, deadlineAfter(startBudgetMs))) {
+                    CoreAccess.Through(probe(port, deadlineAfter(probeBudgetMs)))
+                } else {
+                    CoreAccess.NotReady
+                }
+            }
+
             Route.NEW_TUNNEL -> tunnels.withLock {
                 val startDeadline = deadlineAfter(startBudgetMs)
                 val result = AetherCoreManager.withProcess(
@@ -157,8 +172,20 @@ object AetherDelayTester {
             }
 
             Route.SKIP -> CoreAccess.Skipped
-            Route.NOT_READY -> CoreAccess.NotReady
         }
+    }
+
+    /**
+     * SaeidPG 2.4.9-Spg10: waits until the SOCKS listener on [port] answers its greeting, or [deadline]
+     * passes: true once it answers. Used for a live session that is still connecting, whose listener the
+     * app dials comes up on its own; a test beside it never starts a core of its own waiting for it.
+     */
+    internal suspend fun awaitSocksPort(port: Int, deadline: Long): Boolean {
+        while (System.nanoTime() < deadline) {
+            if (withContext(Dispatchers.IO) { AetherCoreManager.answersSocks(port) }) return true
+            delay(POLL_INTERVAL_MS)
+        }
+        return false
     }
 
     /**

@@ -19,9 +19,10 @@ import kotlin.math.abs
 
 /**
  * SaeidPG 2.4.9-Spg9: the subscription-tab strip palette and grouping — ONE wide, full-height
- * coloured band per subscription category (crisp 3dp outline + subtle tint in its curated
+ * coloured band per subscription category (crisp hairline outline + subtle tint in its curated
  * [CategoryColors] colour) wrapping all its tabs; no per-tab borders; the active tab gets a soft
  * highlight pill with a bold pure-white title (WCAG AAA); inactive titles stay legible (#B4C2D2).
+ * SaeidPG 2.4.9-Spg10: the outline is halved to 1.5dp, the band shape and tint stay as they were.
  */
 class MainTabContrastTest {
 
@@ -138,11 +139,11 @@ class MainTabContrastTest {
     }
 
     @Test
-    fun groupBandHasAWideFullStrengthOutlineAndAFullHeightCapsuleShape() {
-        // Not a thin hairline: 3dp, at least 2.5dp, drawn in the category colour at full strength.
-        assertEquals(3f, MainTabPalette.BAND_BORDER_WIDTH_DP)
-        assertEquals(3f, MainTabPalette.bandBorderWidthDp())
-        assertTrue(MainTabPalette.BAND_BORDER_WIDTH_DP >= 2.5f, "Saeid asked for a wide band outline")
+    fun groupBandHasACrispHalfWidthOutlineAndAFullHeightCapsuleShape() {
+        // SaeidPG 2.4.9-Spg10: the outline is halved from the 3dp capsule of Spg9 to 1.5dp, still at full strength.
+        assertEquals(1.5f, MainTabPalette.BAND_BORDER_WIDTH_DP)
+        assertEquals(1.5f, MainTabPalette.bandBorderWidthDp())
+        assertTrue(MainTabPalette.BAND_BORDER_WIDTH_DP in 1f..2f, "Saeid asked for half the 3dp band outline: 1.5dp")
         assertEquals(1f, MainTabPalette.BAND_BORDER_ALPHA)
         assertEquals(MainTabPalette.BAND_HEIGHT_DP / 2f, MainTabPalette.BAND_CORNER_DP, "full-height capsule")
         assertEquals(36f, MainTabPalette.BAND_HEIGHT_DP)

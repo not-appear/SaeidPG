@@ -22,11 +22,12 @@ class MainServerRowModelsTest {
     @Test
     fun anAetherRowNamesTheTunnelFromTheOutsideIn() {
         assertEquals("AETHER / WireGuard", description(aether()))
-        assertEquals("AETHER / WireGuard → PSIPHON", description(aether { aetherProtocol = "wg"; aetherPsiphon = "chain" }))
+        // SaeidPG 2.4.9-Spg10: a Psiphon carrier names its exit country — (Auto) when Any country.
+        assertEquals("AETHER / WireGuard → PSIPHON (Auto)", description(aether { aetherProtocol = "wg"; aetherPsiphon = "chain" }))
         assertEquals("AETHER / TOR → MASQUE", description(aether { aetherProtocol = "masque"; aetherTor = "reverse" }))
         assertEquals("AETHER / MASQUE-in-MASQUE → TOR", description(aether { aetherProtocol = "mim"; aetherTor = "chain" }))
         // A carrier alone is the whole tunnel; no WARP protocol is named for it.
-        assertEquals("AETHER / PSIPHON", description(aether { aetherProtocol = "wg"; aetherPsiphon = "only" }))
+        assertEquals("AETHER / PSIPHON (Auto)", description(aether { aetherProtocol = "wg"; aetherPsiphon = "only" }))
         assertEquals("AETHER / TOR", description(aether { aetherTor = "only" }))
         // A command written by hand is read the same way.
         assertEquals("AETHER / WireGuard over MASQUE → TOR", description(aether { aetherCommand = "aether --gool --tor" }))
@@ -36,8 +37,8 @@ class MainServerRowModelsTest {
     }
 
     @Test
-    fun aPsiphonCarrierNamesItsExitRegionOnlyWhenOneIsSet() {
-        // SaeidPG 2.4.9-Spg9: the upper-case two-letter exit country in parentheses after PSIPHON.
+    fun aPsiphonCarrierAlwaysNamesItsExitCountry() {
+        // SaeidPG 2.4.9-Spg10: the upper-case two-letter exit country in parentheses after PSIPHON.
         assertEquals(
             "AETHER / MASQUE → PSIPHON (US)",
             description(aether { aetherProtocol = "masque"; aetherPsiphon = "chain"; aetherPsiphonRegion = "us" })
@@ -50,12 +51,17 @@ class MainServerRowModelsTest {
             "AETHER / WireGuard → PSIPHON (IR)",
             description(aether { aetherProtocol = "wg"; aetherPsiphon = "chain"; aetherPsiphonRegion = " ir " })
         )
-        // Any country / blank: keep just PSIPHON, never "()".
+        // Any country / blank: the carrier says (Auto), never an empty "()".
         for (blank in listOf(null, "", "  ")) {
             val text = description(aether { aetherProtocol = "masque"; aetherPsiphon = "chain"; aetherPsiphonRegion = blank })
-            assertEquals("AETHER / MASQUE → PSIPHON", text)
-            assertFalse(text.contains("("), text)
+            assertEquals("AETHER / MASQUE → PSIPHON (Auto)", text)
+            assertFalse(text.contains("()"), text)
         }
+        // A command written by hand names its country the way the core reads it.
+        assertEquals(
+            "AETHER / MASQUE → PSIPHON (NL)",
+            description(aether { aetherCommand = "aether --protocol masque --psiphon --psiphon-region nl" })
+        )
         // A regular config with Chain through Psiphon ON shows the carrier after its transport.
         val chained = ProfileItem.create(EConfigType.VLESS).apply {
             network = "ws"; security = "tls"; psiphonChainEnabled = true; psiphonChainRegion = "de"

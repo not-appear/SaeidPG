@@ -66,9 +66,9 @@ private val BAND_HEIGHT = MainTabPalette.BAND_HEIGHT_DP.dp
 /**
  * Subscription group tabs, SaeidPG 2.4.9-Spg9: the strip is a horizontal row of category bands.
  * Tabs of the same category/group sit inside ONE shared rounded band spanning the full height of
- * the strip, outlined in that group's [CategoryColors] colour with a wide 3dp crisp stroke and a
- * calm tint of the same colour (see [MainTabPalette]); the active tab inside it gets a soft
- * highlight pill, inactive tabs carry no borders of their own. Consecutive bands have clear 8dp
+ * the strip, outlined in that group's [CategoryColors] colour with a crisp 1.5dp stroke (halved
+ * from 3dp in SaeidPG 2.4.9-Spg10) and a calm tint of the same colour (see [MainTabPalette]); the
+ * active tab inside it gets a soft highlight pill, inactive tabs carry no borders of their own. Consecutive bands have clear 8dp
  * spacing, so the colour visibly rotates from one group to the next.
  *
  * While all bands fit, the row is centred in the bar width; once they no longer fit, the strip

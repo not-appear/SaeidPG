@@ -1051,15 +1051,15 @@ class AetherCoreManagerTest {
     fun theTunnelIsNamedFromTheOutsideIn() {
         fun path(vararg words: String) = AetherCoreManager.pathOf(words.toList())
         assertEquals(listOf("MASQUE"), path("--bind", "127.0.0.1:10819"))
-        assertEquals(listOf("WIREGUARD", "PSIPHON"), path("--wg", "--psiphon"))
-        assertEquals(listOf("PSIPHON", "MASQUE"), path("--psiphon-reverse"))
+        assertEquals(listOf("WIREGUARD", "PSIPHON (Auto)"), path("--wg", "--psiphon"))
+        assertEquals(listOf("PSIPHON (Auto)", "MASQUE"), path("--psiphon-reverse"))
         assertEquals(listOf("MASQUE", "TOR"), path("--tor"))
         assertEquals(listOf("TOR", "MIM"), path("--mim", "--tor-reverse"))
-        assertEquals(listOf("TOR", "WG_OVER_MASQUE", "PSIPHON"), path("--gool", "--psiphon", "--tor-reverse"))
+        assertEquals(listOf("TOR", "WG_OVER_MASQUE", "PSIPHON (Auto)"), path("--gool", "--psiphon", "--tor-reverse"))
         assertEquals(listOf("GOOL", "TOR"), path("--protocol", "gool", "--gool-classic", "--tor"))
-        assertEquals(listOf("PSIPHON", "WIREGUARD", "TOR"), path("--wg", "--tor", "--psiphon-reverse"))
+        assertEquals(listOf("PSIPHON (Auto)", "WIREGUARD", "TOR"), path("--wg", "--tor", "--psiphon-reverse"))
         // A carrier alone is the whole tunnel, whatever else is written; Tor alone comes first, as it does for the core.
-        assertEquals(listOf("PSIPHON"), path("--wg", "--psiphon-only"))
+        assertEquals(listOf("PSIPHON (Auto)"), path("--wg", "--psiphon-only"))
         assertEquals(listOf("TOR"), path("--tor-only", "--psiphon"))
         assertEquals(listOf("TOR"), path("--tor-only", "--psiphon-only"))
         // The last mode flag wins, as it does for the core.
@@ -1381,6 +1381,66 @@ class AetherCoreManagerTest {
         val elsewhere = AetherCoreManager.buildArguments(profile().copy(aetherPsiphon = "chain"), 20808)
         assertEquals(AetherCoreManager.tunnelArguments(session), AetherCoreManager.tunnelArguments(elsewhere))
         assertFalse("--psiphon-bind" in AetherCoreManager.tunnelArguments(session))
+    }
+
+    @Test
+    fun aPsiphonCarrierNamesItsExitRegionInParentheses() {
+        // SaeidPG 2.4.9-Spg10: the path carries Psiphon's exit country: (US) when set, (Auto) otherwise.
+        fun path(vararg words: String) = AetherCoreManager.pathOf(words.toList())
+        assertEquals(listOf("MASQUE", "PSIPHON (US)"), path("--psiphon", "--psiphon-region", "us"))
+        assertEquals(listOf("PSIPHON (DE)", "WIREGUARD"), path("--wg", "--psiphon-reverse", "--psiphon-region", " DE "))
+        assertEquals(listOf("PSIPHON (NL)"), path("--psiphon-only", "--psiphon-region", "nl"))
+        // A command with no region, or none a two-letter code, names Any country: (Auto), never (Auto) twice or ().
+        assertEquals(listOf("MASQUE", "PSIPHON (Auto)"), path("--psiphon"))
+        assertEquals(listOf("MASQUE", "PSIPHON (Auto)"), path("--psiphon", "--psiphon-region", "  "))
+        assertEquals(listOf("MASQUE", "PSIPHON (Auto)"), path("--psiphon", "--psiphon-region", "anywhere"))
+        // The last region wins, as for every option of the core; the profile's region reaches the arguments this way.
+        assertEquals(listOf("PSIPHON (JP)"), path("--psiphon-only", "--psiphon-region", "de", "--psiphon-region", "jp"))
+        val profile = profile().copy(aetherPsiphon = "chain", aetherPsiphonRegion = "us")
+        assertEquals("PSIPHON (US)", AetherCore.of(profile).path.last())
+        val auto = profile.copy(aetherPsiphonRegion = null)
+        assertEquals("PSIPHON (Auto)", AetherCore.of(auto).path.last())
+    }
+
+    @Test
+    fun aProbeNeverReapsTheSessionCoreAndTheOwnerIsAskedOfTheKernel() {
+        // SaeidPG 2.4.9-Spg10: from the test service or the UI process the daemon's /proc entry is hidden
+        // (non-dumpable app process, hidepid=2); liveness is what the kernel answers to kill(pid, 0).
+        val environ = listOf("HOME=/x", "${AetherCoreManager.OWNER_ENV}=4242")
+        assertEquals(true, AetherCoreManager.ownerAliveOf(environ) { it == 4242 })
+        assertEquals(false, AetherCoreManager.ownerAliveOf(environ) { false })
+        assertNull(AetherCoreManager.ownerAliveOf(listOf("HOME=/x")))
+        assertNull(AetherCoreManager.ownerAliveOf(null))
+
+        val session = listOf("/data/app/lib/libaether.so", "--bind", "127.0.0.1:10820", "--psiphon", "--psiphon-bind", "127.0.0.1:10819")
+        val probe = listOf("/data/app/lib/libaether.so", "--bind", "127.0.0.1:10819", "--wg")
+        // A probe core (no session mark) whose owner is gone is reaped; the session's own is not, and neither
+        // is a core whose environment could not be read, which may be the session's. A session start reaps
+        // a leftover session core holding the listener it is about to bind.
+        assertTrue(AetherCoreManager.isReapable(probe, ownerAlive = false, sessionMarked = false, bindAddress = null, killSessions = false))
+        assertFalse(AetherCoreManager.isReapable(session, ownerAlive = false, sessionMarked = true, bindAddress = null, killSessions = false))
+        assertFalse(AetherCoreManager.isReapable(session, ownerAlive = false, sessionMarked = null, bindAddress = null, killSessions = false))
+        assertFalse(AetherCoreManager.isReapable(session, ownerAlive = true, sessionMarked = true, bindAddress = "127.0.0.1:10819", killSessions = false))
+        assertTrue(AetherCoreManager.isReapable(session, ownerAlive = true, sessionMarked = true, bindAddress = "127.0.0.1:10819", killSessions = true))
+        assertFalse(AetherCoreManager.isReapable(session, ownerAlive = true, sessionMarked = true, bindAddress = null, killSessions = true))
+    }
+
+    @Test
+    fun theUnpackedPsiphonListIsTheSameTunnelAsTheShippedWord() {
+        // SaeidPG 2.4.9-Spg10: the core's command line carries the unpacked list's real path; the profile's
+        // fresh arguments name the shipped list; both run the same tunnel, so the live session is recognised.
+        val chain = profile().copy(aetherPsiphon = "chain")
+        val built = AetherCoreManager.buildArguments(chain, 10819)
+        assertEquals("shipped-list", valueAfter(built, "--psiphon-server-entries"))
+        val running = AetherCoreManager.withShippedList(built, File("/data/user/0/com.saeid.saeidpg/files/aether/psiphon_servers.dat"))
+        assertNotEquals(valueAfter(built, "--psiphon-server-entries"), valueAfter(running, "--psiphon-server-entries"))
+        assertTrue(AetherCore.of(chain).runsAs(running))
+        // The list's own path tells nothing apart; a different flag set still does.
+        assertEquals(AetherCoreManager.tunnelArguments(running), AetherCoreManager.tunnelArguments(built))
+        assertFalse(AetherCore.of(chain).runsAs(running + "--tor"))
+        // A profile without the shipped list, told not to use it, still differs from one that names it.
+        val noList = AetherCoreManager.tunnelArguments(AetherCoreManager.buildArguments(chain.copy(aetherPsiphonBundledList = false), 10819))
+        assertNotEquals(noList, AetherCoreManager.tunnelArguments(built))
     }
 
     @Test
