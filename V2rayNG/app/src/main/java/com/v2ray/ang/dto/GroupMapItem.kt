@@ -12,6 +12,11 @@ data class GroupMapItem(
     // Favorites and "All" tabs, which belong to no category. See
     // SubscriptionCategories.tabCategoryShades.
     var categoryShade: Int = -1,
+    // SaeidPG 2.4.9-Spg7: true when this tab starts a new subscription-category block
+    // along the top bar (its category differs from the previous tab's), so the bar
+    // draws a divider + gap before it and the category blocks read at a glance.
+    // False for the first tab, the virtual Favorites / "All" tabs and same-category tabs.
+    var categoryStart: Boolean = false,
     // SaeidPG: the active Cloudflare dialMode mode of this subscription ("IPV4_DECOY" / "IPV6_OOB"),
     // or null when the subscription's preset is off. Shown as a tiny accent dot on the tab.
     var cfDialMode: String? = null,

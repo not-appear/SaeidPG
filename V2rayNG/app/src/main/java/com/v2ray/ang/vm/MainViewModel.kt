@@ -923,6 +923,9 @@ class MainViewModel(
                 // the tab bar, so each category's subscriptions read as one
                 // block; Favorites and "All" carry no shade (-1).
                 val tabShades = SubscriptionCategories.tabCategoryShades(tabSubscriptions)
+                // SaeidPG 2.4.9-Spg7: marks the tab that opens each category block so the
+                // top bar can draw a divider + gap between neighbouring categories.
+                val tabStarts = SubscriptionCategories.tabCategoryStarts(tabSubscriptions)
                 val groups = listOf(
                     GroupMapItem(
                         id = AppConfig.FAVORITES_GROUP_ID,
@@ -935,6 +938,7 @@ class MainViewModel(
                         remarks = subscription.subscription.remarks,
                         serverCount = dataSource.getServerCount(subscription.guid),
                         categoryShade = tabShades.getOrElse(index) { -1 },
+                        categoryStart = tabStarts.getOrElse(index) { false },
                         cfDialMode = CloudflareDialModePreset.activeMode(
                             subscription.subscription.cfDialModeEnabled,
                             subscription.subscription.cfDialModeMode,

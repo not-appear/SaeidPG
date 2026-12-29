@@ -51,6 +51,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
 import com.v2ray.ang.dto.entities.ProfileItem
 import com.v2ray.ang.extension.toast
@@ -58,17 +59,22 @@ import com.v2ray.ang.extension.toastSuccess
 import com.v2ray.ang.handler.CleanIpApplyStore
 import com.v2ray.ang.handler.CleanIpAutoRotate
 import com.v2ray.ang.handler.CleanIpAutoRotateRuntime
+import com.v2ray.ang.handler.CleanIpAutoRotateState
 import com.v2ray.ang.handler.CleanIpCache
 import com.v2ray.ang.handler.CleanIpCandidates
 import com.v2ray.ang.handler.CleanIpResult
 import com.v2ray.ang.handler.CleanIpRotateMode
 import com.v2ray.ang.handler.CleanIpScanOptions
+import com.v2ray.ang.handler.CleanIpScanSnapshot
+import com.v2ray.ang.handler.CleanIpScannerContract
 import com.v2ray.ang.handler.CleanIpScannerEngine
 import com.v2ray.ang.handler.CleanIpStore
 import com.v2ray.ang.handler.CloudflareDialModePreset
 import com.v2ray.ang.handler.MmkvManager
+import com.v2ray.ang.handler.NetworkPresetsCodec
 import com.v2ray.ang.handler.NetworkPresetsStore
 import com.v2ray.ang.handler.TlsHandshakeProbe
+import com.v2ray.ang.util.LogUtil
 import com.v2ray.ang.ui.mobile.base.BaseComponentActivity
 import com.v2ray.ang.ui.mobile.compose.AppTopBar
 import com.v2ray.ang.ui.mobile.compose.SettingsSwitchItem
@@ -91,15 +97,24 @@ import java.util.Collections
 class CleanIpScannerActivity : BaseComponentActivity() {
 
     companion object {
-        const val EXTRA_PICK_MODE = "clean_ip_pick_mode"
-        const val EXTRA_TARGET_GUID = "clean_ip_target_guid"
-        const val EXTRA_SUBSCRIPTION_ID = "clean_ip_subscription_id"
-        const val EXTRA_PICKED_IP = "clean_ip_picked_ip"
+        // SaeidPG 2.4.9-Spg7: single source of truth for the launch extras (see CleanIpScannerContract).
+        const val EXTRA_PICK_MODE = CleanIpScannerContract.EXTRA_PICK_MODE
+        const val EXTRA_TARGET_GUID = CleanIpScannerContract.EXTRA_TARGET_GUID
+        const val EXTRA_SUBSCRIPTION_ID = CleanIpScannerContract.EXTRA_SUBSCRIPTION_ID
+        const val EXTRA_PICKED_IP = CleanIpScannerContract.EXTRA_PICKED_IP
     }
 
-    private val pickMode by lazy { intent.getBooleanExtra(EXTRA_PICK_MODE, false) }
-    private val targetGuid by lazy { intent.getStringExtra(EXTRA_TARGET_GUID)?.takeIf { it.isNotBlank() } }
-    private val targetSubId by lazy { intent.getStringExtra(EXTRA_SUBSCRIPTION_ID)?.takeIf { it.isNotBlank() } }
+    // SaeidPG 2.4.9-Spg7: extras are normalized so blank or missing values never reach the screen raw.
+    private val launchRequest by lazy {
+        CleanIpScannerContract.normalizeRequest(
+            pickMode = intent?.getBooleanExtra(EXTRA_PICK_MODE, false) ?: false,
+            targetGuid = intent?.getStringExtra(EXTRA_TARGET_GUID),
+            targetSubId = intent?.getStringExtra(EXTRA_SUBSCRIPTION_ID),
+        )
+    }
+    private val pickMode: Boolean get() = launchRequest.pickMode
+    private val targetGuid: String? get() = launchRequest.targetGuid
+    private val targetSubId: String? get() = launchRequest.targetSubId
 
     @Composable
     override fun ScreenContent() {
@@ -108,7 +123,8 @@ class CleanIpScannerActivity : BaseComponentActivity() {
             targetGuid = targetGuid,
             targetSubId = targetSubId,
             onPicked = { ip ->
-                setResult(Activity.RESULT_OK, Intent().putExtra(EXTRA_PICKED_IP, ip))
+                val normalized = CleanIpScannerContract.normalizePickedIp(ip) ?: return@CleanIpScannerScreen
+                setResult(Activity.RESULT_OK, Intent().putExtra(EXTRA_PICKED_IP, normalized))
                 finish()
             },
             onBackClick = { finish() },
@@ -119,20 +135,30 @@ class CleanIpScannerActivity : BaseComponentActivity() {
 private const val PER_CIDR_CANDIDATES = 4
 private const val MAX_CANDIDATES = 120
 
-private sealed interface CleanIpApplyOption {
+internal sealed interface CleanIpApplyOption {
     data class Profile(val guid: String, val label: String, val eligible: Boolean) : CleanIpApplyOption
     data class Subscription(val subscriptionId: String, val label: String) : CleanIpApplyOption
 }
 
-private fun buildApplyOptions(targetGuid: String?, targetSubId: String?): List<CleanIpApplyOption> {
+/**
+ * SaeidPG 2.4.9-Spg7: pure apply-target builder with injected lookups, so a missing selected config,
+ * a deleted target config or a null subscription never throws (and is unit-tested directly).
+ */
+internal fun buildCleanIpApplyOptions(
+    targetGuid: String?,
+    targetSubId: String?,
+    selectedGuid: () -> String? = { null },
+    profileFor: (String) -> ProfileItem? = { null },
+    subscriptionLabelFor: (String) -> String? = { null },
+): List<CleanIpApplyOption> {
     val out = mutableListOf<CleanIpApplyOption>()
     fun addProfile(guid: String?) {
-        val profile = guid?.let { MmkvManager.decodeServerConfig(it) } ?: return
+        val profile = guid?.let { runCatching { profileFor(it) }.getOrNull() } ?: return
         out.add(CleanIpApplyOption.Profile(guid, profile.remarks, CloudflareDialModePreset.isEligible(profile)))
     }
     fun addSubscription(subscriptionId: String?) {
-        val id = subscriptionId?.takeIf { it.isNotBlank() } ?: return
-        val label = CleanIpApplyStore.subscriptionLabel(id) ?: return
+        val id = subscriptionId?.trim()?.takeIf { it.isNotEmpty() } ?: return
+        val label = runCatching { subscriptionLabelFor(id) }.getOrNull()?.takeIf { it.isNotBlank() } ?: return
         if (out.none { it is CleanIpApplyOption.Subscription && it.subscriptionId == id }) {
             out.add(CleanIpApplyOption.Subscription(id, label))
         }
@@ -140,21 +166,25 @@ private fun buildApplyOptions(targetGuid: String?, targetSubId: String?): List<C
     when {
         targetGuid != null -> {
             addProfile(targetGuid)
-            MmkvManager.decodeServerConfig(targetGuid)?.let { addSubscription(CleanIpApplyStore.subscriptionIdOf(it)) }
+            runCatching { profileFor(targetGuid) }.getOrNull()?.let { addSubscription(CleanIpApplyStore.subscriptionIdOf(it)) }
         }
 
         targetSubId != null -> addSubscription(targetSubId)
 
         else -> {
-            val selectedGuid = MmkvManager.getSelectServer()
-            addProfile(selectedGuid)
-            selectedGuid?.let { MmkvManager.decodeServerConfig(it) }?.let { profile ->
+            val selected = runCatching { selectedGuid() }.getOrNull()
+            addProfile(selected)
+            selected?.let { runCatching { profileFor(it) }.getOrNull() }?.let { profile ->
                 addSubscription(CleanIpApplyStore.subscriptionIdOf(profile))
             }
         }
     }
     return out
 }
+
+/** Whether the scanner may start a scan now (not already running and at least one candidate). */
+internal fun canStartCleanIpScan(running: Boolean, candidateCount: Int): Boolean =
+    !running && candidateCount > 0
 
 @Composable
 fun CleanIpScannerScreen(
@@ -167,16 +197,27 @@ fun CleanIpScannerScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val mainHandler = remember { Handler(Looper.getMainLooper()) }
-    val presets = remember { NetworkPresetsStore.cached() }
+    // SaeidPG 2.4.9-Spg7: an unreadable presets cache or storage falls back offline instead of crashing.
+    val presets = remember {
+        runCatching { NetworkPresetsStore.cached() }.getOrElse { NetworkPresetsCodec.FALLBACK }
+    }
 
-    var snapshot by remember { mutableStateOf(CleanIpStore.load()) }
+    var snapshot by remember {
+        mutableStateOf(runCatching { CleanIpStore.load() }.getOrElse { CleanIpScanSnapshot() })
+    }
     var running by remember { mutableStateOf(false) }
     var done by remember { mutableIntStateOf(0) }
     var total by remember { mutableIntStateOf(0) }
     var job by remember { mutableStateOf<Job?>(null) }
     var applyTarget by remember { mutableStateOf<CleanIpResult?>(null) }
-    var rotateState by remember { mutableStateOf(CleanIpAutoRotateRuntime.state()) }
-    var statusText by remember { mutableStateOf(CleanIpAutoRotateRuntime.statusText()) }
+    var rotateState by remember {
+        mutableStateOf(
+            runCatching { CleanIpAutoRotateRuntime.state() }.getOrElse { CleanIpAutoRotateState() }
+        )
+    }
+    var statusText by remember {
+        mutableStateOf(runCatching { CleanIpAutoRotateRuntime.statusText() }.getOrNull())
+    }
     val scrollState = rememberScrollState()
 
     val results = snapshot.cleanResults
@@ -191,7 +232,7 @@ fun CleanIpScannerScreen(
             maxTotal = MAX_CANDIDATES,
             seed = System.currentTimeMillis(),
         )
-        if (candidates.isEmpty()) return
+        if (!canStartCleanIpScan(running, candidates.size)) return
         val collected = Collections.synchronizedList(mutableListOf<CleanIpResult>())
         done = 0
         total = candidates.size
@@ -213,10 +254,15 @@ fun CleanIpScannerScreen(
                         onResult = { result -> collected.add(result) },
                     )
                 }
+            } catch (e: Exception) {
+                if (e !is kotlinx.coroutines.CancellationException) {
+                    LogUtil.w(AppConfig.TAG, "CleanIpScanner: scan stopped with error: ${e.message}")
+                }
             } finally {
                 val now = System.currentTimeMillis()
                 val merged = withContext(NonCancellable + Dispatchers.IO) {
-                    CleanIpStore.addResults(collected.toList(), now)
+                    runCatching { CleanIpStore.addResults(collected.toList(), now) }
+                        .getOrElse { snapshot }
                 }
                 snapshot = merged
                 running = false
@@ -453,7 +499,15 @@ fun CleanIpScannerScreen(
     val target = applyTarget
     if (target != null) {
         val options = remember(target, targetGuid, targetSubId) {
-            buildApplyOptions(targetGuid, targetSubId)
+            buildCleanIpApplyOptions(
+                targetGuid = targetGuid,
+                targetSubId = targetSubId,
+                selectedGuid = { runCatching { MmkvManager.getSelectServer() }.getOrNull() },
+                profileFor = { guid -> runCatching { MmkvManager.decodeServerConfig(guid) }.getOrNull() },
+                subscriptionLabelFor = { id ->
+                    runCatching { CleanIpApplyStore.subscriptionLabel(id) }.getOrNull()
+                },
+            )
         }
         AlertDialog(
             onDismissRequest = { applyTarget = null },
@@ -483,33 +537,37 @@ fun CleanIpScannerScreen(
                                         applyTarget = null
                                         scope.launch {
                                             val (message, success) = withContext(Dispatchers.IO) {
-                                                when (option) {
-                                                    is CleanIpApplyOption.Profile -> {
-                                                        val outcome = CleanIpApplyStore.applyToProfile(option.guid, target.ip)
-                                                        val text = when {
-                                                            outcome.ok -> context.getString(
-                                                                R.string.clean_ip_applied_profile,
-                                                                target.ip,
-                                                                outcome.remarks.ifBlank { option.label },
-                                                            )
+                                                runCatching {
+                                                    when (option) {
+                                                        is CleanIpApplyOption.Profile -> {
+                                                            val outcome = CleanIpApplyStore.applyToProfile(option.guid, target.ip)
+                                                            val text = when {
+                                                                outcome.ok -> context.getString(
+                                                                    R.string.clean_ip_applied_profile,
+                                                                    target.ip,
+                                                                    outcome.remarks.ifBlank { option.label },
+                                                                )
 
-                                                            outcome.skippedIneligible ->
-                                                                context.getString(R.string.clean_ip_apply_ineligible)
+                                                                outcome.skippedIneligible ->
+                                                                    context.getString(R.string.clean_ip_apply_ineligible)
 
-                                                            else -> context.getString(R.string.clean_ip_apply_failed)
+                                                                else -> context.getString(R.string.clean_ip_apply_failed)
+                                                            }
+                                                            text to outcome.ok
                                                         }
-                                                        text to outcome.ok
-                                                    }
 
-                                                    is CleanIpApplyOption.Subscription -> {
-                                                        val outcome = CleanIpApplyStore.applyToSubscription(option.subscriptionId, target.ip)
-                                                        val text = if (outcome.ok) {
-                                                            context.getString(R.string.clean_ip_applied_subscription, outcome.applied, outcome.skipped)
-                                                        } else {
-                                                            context.getString(R.string.clean_ip_apply_failed)
+                                                        is CleanIpApplyOption.Subscription -> {
+                                                            val outcome = CleanIpApplyStore.applyToSubscription(option.subscriptionId, target.ip)
+                                                            val text = if (outcome.ok) {
+                                                                context.getString(R.string.clean_ip_applied_subscription, outcome.applied, outcome.skipped)
+                                                            } else {
+                                                                context.getString(R.string.clean_ip_apply_failed)
+                                                            }
+                                                            text to outcome.ok
                                                         }
-                                                        text to outcome.ok
                                                     }
+                                                }.getOrElse {
+                                                    context.getString(R.string.clean_ip_apply_failed) to false
                                                 }
                                             }
                                             if (success) context.toastSuccess(message) else context.toast(message)

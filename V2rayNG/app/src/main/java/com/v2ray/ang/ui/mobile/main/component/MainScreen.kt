@@ -1,5 +1,6 @@
 package com.v2ray.ang.ui.mobile.main.component
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -9,6 +10,7 @@ import androidx.compose.foundation.layout.calculateEndPadding
 import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -387,13 +389,19 @@ fun MainScreen(
         val testingState = remember(uiState.isTesting, uiState.status) {
             testingStripState(uiState.isTesting, uiState.status)
         }
-        // SaeidPG 2.4.9-Spg6: the navigation-bar inset sits on the outer column; the inner column (bar +
-        // testing strip) is what gets measured, and MainListInset adds the nav inset and 16dp breathing room
-        // on top of that measurement, so nothing is counted twice and the last card always clears the bar.
+        // SaeidPG 2.4.9-Spg7: the dock behind the connection bar and the navigation buttons is a fully
+        // opaque surface spanning to the bottom edge of the screen (nav-bar inset included), with a
+        // subtle 1dp top hairline, so the list cleanly scrolls behind a solid dock and no ghost card
+        // text ever shows behind "Not connected" or behind the Android 3-button navigation bar.
+        // SaeidPG 2.4.9-Spg6: the navigation-bar inset sits on the outer column; the inner column (top
+        // hairline + bar + testing strip) is what gets measured, and MainListInset adds the nav inset and
+        // 16dp breathing room on top of that measurement, so nothing is counted twice and the last card
+        // always clears the dock.
         Column(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
                 .fillMaxWidth()
+                .background(MainBottomDockPalette.surface(isDarkTheme))
                 .windowInsetsPadding(WindowInsets.navigationBars),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
@@ -403,6 +411,12 @@ fun MainScreen(
                     .onSizeChanged { bottomBarHeightPx = it.height },
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(MainBottomDockPalette.DIVIDER_HEIGHT_DP.dp)
+                        .background(MainBottomDockPalette.divider(isDarkTheme))
+                )
                 if (testingState.visible) {
                     TestingProgressStrip(
                         state = testingState,

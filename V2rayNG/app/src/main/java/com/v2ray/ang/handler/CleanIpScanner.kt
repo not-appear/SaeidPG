@@ -72,7 +72,11 @@ class CleanIpScannerEngine(
         val jobs = candidates.map { ip ->
             async(dispatcher) {
                 permits.withPermit {
-                    val latency = probe.probe(ip, options.port, options.sni, options.timeoutMillis.coerceAtLeast(1))
+                    // SaeidPG 2.4.9-Spg7: one probe that throws (bad literal, TLS provider hiccup)
+                    // must fail only its own candidate instead of cancelling the whole scan.
+                    val latency = runCatching {
+                        probe.probe(ip, options.port, options.sni, options.timeoutMillis.coerceAtLeast(1))
+                    }.getOrNull()
                     if (latency != null && latency >= 0L) {
                         val result = CleanIpResult(
                             ip = ip,

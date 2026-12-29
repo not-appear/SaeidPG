@@ -1014,6 +1014,30 @@ object SubscriptionCategories {
         }
     }
 
+    /**
+     * SaeidPG 2.4.9-Spg7: which tabs in [tabSubscriptions] (the list [tabSubscriptions]
+     * returns) open a new category block, parallel to it. True only when the tab has a
+     * category key and the previous tab has a different one, so the top bar draws a
+     * divider and a small gap between category blocks (including into the uncategorized
+     * block). The "All" pseudo-subscription (blank guid) and the first tab after it are
+     * never starts: virtual tabs belong to no category. Names match by [key], so a
+     * spelling variant stays inside its category's block.
+     */
+    fun tabCategoryStarts(tabSubscriptions: List<SubscriptionCache>): List<Boolean> {
+        val keys = tabSubscriptions.map { subscription ->
+            if (subscription.guid.isEmpty()) null else key(subscription.subscription.category) ?: ""
+        }
+        return keys.indices.map { index ->
+            if (index == 0) {
+                false
+            } else {
+                val current = keys[index]
+                val previous = keys[index - 1]
+                current != null && previous != null && current != previous
+            }
+        }
+    }
+
     /** The collapsed list's key for [category]: its name, or "" for the uncategorized section. */
     fun collapseKey(category: String?): String = normalize(category) ?: ""
 

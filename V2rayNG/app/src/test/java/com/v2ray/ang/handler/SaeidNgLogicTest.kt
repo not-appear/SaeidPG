@@ -633,6 +633,44 @@ class SaeidNgLogicTest {
     }
 
     @Test
+    fun categories_tabStartsMarkNewCategoryBlocksAlongTheTabs() {
+        // SaeidPG 2.4.9-Spg7: the top bar marks each new category block with a divider + gap.
+        val categories = listOf("My Host", "Cloudflare Subs", "Free Subs", "Suspended CF Subs")
+        val subs = listOf(
+            sub("", "All"),
+            sub("default", "Default", category = "Free Subs"),
+            sub("cf1", "cf one", category = "Cloudflare Subs"),
+            sub("smdb", "Saeid Smdb", category = "My Host"),
+            sub("plain1", "plain one"),
+            sub("yakamoz", "Saeid_yakamoz", category = "MY  host"),
+            sub("suspended", "suspended one", category = "Suspended CF Subs"),
+            sub("cf2", "cf two", category = "Cloudflare Subs"),
+            sub("plain2", "plain two"),
+        )
+        val tabs = SubscriptionCategories.tabSubscriptions(categories, subs, emptyList())
+        assertEquals(
+            listOf("", "smdb", "yakamoz", "cf1", "cf2", "default", "suspended", "plain1", "plain2"),
+            tabs.map { it.guid }
+        )
+        // "All" has no category and the first real block starts after it without a divider;
+        // every later category change (including into uncategorized) opens a new block.
+        assertEquals(
+            listOf(false, false, false, true, false, true, true, true, false),
+            SubscriptionCategories.tabCategoryStarts(tabs)
+        )
+        // A hidden category consumes no block: starts are computed on the visible tabs only.
+        val visible = SubscriptionCategories.tabSubscriptions(categories, subs, listOf("Cloudflare Subs"))
+        assertEquals(
+            listOf(false, false, false, true, true, true, false),
+            SubscriptionCategories.tabCategoryStarts(visible)
+        )
+        // One uncategorized block: no internal boundary. Empty list stays empty.
+        val plain = SubscriptionCategories.tabSubscriptions(emptyList(), listOf(sub("a", "a"), sub("b", "b")), emptyList())
+        assertEquals(listOf(false, false), SubscriptionCategories.tabCategoryStarts(plain))
+        assertEquals(emptyList<Boolean>(), SubscriptionCategories.tabCategoryStarts(emptyList()))
+    }
+
+    @Test
     fun categories_caseAndWhitespaceVariantsJoinTheCreatedCategory() {
         // A spelling variant on a subscription, or in the stored list itself,
         // is the same category: it must not form its own section after the

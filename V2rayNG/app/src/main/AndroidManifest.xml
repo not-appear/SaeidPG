@@ -192,6 +192,12 @@
         <activity
             android:name=".ui.mobile.DiagnosticsActivity"
             android:exported="false" />
+        <!-- SaeidPG 2.4.9-Spg7: the shared clean-IP scanner screen (drawer, overflow menu and the
+             Cloudflare dialMode fields). It must be declared here or launching it throws
+             ActivityNotFoundException and closes the app. -->
+        <activity
+            android:name=".ui.mobile.CleanIpScannerActivity"
+            android:exported="false" />
         <!-- SaeidPG: configChanges keeps a running speed test alive across
              rotation instead of recreating the activity and cancelling it. -->
         <activity

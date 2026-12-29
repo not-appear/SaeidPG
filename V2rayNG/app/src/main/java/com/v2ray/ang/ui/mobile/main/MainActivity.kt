@@ -247,7 +247,9 @@ open class MainActivity : HelperBaseComponentActivity() {
                 return
             }
         }
-        settingsActivityLauncher.launch(intent)
+        // SaeidPG 2.4.9-Spg7: never close the main screen if a destination fails to launch.
+        val started = runCatching { settingsActivityLauncher.launch(intent) }.isSuccess
+        if (!started) toast(R.string.toast_failure)
     }
 
     private fun handleFabAction() {

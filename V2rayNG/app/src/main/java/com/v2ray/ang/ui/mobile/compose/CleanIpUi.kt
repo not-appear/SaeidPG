@@ -19,25 +19,38 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import com.v2ray.ang.R
+import com.v2ray.ang.extension.toast
+import com.v2ray.ang.handler.CleanIpScannerContract
 import com.v2ray.ang.ui.mobile.CleanIpScannerActivity
 
 /**
  * SaeidPG 2.4.9-Spg6: launches the shared clean-IP scanner in pick mode and returns the tapped clean IP to
  * [onPicked] (used by the Cloudflare dialMode fields in the editors and dialogs).
+ *
+ * SaeidPG 2.4.9-Spg7: the picked result is validated through [CleanIpScannerContract.normalizePickedIp],
+ * and a launch failure (for any reason, e.g. a broken component registration) shows a toast instead of
+ * closing the editor.
  */
 @Composable
 fun rememberCleanIpScannerPicker(onPicked: (String) -> Unit): () -> Unit {
     val context = LocalContext.current
     val launcher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
-        val ip = result.data?.getStringExtra(CleanIpScannerActivity.EXTRA_PICKED_IP)
-        if (result.resultCode == Activity.RESULT_OK && !ip.isNullOrBlank()) onPicked(ip)
+        val raw = result.data?.getStringExtra(CleanIpScannerContract.EXTRA_PICKED_IP)
+        val ip = CleanIpScannerContract.normalizePickedIp(raw)
+        if (CleanIpScannerContract.isValidPickResult(result.resultCode == Activity.RESULT_OK, raw) && ip != null) {
+            onPicked(ip)
+        }
     }
-    return remember(launcher, context) {
+    val failureText = R.string.toast_failure
+    return remember(launcher, context, failureText) {
         {
-            launcher.launch(
-                Intent(context, CleanIpScannerActivity::class.java)
-                    .putExtra(CleanIpScannerActivity.EXTRA_PICK_MODE, true)
-            )
+            val started = runCatching {
+                launcher.launch(
+                    Intent(context, CleanIpScannerActivity::class.java)
+                        .putExtra(CleanIpScannerContract.EXTRA_PICK_MODE, true)
+                )
+            }.isSuccess
+            if (!started) context.toast(failureText)
         }
     }
 }

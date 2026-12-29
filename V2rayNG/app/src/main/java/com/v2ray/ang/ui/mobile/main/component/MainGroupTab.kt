@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.relocation.BringIntoViewRequester
@@ -84,7 +85,7 @@ fun GroupTabBar(
             .fillMaxWidth()
             .padding(horizontal = 12.dp, vertical = 6.dp),
         shape = CircleShape,
-        color = if (dark) colors.surfaceContainerHigh else colors.surface,
+        color = MainTabPalette.barSurface(dark),
         border = BorderStroke(0.5.dp, colors.outlineVariant.copy(alpha = if (dark) 0.6f else 0.35f)),
         shadowElevation = 3.dp
     ) {
@@ -186,23 +187,20 @@ private fun GroupTabItem(
         }
     }
 
-    // SaeidPG: subscriptions of one category share a subtle shade and the next
-    // category is one step darker (shade 1), so the blocks stay readable in both
-    // themes. SaeidPG 2.4.9-Spg5: the selected tab is a clean slate/light neutral
-    // pill with a crisp border instead of a loud solid emerald slab (AMOLED
-    // Emerald is reserved for LIVE / CONNECTED status). SaeidPG 2.4.9-Spg6: the
-    // active tab now stands apart clearly — lighter slate surface (#263447), a
-    // crisp #94A3B8 border at 72%, a pure white title and a clearer pill badge —
-    // while inactive tabs stay recessed and muted (see MainTabPalette).
+    // SaeidPG 2.4.9-Spg7: each subscription category block carries one of two clearly
+    // different slate fills (see MainTabPalette), all tabs of a category share it, and
+    // the first tab of a new block gets a crisp divider + gap before it, so neighbouring
+    // categories read as separate blocks at a glance. The selected tab keeps a brighter
+    // elevated surface, a solid #CBD5E1 border and a bold pure-white title on top of both
+    // category fills (AMOLED Emerald is still reserved for LIVE / CONNECTED status).
     val dark = colors.surface.luminance() < 0.5f
     val tabBackground = when {
         selected -> MainTabPalette.activeSurface(dark)
-        group.categoryShade == 1 -> colors.onSurface.copy(alpha = if (dark) 0.06f else 0.05f)
-        else -> Color.Transparent
+        else -> MainTabPalette.categorySurface(dark, group.categoryShade) ?: Color.Transparent
     }
     val tabBorder = if (selected) {
         Modifier.border(
-            width = 1.dp,
+            width = MainTabPalette.ACTIVE_BORDER_WIDTH_DP.dp,
             color = MainTabPalette.activeBorder(dark),
             shape = CircleShape,
         )
@@ -214,51 +212,68 @@ private fun GroupTabItem(
     Row(
         modifier = Modifier
             .bringIntoViewRequester(bringIntoView)
-            .onSizeChanged { size = it }
-            .clip(CircleShape)
-            .background(tabBackground)
-            .then(tabBorder)
-            .selectable(selected = selected, role = Role.Tab, onClick = onClick)
-            .padding(horizontal = 12.dp),
-        horizontalArrangement = Arrangement.Center,
+            .onSizeChanged { size = it },
         verticalAlignment = Alignment.CenterVertically
     ) {
-        // SaeidPG: a tiny accent dot when this subscription's Cloudflare dialMode preset is on.
-        if (group.cfDialMode != null) {
-            CloudflareDot(group.cfDialMode)
-            Spacer(Modifier.width(4.dp))
-        }
-        Text(
-            modifier = Modifier.weight(1f, fill = false),
-            text = group.remarks,
-            style = MaterialTheme.typography.bodySmall,
-            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-            color = if (selected) MainTabPalette.activeTitle(dark) else MainTabPalette.inactiveTitle(dark),
-            maxLines = 1,
-            softWrap = false,
-            overflow = TextOverflow.Ellipsis
-        )
-        if (count > 0) {
-            Spacer(Modifier.width(3.dp))
+        // SaeidPG 2.4.9-Spg7: a subtle vertical divider and a wider gap mark the start of a
+        // new subscription-category block (the layout's own 2dp tab spacing sits before it).
+        if (group.categoryStart) {
+            Spacer(Modifier.width(2.dp))
             Box(
                 modifier = Modifier
-                    .defaultMinSize(minWidth = 16.dp, minHeight = 16.dp)
-                    .clip(CircleShape)
-                    .background(
-                        if (selected) MainTabPalette.activeBadgeBg(dark)
-                        else MainTabPalette.inactiveBadgeBg(dark)
+                    .width(1.dp)
+                    .height(18.dp)
+                    .background(MainTabPalette.categoryDivider(dark))
+            )
+            Spacer(Modifier.width(6.dp))
+        }
+        Row(
+            modifier = Modifier
+                .clip(CircleShape)
+                .background(tabBackground)
+                .then(tabBorder)
+                .selectable(selected = selected, role = Role.Tab, onClick = onClick)
+                .padding(horizontal = 12.dp),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            // SaeidPG: a tiny accent dot when this subscription's Cloudflare dialMode preset is on.
+            if (group.cfDialMode != null) {
+                CloudflareDot(group.cfDialMode)
+                Spacer(Modifier.width(4.dp))
+            }
+            Text(
+                modifier = Modifier.weight(1f, fill = false),
+                text = group.remarks,
+                style = MaterialTheme.typography.bodySmall,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                color = if (selected) MainTabPalette.activeTitle(dark) else MainTabPalette.inactiveTitle(dark),
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis
+            )
+            if (count > 0) {
+                Spacer(Modifier.width(3.dp))
+                Box(
+                    modifier = Modifier
+                        .defaultMinSize(minWidth = 16.dp, minHeight = 16.dp)
+                        .clip(CircleShape)
+                        .background(
+                            if (selected) MainTabPalette.activeBadgeBg(dark)
+                            else MainTabPalette.inactiveBadgeBg(dark)
+                        )
+                        .padding(horizontal = 4.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = count.toString(),
+                        style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, lineHeight = 12.sp),
+                        color = if (selected) MainTabPalette.activeBadgeText(dark) else MainTabPalette.inactiveBadgeText(dark),
+                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                        maxLines = 1,
+                        softWrap = false
                     )
-                    .padding(horizontal = 4.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = count.toString(),
-                    style = MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, lineHeight = 12.sp),
-                    color = if (selected) MainTabPalette.activeBadgeText(dark) else MainTabPalette.inactiveBadgeText(dark),
-                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                    maxLines = 1,
-                    softWrap = false
-                )
+                }
             }
         }
     }

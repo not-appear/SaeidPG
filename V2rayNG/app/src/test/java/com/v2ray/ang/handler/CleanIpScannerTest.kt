@@ -1,7 +1,12 @@
 package com.v2ray.ang.handler
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
@@ -159,6 +164,45 @@ class CleanIpScannerTest {
             listOf("104.16.0.2", "2606:4700::1", "104.16.0.1"),
             CleanIpCache.sortedClean(results).map { it.ip },
         )
+    }
+
+    @Test
+    fun aThrowingProbeFailsOnlyItsOwnCandidateAndNeverAbortsTheScan() = runBlocking {
+        val probe = CleanIpProbe { ip, _, _, _ ->
+            if (ip == "104.16.0.1") throw IllegalStateException("probe bug") else 30L
+        }
+        val engine = CleanIpScannerEngine(probe = probe, dispatcher = Dispatchers.Unconfined)
+        val results = engine.scan(listOf("104.16.0.1", "104.16.0.2"), CleanIpScanOptions(concurrency = 1))
+        assertEquals(listOf("104.16.0.2"), results.map { it.ip })
+    }
+
+    @Test
+    fun cancellingAScanStopsCleanlyAndKeepsTheResultsCollectedSoFar() = runBlocking {
+        val collected = java.util.Collections.synchronizedList(mutableListOf<CleanIpResult>())
+        val probe = CleanIpProbe { ip, _, _, _ ->
+            if (ip == "104.16.0.1") 20L else {
+                Thread.sleep(500)
+                40L
+            }
+        }
+        val engine = CleanIpScannerEngine(probe = probe, dispatcher = Dispatchers.Default)
+        val job = launch {
+            try {
+                engine.scan(
+                    candidates = listOf("104.16.0.1", "104.16.0.2", "104.16.0.3"),
+                    options = CleanIpScanOptions(concurrency = 2),
+                    onResult = { result -> collected.add(result) },
+                )
+            } catch (_: CancellationException) {
+                // Stopping a scan cancels this coroutine; that is the expected way to stop.
+            }
+        }
+        withTimeout(3_000) {
+            while (collected.isEmpty()) delay(10)
+        }
+        job.cancelAndJoin()
+        assertTrue(collected.any { it.ip == "104.16.0.1" })
+        assertTrue(collected.all { it.latencyMillis >= 0L })
     }
 
     @Test
