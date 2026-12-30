@@ -364,7 +364,7 @@ class ServerAetherActivity : BaseServerActivity() {
                     regions = psiphonRegions,
                     label = R.string.aether_lab_handshake_via,
                     none = R.string.aether_handshake_via_off,
-                    supportingText = stringResource(R.string.aether_hint_handshake_via),
+                    supportingText = stringResource(R.string.aether_hint_handshake_via_short),
                     onValueChange = { uiState.aetherHandshakeVia = it }
                 )
             }
@@ -375,6 +375,18 @@ class ServerAetherActivity : BaseServerActivity() {
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.error,
                         modifier = Modifier.padding(horizontal = 16.dp)
+                    )
+                }
+                // SaeidPG 2.4.9-Spg11: Exit country sits right under Handshake through Psiphon, the two
+                // with short subtitles of their own, so the first-handshake location and where the traffic
+                // actually exits (the country the card shows as PSIPHON (US) / (Auto)) cannot be confused.
+                // The Psiphon of the handshake leaves from its own region.
+                if (psiphon != AetherPsiphon.OFF) {
+                    AetherRegionField(
+                        value = uiState.aetherPsiphonRegion,
+                        regions = psiphonRegions,
+                        supportingText = stringResource(R.string.aether_hint_psiphon_region),
+                        onValueChange = { uiState.aetherPsiphonRegion = it }
                     )
                 }
                 AetherDropdownField(
@@ -452,14 +464,6 @@ class ServerAetherActivity : BaseServerActivity() {
                             }
                         }
                     }
-                }
-                // The Psiphon of the handshake leaves from its own region.
-                if (psiphon != AetherPsiphon.OFF) {
-                    AetherRegionField(
-                        value = uiState.aetherPsiphonRegion,
-                        regions = psiphonRegions,
-                        onValueChange = { uiState.aetherPsiphonRegion = it }
-                    )
                 }
                 SettingsSwitchItem(
                     title = stringResource(R.string.aether_lab_psiphon_bundled_list),

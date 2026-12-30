@@ -18,6 +18,8 @@ import com.v2ray.ang.R
 import com.v2ray.ang.extension.toast
 import com.v2ray.ang.handler.SettingsManager
 import com.v2ray.ang.ui.mobile.base.BaseComponentActivity
+import com.v2ray.ang.ui.mobile.compose.SaeidPImportPreviewDialog
+import com.v2ray.ang.ui.mobile.compose.SaeidPImportResultDialog
 import com.v2ray.ang.util.LogUtil
 import com.v2ray.ang.vm.BackupViewModel
 import kotlinx.coroutines.Dispatchers
@@ -32,6 +34,9 @@ class TvBackupActivity : BaseComponentActivity() {
     }
     private val openBackup = registerForActivityResult(BackupPicker()) { uri ->
         if (uri != null) viewModel.restoreFromUri(cacheDir, uri)
+    }
+    private val openSaeidP = registerForActivityResult(BackupPicker()) { uri ->
+        if (uri != null) viewModel.prepareSaeidPImport(cacheDir, uri)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -54,9 +59,23 @@ class TvBackupActivity : BaseComponentActivity() {
     override fun ScreenContent() {
         val loading by viewModel.isLoading.collectAsStateWithLifecycle()
         val config by viewModel.webDavConfig.collectAsStateWithLifecycle()
+        val saeidPPreview by viewModel.saeidPImportPreview.collectAsStateWithLifecycle()
+        val saeidPResult by viewModel.saeidPImportResult.collectAsStateWithLifecycle()
         TvBackupScreen(loading, config, onBack = ::finish, onBackup = ::backup, onRestore = ::restore,
+            onImportSaeidP = { launchPicker(openSaeidP, "*/*") },
             onShare = { viewModel.shareBackup(cacheDir, getString(R.string.app_name)) },
             onRepair = viewModel::cleanupProfileStorage, onSaveWebDav = viewModel::saveWebDavConfig)
+        saeidPPreview?.let { preview ->
+            SaeidPImportPreviewDialog(
+                preview = preview,
+                isApplying = loading,
+                onConfirm = { selection -> viewModel.applySaeidPImport(cacheDir, selection) },
+                onDismiss = viewModel::dismissSaeidPImportPreview
+            )
+        }
+        saeidPResult?.let { result ->
+            SaeidPImportResultDialog(result = result, onDismiss = viewModel::dismissSaeidPImportResult)
+        }
     }
 
     private fun backup(location: TvBackupLocation) {

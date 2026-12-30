@@ -62,6 +62,7 @@ private enum class BackupAction(val title: Int, val icon: Int) {
     Backup(R.string.title_configuration_backup, R.drawable.ic_backup_24dp),
     Share(R.string.title_configuration_share, R.drawable.ic_share_24dp),
     Restore(R.string.title_configuration_restore, R.drawable.ic_restore_24dp),
+    ImportSaeidP(R.string.title_import_from_saeidp, R.drawable.ic_file_24dp),
     Repair(R.string.title_profile_storage_cleanup, R.drawable.ic_delete_24dp),
     WebDav(R.string.title_webdav_config_setting, R.drawable.ic_settings_24dp)
 }
@@ -70,6 +71,7 @@ private enum class BackupAction(val title: Int, val icon: Int) {
 internal fun TvBackupScreen(
     loading: Boolean, config: WebDavConfig?,
     onBack: () -> Unit, onBackup: (TvBackupLocation) -> Unit, onRestore: (TvBackupLocation) -> Unit,
+    onImportSaeidP: () -> Unit,
     onShare: () -> Unit, onRepair: () -> Unit, onSaveWebDav: (WebDavConfig) -> Unit
 ) {
     val back = remember { FocusRequester() }
@@ -112,6 +114,7 @@ internal fun TvBackupScreen(
                 val down = BackupAction.entries.getOrNull(index + 1)?.let(rows::getValue)
                 val subtitle = when (action) {
                     BackupAction.Repair -> stringResource(R.string.summary_profile_storage_cleanup)
+                    BackupAction.ImportSaeidP -> stringResource(R.string.summary_import_from_saeidp)
                     BackupAction.WebDav -> config?.baseUrl
                     else -> null
                 }
@@ -121,7 +124,11 @@ internal fun TvBackupScreen(
                     .dpadFocusOutline(target)
                     .dpadClickable {
                         if (!loading) {
-                            if (action == BackupAction.Share) onShare() else dialog = action
+                            when (action) {
+                                BackupAction.Share -> onShare()
+                                BackupAction.ImportSaeidP -> onImportSaeidP()
+                                else -> dialog = action
+                            }
                         }
                     }.padding(16.dp),
                     horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {

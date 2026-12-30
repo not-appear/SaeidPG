@@ -33,6 +33,9 @@ import com.v2ray.ang.AppConfig
 import com.v2ray.ang.BuildConfig
 import com.v2ray.ang.R
 import com.v2ray.ang.dto.entities.WebDavConfig
+import com.v2ray.ang.handler.SaeidPImportPreview
+import com.v2ray.ang.handler.SaeidPImportResult
+import com.v2ray.ang.handler.SaeidPImportSelection
 import com.v2ray.ang.handler.SettingsManager
 import com.v2ray.ang.ui.mobile.base.HelperBaseComponentActivity
 import com.v2ray.ang.ui.mobile.compose.AppTopBar
@@ -40,6 +43,8 @@ import com.v2ray.ang.ui.mobile.compose.DeleteConfirmDialog
 import com.v2ray.ang.ui.mobile.compose.InputDialog
 import com.v2ray.ang.ui.mobile.compose.InputField
 import com.v2ray.ang.ui.mobile.compose.NavigationBarsSpacer
+import com.v2ray.ang.ui.mobile.compose.SaeidPImportPreviewDialog
+import com.v2ray.ang.ui.mobile.compose.SaeidPImportResultDialog
 import com.v2ray.ang.ui.mobile.compose.SelectListDialog
 import com.v2ray.ang.ui.mobile.compose.SettingsMenuItem
 import com.v2ray.ang.vm.BackupViewModel
@@ -104,6 +109,16 @@ class BackupActivity : HelperBaseComponentActivity() {
                     BackupLocation.WebDav -> viewModel.restoreViaWebDav(cacheDir)
                 }
             },
+            onImportFromSaeidP = {
+                launchFileChooser { uri ->
+                    if (uri != null) viewModel.prepareSaeidPImport(cacheDir, uri)
+                }
+            },
+            saeidPImportPreviewState = viewModel.saeidPImportPreview,
+            saeidPImportResultState = viewModel.saeidPImportResult,
+            onConfirmSaeidPImport = { selection -> viewModel.applySaeidPImport(cacheDir, selection) },
+            onDismissSaeidPImport = viewModel::dismissSaeidPImportPreview,
+            onDismissSaeidPImportResult = viewModel::dismissSaeidPImportResult,
             onCleanupProfiles = viewModel::cleanupProfileStorage,
             backupPasswordSetState = viewModel.backupPasswordSet,
             onSaveBackupPassword = { password -> viewModel.saveBackupPassword(password) },
@@ -166,6 +181,12 @@ fun BackupScreen(
     onBackupOptionSelected: (BackupLocation) -> Unit,
     onShareClick: () -> Unit,
     onRestoreOptionSelected: (BackupLocation) -> Unit,
+    onImportFromSaeidP: () -> Unit,
+    saeidPImportPreviewState: StateFlow<SaeidPImportPreview?>,
+    saeidPImportResultState: StateFlow<SaeidPImportResult?>,
+    onConfirmSaeidPImport: (SaeidPImportSelection) -> Unit,
+    onDismissSaeidPImport: () -> Unit,
+    onDismissSaeidPImportResult: () -> Unit,
     onCleanupProfiles: () -> Unit,
     backupPasswordSetState: StateFlow<Boolean>,
     onSaveBackupPassword: (String) -> Unit,
@@ -177,6 +198,8 @@ fun BackupScreen(
 ) {
     val isLoading by isLoadingState.collectAsState()
     val currentWebDavConfig by webDavConfigState.collectAsState()
+    val saeidPPreview by saeidPImportPreviewState.collectAsState()
+    val saeidPResult by saeidPImportResultState.collectAsState()
     var showBackupDialog by remember { mutableStateOf(false) }
     var showRestoreDialog by remember { mutableStateOf(false) }
     var showCleanupDialog by remember { mutableStateOf(false) }
@@ -216,6 +239,12 @@ fun BackupScreen(
                 icon = painterResource(R.drawable.ic_restore_24dp),
                 title = stringResource(R.string.title_configuration_restore),
                 onClick = { showRestoreDialog = true }
+            )
+            SettingsMenuItem(
+                icon = painterResource(R.drawable.ic_file_24dp),
+                title = stringResource(R.string.title_import_from_saeidp),
+                subtitle = stringResource(R.string.summary_import_from_saeidp),
+                onClick = onImportFromSaeidP
             )
             SettingsMenuItem(
                 icon = painterResource(R.drawable.ic_delete_24dp),
@@ -298,6 +327,17 @@ fun BackupScreen(
             },
             onDismiss = { showWebDavDialog = false }
         )
+    }
+    saeidPPreview?.let { preview ->
+        SaeidPImportPreviewDialog(
+            preview = preview,
+            isApplying = isLoading,
+            onConfirm = onConfirmSaeidPImport,
+            onDismiss = onDismissSaeidPImport
+        )
+    }
+    saeidPResult?.let { result ->
+        SaeidPImportResultDialog(result = result, onDismiss = onDismissSaeidPImportResult)
     }
 }
 

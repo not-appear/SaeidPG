@@ -161,7 +161,20 @@ internal fun serverProtocolDescription(
     if (profile.configType == EConfigType.AETHER) {
         // The tunnel from the outside in, so a profile that runs Psiphon or Tor alone is not named after a WARP protocol it never opens.
         // SaeidPG 2.4.9-Spg10: the path names Psiphon's exit country itself — "PSIPHON (US)", or "PSIPHON (Auto)" for Any country.
-        parts.add(AetherCore.of(profile).path(aetherProtocolLabel).joinToString(" → "))
+        // SaeidPG 2.4.9-Spg11: with a Psiphon carrier in the path the row reads "AETHER → PSIPHON (Auto)" — the WARP
+        // protocol between the type and the carrier is left out — so the exit country (Auto)/(US) is never cut to
+        // "(Au..." on the phone card (it used to read "AETHER / MASQUE → PSIPHON (Auto)", 32 characters).
+        val core = AetherCore.of(profile)
+        val path = core.path(aetherProtocolLabel)
+        val hasPsiphon = path.any { it.startsWith("PSIPHON") }
+        if (hasPsiphon) {
+            val protocolLabel = aetherProtocolLabel(core.protocol)
+            val compactPath = path.filterNot { it == protocolLabel }
+            parts.clear()
+            parts.add("AETHER → " + compactPath.joinToString(" → "))
+        } else {
+            parts.add(path.joinToString(" → "))
+        }
     }
     profile.network?.let { network ->
         if (network.isNotBlank() && !network.equals("tcp", ignoreCase = true)) {

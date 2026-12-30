@@ -7,7 +7,16 @@ import com.tencent.mmkv.MMKV
 import com.v2ray.ang.AppConfig
 import com.v2ray.ang.R
 import com.v2ray.ang.dto.entities.WebDavConfig
+import com.v2ray.ang.handler.AndroidSaeidPBackupReader
 import com.v2ray.ang.handler.MmkvManager
+import com.v2ray.ang.handler.MmkvSaeidPImportStore
+import com.v2ray.ang.handler.SaeidPBackupData
+import com.v2ray.ang.handler.SaeidPBackupImporter
+import com.v2ray.ang.handler.SaeidPImportError
+import com.v2ray.ang.handler.SaeidPImportException
+import com.v2ray.ang.handler.SaeidPImportPreview
+import com.v2ray.ang.handler.SaeidPImportResult
+import com.v2ray.ang.handler.SaeidPImportSelection
 import com.v2ray.ang.handler.SettingsChangeManager
 import com.v2ray.ang.handler.WebDavManager
 import com.v2ray.ang.util.BackupCrypto
@@ -46,6 +55,109 @@ class BackupViewModel(application: Application) : BaseViewModel(application) {
 
     private fun storedBackupPassword(): String? =
         MmkvManager.decodeSettingsString(AppConfig.PREF_BACKUP_PASSWORD)
+
+    // SaeidPG 2.4.9-Spg11: import from SaeidP (Windows) backup. The parsed backup stays in memory until
+    // the preview is confirmed or dismissed; nothing is written to MMKV before the confirmation.
+    private var saeidPImportData: SaeidPBackupData? = null
+
+    @Suppress("PropertyName")
+    private val _saeidPImportPreview = MutableStateFlow<SaeidPImportPreview?>(null)
+    val saeidPImportPreview: StateFlow<SaeidPImportPreview?> = _saeidPImportPreview.asStateFlow()
+
+    @Suppress("PropertyName")
+    private val _saeidPImportResult = MutableStateFlow<SaeidPImportResult?>(null)
+    val saeidPImportResult: StateFlow<SaeidPImportResult?> = _saeidPImportResult.asStateFlow()
+
+    /** Reads and validates a SaeidP_Backup_*.zip and shows the preview; writes nothing to storage. */
+    fun prepareSaeidPImport(cacheDir: File, uri: Uri) {
+        if (isLoading.value) return
+        launchLoading {
+            val data = try {
+                withContext(Dispatchers.IO) {
+                    val stageDir = File(cacheDir, "saeidp_import_${System.nanoTime()}")
+                    try {
+                        if (!stageDir.mkdirs()) throw IOException("Unable to create the import folder")
+                        val zipFile = File(stageDir, "backup.zip")
+                        app.contentResolver.openInputStream(uri)?.use { input ->
+                            zipFile.outputStream().use { output -> input.copyTo(output) }
+                        } ?: throw SaeidPImportException(SaeidPImportError.READ_FAILED)
+                        AndroidSaeidPBackupReader.read(zipFile, stageDir)
+                    } finally {
+                        stageDir.deleteRecursively()
+                    }
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: SaeidPImportException) {
+                LogUtil.w(AppConfig.TAG, "SaeidP import: backup rejected (${e.error})")
+                toastError(saeidPImportErrorMessage(e))
+                null
+            } catch (e: Exception) {
+                LogUtil.e(AppConfig.TAG, "SaeidP import: failed to read the backup", e)
+                toastError(R.string.saeidp_import_error_generic)
+                null
+            }
+            if (data != null) {
+                saeidPImportData = data
+                _saeidPImportPreview.value = SaeidPBackupImporter.preview(data)
+            }
+        }
+    }
+
+    /** Applies the confirmed selection after a silent safety snapshot; reports counts in [saeidPImportResult]. */
+    fun applySaeidPImport(cacheDir: File, selection: SaeidPImportSelection) {
+        val data = saeidPImportData ?: return
+        if (isLoading.value) return
+        launchLoading {
+            val result = try {
+                withContext(Dispatchers.IO) {
+                    val store = MmkvSaeidPImportStore(app, cacheDir)
+                    SaeidPBackupImporter.apply(data, selection, store)
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: SaeidPImportException) {
+                LogUtil.w(AppConfig.TAG, "SaeidP import: stopped (${e.error})")
+                toastError(saeidPImportErrorMessage(e))
+                null
+            } catch (e: Exception) {
+                LogUtil.e(AppConfig.TAG, "SaeidP import: failed to apply", e)
+                toastError(R.string.saeidp_import_error_generic)
+                null
+            }
+            if (result != null) {
+                saeidPImportData = null
+                _saeidPImportPreview.value = null
+                _saeidPImportResult.value = result
+                if (result.profilesAdded + result.profilesUpdated + result.groupsCreated + result.groupsUpdated > 0 ||
+                    result.routingRulesImported > 0 || result.directExceptionsImported > 0 || result.iranPresetApplied
+                ) {
+                    SettingsChangeManager.makeSetupGroupTab()
+                    SettingsChangeManager.makeRestartService()
+                }
+            }
+        }
+    }
+
+    fun dismissSaeidPImportPreview() {
+        if (isLoading.value) return
+        saeidPImportData = null
+        _saeidPImportPreview.value = null
+    }
+
+    fun dismissSaeidPImportResult() {
+        _saeidPImportResult.value = null
+    }
+
+    private fun saeidPImportErrorMessage(e: SaeidPImportException): String = when (e.error) {
+        SaeidPImportError.READ_FAILED -> getString(R.string.saeidp_import_error_read)
+        SaeidPImportError.NOT_A_SAEIDP_BACKUP -> getString(R.string.saeidp_import_error_not_backup)
+        SaeidPImportError.UNSAFE_ENTRY -> getString(R.string.saeidp_import_error_unsafe, e.detail.orEmpty())
+        SaeidPImportError.DATABASE_UNREADABLE -> getString(R.string.saeidp_import_error_db)
+        SaeidPImportError.SAFETY_BACKUP_FAILED -> getString(R.string.saeidp_import_error_backup)
+        SaeidPImportError.NOTHING_TO_IMPORT -> getString(R.string.saeidp_import_error_nothing)
+        SaeidPImportError.WRITE_FAILED -> getString(R.string.saeidp_import_error_generic)
+    }
 
     /** Empty password turns backup encryption off. */
     fun saveBackupPassword(password: String) {
@@ -383,5 +495,10 @@ class BackupViewModel(application: Application) : BaseViewModel(application) {
         } finally {
             plainFile?.delete()
         }
+    }
+
+    override fun onCleared() {
+        saeidPImportData = null
+        super.onCleared()
     }
 }
