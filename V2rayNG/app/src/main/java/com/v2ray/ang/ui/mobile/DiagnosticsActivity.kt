@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -33,11 +34,15 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.v2ray.ang.R
+import com.v2ray.ang.core.CoreServiceManager
 import com.v2ray.ang.extension.toastError
 import com.v2ray.ang.extension.toastSuccess
+import com.v2ray.ang.handler.AiReachability
 import com.v2ray.ang.handler.DiagnosticsManager
 import com.v2ray.ang.handler.MmkvManager
+import com.v2ray.ang.handler.ProbeEndpointsStore
 import com.v2ray.ang.handler.ProtocolFamily
+import com.v2ray.ang.handler.SettingsManager
 import com.v2ray.ang.ui.mobile.base.BaseComponentActivity
 import com.v2ray.ang.ui.mobile.compose.AppTopBar
 import com.v2ray.ang.ui.mobile.compose.verticalScrollbar
@@ -66,9 +71,43 @@ fun DiagnosticsScreen(onBackClick: () -> Unit) {
     var running by remember { mutableStateOf(false) }
     var report by remember { mutableStateOf<DiagnosticsManager.Report?>(null) }
     var job by remember { mutableStateOf<Job?>(null) }
+    // SaeidPG 2.4.9-Spg12: the opt-in AI services check — runs only when its own button is tapped, and only through
+    // the active tunnel (never direct).
+    var aiRunning by remember { mutableStateOf(false) }
+    var aiResults by remember { mutableStateOf<List<AiReachability.Result>?>(null) }
+    var aiNeedConnection by remember { mutableStateOf(false) }
+    var aiJob by remember { mutableStateOf<Job?>(null) }
     val scrollState = rememberScrollState()
 
-    val reportText = report?.let { buildReportText(it) }
+    val reportText = report?.let { buildReportText(it, aiResults) }
+
+    fun runAiCheck() {
+        if (aiRunning) {
+            aiJob?.cancel()
+            aiRunning = false
+            return
+        }
+        val httpPort = SettingsManager.getHttpPort()
+        if (!CoreServiceManager.isServiceRunning() || httpPort <= 0) {
+            aiNeedConnection = true
+            aiResults = null
+            return
+        }
+        aiNeedConnection = false
+        aiRunning = true
+        aiJob = scope.launch {
+            try {
+                aiResults = AiReachability.checkAll(
+                    proxyPort = httpPort,
+                    urls = ProbeEndpointsStore.aiChecks(),
+                    username = SettingsManager.getSocksUsername(),
+                    password = SettingsManager.getSocksPassword(),
+                )
+            } finally {
+                aiRunning = false
+            }
+        }
+    }
 
     Scaffold(
         contentWindowInsets = WindowInsets(0),
@@ -156,6 +195,12 @@ fun DiagnosticsScreen(onBackClick: () -> Unit) {
                 )
             }
             report?.let { DiagnosticsSections(it) }
+            AiCheckCard(
+                running = aiRunning,
+                results = aiResults,
+                needConnection = aiNeedConnection,
+                onRun = { runAiCheck() },
+            )
             Spacer(Modifier.height(8.dp))
         }
     }
@@ -351,6 +396,84 @@ private fun DiagnosticsSections(report: DiagnosticsManager.Report) {
     )
 }
 
+/** One AI check result as a line of the card and of the copied report. */
+@Composable
+private fun aiResultLine(result: AiReachability.Result): String = when (result.status) {
+    AiReachability.Status.REACHABLE -> stringResource(R.string.diag_ai_line_reachable, result.service, result.httpCode ?: 0)
+    AiReachability.Status.BLOCKED -> stringResource(R.string.diag_ai_line_blocked, result.service, result.httpCode ?: 0)
+    AiReachability.Status.ERROR -> stringResource(R.string.diag_ai_line_error, result.service)
+}
+
+/**
+ * SaeidPG 2.4.9-Spg12: the opt-in AI services card of Diagnostics — ChatGPT / Claude / Gemini, probed only through the
+ * active tunnel when its button is tapped. The card says so plainly, and without a running tunnel it runs nothing.
+ */
+@Composable
+private fun AiCheckCard(
+    running: Boolean,
+    results: List<AiReachability.Result>?,
+    needConnection: Boolean,
+    onRun: () -> Unit,
+) {
+    Card(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Text(stringResource(R.string.diag_ai_section_title), style = MaterialTheme.typography.titleMedium)
+            Text(
+                text = stringResource(R.string.diag_ai_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            if (needConnection) {
+                Text(
+                    text = stringResource(R.string.diag_ai_need_connection),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error
+                )
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(onClick = onRun) {
+                    if (running) ProgressMarkInRow()
+                    Text(stringResource(if (running) R.string.diag_ai_checking else R.string.diag_ai_check))
+                }
+            }
+            results?.forEach { result ->
+                Text(
+                    text = aiResultLine(result),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = when (result.status) {
+                        AiReachability.Status.REACHABLE -> Color(0xFF2DD4A0)
+                        AiReachability.Status.BLOCKED -> Color(0xFFF59E0B)
+                        AiReachability.Status.ERROR -> MaterialTheme.colorScheme.error
+                    }
+                )
+            }
+            if (!results.isNullOrEmpty()) {
+                Text(
+                    text = stringResource(
+                        if (AiReachability.allReachable(results)) R.string.diag_ai_verdict_ok
+                        else R.string.diag_ai_verdict_mixed
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ProgressMarkInRow() {
+    androidx.compose.material3.CircularProgressIndicator(
+        modifier = Modifier
+            .padding(end = 8.dp)
+            .size(18.dp),
+        strokeWidth = 2.dp
+    )
+}
+
 @Composable
 private fun leakExplanation(leak: DiagnosticsManager.LeakResult): String {
     val lines = mutableListOf<String>()
@@ -374,7 +497,7 @@ private fun leakExplanation(leak: DiagnosticsManager.LeakResult): String {
 
 /** Plain-text report for the clipboard; verdicts and counts only, no addresses. */
 @Composable
-private fun buildReportText(report: DiagnosticsManager.Report): String {
+private fun buildReportText(report: DiagnosticsManager.Report, ai: List<AiReachability.Result>? = null): String {
     val lines = mutableListOf<String>()
     lines += stringResource(R.string.diag_title)
     lines += "${stringResource(R.string.diag_section_dns)}: ${verdictText(report.dns.verdict)} " +
@@ -402,6 +525,10 @@ private fun buildReportText(report: DiagnosticsManager.Report): String {
         "(${stringResource(R.string.diag_leak_detail, stringResource(R.string.diag_leak_hidden), stringResource(R.string.diag_leak_hidden), reachableText(leak.tunnelDohOk))})"
     if (leak.connected) {
         lines += "  " + leakExplanation(leak).replace("\n", " | ")
+    }
+    if (!ai.isNullOrEmpty()) {
+        lines += "${stringResource(R.string.diag_ai_section_title)}:"
+        ai.forEach { result -> lines += "  " + aiResultLine(result) }
     }
     // SaeidPG: belt and braces — hide any IP address that could have slipped in.
     return DiagnosticsManager.redactIps(lines.joinToString("\n"))

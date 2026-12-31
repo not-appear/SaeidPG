@@ -39,6 +39,9 @@ import com.v2ray.ang.handler.CloudflareDialModePreset
 import com.v2ray.ang.handler.CloudflareDialModeStore
 import com.v2ray.ang.handler.IranPreset
 import com.v2ray.ang.handler.MmkvManager
+import com.v2ray.ang.handler.NetworkMemory
+import com.v2ray.ang.handler.NetworkMemoryHint
+import com.v2ray.ang.handler.NetworkMemoryStore
 import com.v2ray.ang.handler.SettingsManager
 import com.v2ray.ang.handler.SmartSelect
 import com.v2ray.ang.handler.SubscriptionCategories
@@ -121,6 +124,12 @@ class MainViewModel(
     private val defaultDispatcher: CoroutineDispatcher = Dispatchers.Default
     private val preloadDispatcher: CoroutineDispatcher = Dispatchers.IO.limitedParallelism(1)
 
+    /**
+     * SaeidPG 2.4.9-Spg12: the Application as given (the real one is an [AngApplication], which Network Memory reads the
+     * network type from). Kept as plain Application, so a test's mock is handled as "no network type" instead of a cast.
+     */
+    private val hostApplication: Application = application
+
     // ---------- UI state ----------
     private val _uiState = MutableStateFlow(
         run {
@@ -134,7 +143,8 @@ class MainViewModel(
                 selectedSubscriptionRemarks = subscriptionRemarks,
                 confirmRemove = getConfirmRemove(),
                 doubleColumnDisplay = getDoubleColumnDisplay(),
-                searchQuery = savedStateHandle[SEARCH_QUERY_KEY] ?: ""
+                searchQuery = savedStateHandle[SEARCH_QUERY_KEY] ?: "",
+                networkMemoryHint = networkMemoryHintFor(selectedGuid),
             )
         }
     )
@@ -277,6 +287,8 @@ class MainViewModel(
             MainServiceEvent.StateNotRunning -> updateRunningState(false, clearTestingText = false)
             MainServiceEvent.StateStartSuccess -> {
                 toastSuccess(R.string.toast_services_success)
+                // SaeidPG 2.4.9-Spg12: a clean start is what Network Memory remembers for this network type.
+                rememberNetworkMemory()
                 updateRunningState(true)
             }
 
@@ -1436,6 +1448,8 @@ class MainViewModel(
                 selectedGuid = guid,
                 selectedServerRemarks = serverRemarks,
                 selectedSubscriptionRemarks = subscriptionRemarks,
+                // SaeidPG 2.4.9-Spg12: the hint is for this network type and clears once its config is the selected one.
+                networkMemoryHint = networkMemoryHintFor(guid),
                 // SaeidPG 2.4.9-Spg9: a leftover "Aether core is still connecting" belongs to the
                 // profile just left; the daemon's reload reports the new profile's state next.
                 status = statusAfterConfigSwitch(state.status, state.isRunning),
@@ -1452,8 +1466,34 @@ class MainViewModel(
                 selectedGuid = selectedGuid,
                 selectedServerRemarks = serverRemarks,
                 selectedSubscriptionRemarks = subscriptionRemarks,
+                networkMemoryHint = networkMemoryHintFor(selectedGuid),
             )
         }
+    }
+
+    /**
+     * SaeidPG 2.4.9-Spg12: the Network Memory hint for the current network type (Wi-Fi / Mobile / Ethernet, read from
+     * ConnectivityManager's transport alone) against [selectedGuid]. A hint only — the selection is never changed.
+     */
+    private fun networkMemoryHintFor(selectedGuid: String?): NetworkMemoryHint? {
+        val context = hostApplication as? AngApplication ?: return null
+        return NetworkMemoryStore.hintFor(NetworkMemoryStore.currentKind(context), selectedGuid)
+    }
+
+    /**
+     * SaeidPG 2.4.9-Spg12: a clean connect (the service's StateStartSuccess) is written to the memory of the network
+     * type the phone is on now, with the config's type/mode; every other network type keeps its own memory.
+     */
+    private fun rememberNetworkMemory() {
+        val context = hostApplication as? AngApplication ?: return
+        val guid = getSelectServer() ?: return
+        val profile = decodeServerConfig(guid) ?: return
+        NetworkMemoryStore.remember(
+            NetworkMemoryStore.currentKind(context),
+            guid,
+            profile.remarks?.trim().orEmpty(),
+            NetworkMemory.modeOf(profile),
+        )
     }
 
     fun removeServerAndRefresh(guid: String) {

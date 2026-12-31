@@ -1150,4 +1150,64 @@
     <string name="saeidp_import_skipped_separator">، </string>
     <string name="aether_hint_handshake_via_short">محل دست‌دهی اولیه (HTTP/3)؛ سپس ترافیک با سرعت کامل به خط شما منتقل می‌شود</string>
     <string name="aether_hint_psiphon_region">کشوری که ترافیک از آن خارج می‌شود (روی کارت نمایش داده می‌شود)</string>
+
+    <!-- SaeidPG 2.4.9-Spg12: پریست‌های آماده داخل فیلدهای ویرایشگر Aether (گزینهٔ اول همیشه پیش‌فرض/خالی است) -->
+    <string name="aether_preset_setting_cdn_ips">آی‌پی‌های CDN</string>
+    <string name="aether_preset_setting_dns">DNS درون تونل</string>
+    <string name="aether_preset_setting_exit_loc">کشور خروجی تونل</string>
+    <string name="aether_preset_setting_endpoint">نقطهٔ اتصال (endpoint)</string>
+    <string name="aether_preset_setting_fragment_size">اندازهٔ تکه‌ها</string>
+    <string name="aether_preset_setting_fragment_delay">فاصلهٔ تکه‌ها</string>
+    <string name="aether_preset_cdn_cloudflare_188">لبهٔ کلادفلر · 188.114.99.0</string>
+    <string name="aether_preset_cdn_cloudflare_104">لبهٔ کلادفلر · 104.16.0.1</string>
+    <string name="aether_preset_cdn_cloudflare_162">لبهٔ کلادفلر · 162.159.0.1</string>
+    <string name="aether_preset_cdn_cloudflare_mix">ترکیب کلادفلر · ۳ لبه</string>
+    <string name="aether_preset_dns_cloudflare">کلادفلر · 1.1.1.1 + 1.0.0.1</string>
+    <string name="aether_preset_dns_google">گوگل · 8.8.8.8 + 8.8.4.4</string>
+    <string name="aether_preset_dns_quad9">Quad9 · 9.9.9.9 + 149.112.112.112</string>
+    <string name="aether_preset_dns_adguard">AdGuard · 94.140.14.14 + 94.140.15.15</string>
+    <string name="aether_preset_dns_opendns">OpenDNS · 208.67.222.222 + 208.67.220.220</string>
+    <string name="aether_preset_exit_de_se">فقط آلمان و سوئد (DE,SE)</string>
+    <string name="aether_preset_exit_nl_de">فقط هلند و آلمان (NL,DE)</string>
+    <string name="aether_preset_exit_us">فقط آمریکا (US)</string>
+    <string name="aether_preset_exit_not_ir_ru">رد ایران و روسیه (!IR,RU)</string>
+    <string name="aether_preset_exit_not_ir">رد ایران (!IR)</string>
+    <string name="aether_preset_endpoint_masque_198_2_443">WARP MASQUE · 162.159.198.2:443</string>
+    <string name="aether_preset_endpoint_masque_199_1_443">WARP MASQUE · 162.159.199.1:443</string>
+    <string name="aether_preset_endpoint_masque_198_1_443">WARP MASQUE · 162.159.198.1:443</string>
+    <string name="aether_preset_endpoint_masque_199_2_443">WARP MASQUE · 162.159.199.2:443</string>
+    <string name="aether_preset_endpoint_masque_198_2_8443">WARP MASQUE · 162.159.198.2:8443</string>
+    <string name="aether_preset_endpoint_wg_192_1_2408">WARP WireGuard · 162.159.192.1:2408</string>
+    <string name="aether_preset_endpoint_wg_193_10_2408">WARP WireGuard · 162.159.193.10:2408</string>
+    <string name="aether_preset_frag_size_default">اندازه 8-16 (پیش‌فرض)</string>
+    <string name="aether_preset_frag_size_tiny">اندازه 1-3 (خیلی ریز)</string>
+    <string name="aether_preset_frag_size_medium">اندازه 20-40 (متوسط)</string>
+    <string name="aether_preset_frag_size_large">اندازه 64-100 (بزرگ)</string>
+    <string name="aether_preset_frag_delay_default">فاصله 2-10 میلی‌ثانیه (پیش‌فرض)</string>
+    <string name="aether_preset_frag_delay_fast">فاصله 1-3 میلی‌ثانیه (سریع)</string>
+    <string name="aether_preset_frag_delay_slow">فاصله 10-30 میلی‌ثانیه (آهسته)</string>
+
+    <!-- SaeidPG 2.4.9-Spg12: حافظهٔ شبکه (راهنمای ملایم برای هر نوع شبکه، بدون تعویض خودکار) -->
+    <string name="network_memory_hint_wifi">آخرین اتصال موفق روی Wi-Fi: %1$s</string>
+    <string name="network_memory_hint_mobile">آخرین اتصال موفق روی موبایل: %1$s</string>
+    <string name="network_memory_hint_ethernet">آخرین اتصال موفق روی اترنت: %1$s</string>
+    <string name="network_memory_hint_other">آخرین اتصال موفق روی این شبکه: %1$s</string>
+    <string name="network_memory_hint_cd">انتخاب کانفیگی که آخرین بار روی این شبکه وصل شد</string>
+    <string name="title_pref_network_memory_hint">راهنمای حافظهٔ شبکه</string>
+    <string name="summary_pref_network_memory_hint">یک راهنمای ملایم نشان می‌دهد کدام کانفیگ آخرین بار روی این نوع شبکه (Wi-Fi / موبایل) درست وصل شد. هیچ‌وقت خودکار عوض نمی‌کند.</string>
+
+    <!-- SaeidPG 2.4.9-Spg12: تست اختیاری دسترسی سرویس‌های AI (فقط از داخل تونل فعال) -->
+    <string name="diag_ai_section_title">سرویس‌های AI (از داخل تونل)</string>
+    <string name="diag_ai_check">تست ChatGPT · Claude · Gemini</string>
+    <string name="diag_ai_checking">در حال تست از داخل تونل…</string>
+    <string name="diag_ai_hint">اختیاری. تست‌ها فقط از داخل تونل فعال انجام می‌شوند — هیچ‌وقت مستقیم.</string>
+    <string name="diag_ai_need_connection">اول وصل شوید — این تست فقط از داخل تونل فعال انجام می‌شود، هیچ‌وقت مستقیم.</string>
+    <string name="diag_ai_status_reachable">در دسترس</string>
+    <string name="diag_ai_status_blocked">مسدود</string>
+    <string name="diag_ai_status_error">خطا</string>
+    <string name="diag_ai_line_reachable">%1$s: در دسترس (HTTP %2$d)</string>
+    <string name="diag_ai_line_blocked">%1$s: مسدود — با HTTP %2$d پاسخ داد؛ ممکن است IP خروجی یا منطقه رد شده باشد</string>
+    <string name="diag_ai_line_error">%1$s: خطا — از داخل تونل پاسخی نیامد</string>
+    <string name="diag_ai_verdict_ok">هر سه از داخل تونل پاسخ دادند</string>
+    <string name="diag_ai_verdict_mixed">بعضی سرویس‌ها از داخل تونل مسدود بودند یا پاسخی ندادند</string>
 </resources>

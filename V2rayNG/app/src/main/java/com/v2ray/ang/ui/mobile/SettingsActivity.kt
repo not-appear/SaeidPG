@@ -169,6 +169,8 @@ fun SettingsScreen(
     var directExceptionsEnabled by remember { mutableStateOf(SettingsManager.getDirectExceptionsEnabled()) }
     var showDirectExceptions by remember { mutableStateOf(false) }
     var autoFallback by rememberMmkvBool(AppConfig.PREF_AUTO_FALLBACK_ENABLED, false)
+    // SaeidPG 2.4.9-Spg12: the subtle Network Memory hint on the main screen (default on).
+    var networkMemoryHint by rememberMmkvBool(AppConfig.PREF_NETWORK_MEMORY_HINT, true)
     // SaeidPG: master switch for background subscription auto-update, off by
     // default; per-subscription flags are kept. See SubscriptionAutoUpdate.
     var autoUpdateSubscriptions by rememberMmkvBool(AppConfig.PREF_AUTO_UPDATE_SUBSCRIPTIONS_MASTER, false)
@@ -661,6 +663,12 @@ fun SettingsScreen(
                     summary = stringResource(R.string.summary_pref_auto_fallback),
                     checked = autoFallback,
                     onCheckedChange = { autoFallback = it }
+                )
+                SettingsSwitchItem(
+                    title = stringResource(R.string.title_pref_network_memory_hint),
+                    summary = stringResource(R.string.summary_pref_network_memory_hint),
+                    checked = networkMemoryHint,
+                    onCheckedChange = { networkMemoryHint = it }
                 )
                 SettingsSwitchItem(
                     title = stringResource(R.string.title_pref_auto_update_subscription),

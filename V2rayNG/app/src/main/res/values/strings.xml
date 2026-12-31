@@ -1259,4 +1259,64 @@
     <string name="saeidp_import_skipped_separator">, </string>
     <string name="aether_hint_handshake_via_short">First handshake location (HTTP/3); traffic then moves to your line</string>
     <string name="aether_hint_psiphon_region">Where your traffic exits (shown on the card)</string>
+
+    <!-- SaeidPG 2.4.9-Spg12: ready-to-pick presets inside Aether editor fields (first pick is always default/blank) -->
+    <string name="aether_preset_setting_cdn_ips">CDN fronting IPs</string>
+    <string name="aether_preset_setting_dns">DNS inside the tunnel</string>
+    <string name="aether_preset_setting_exit_loc">Exit location</string>
+    <string name="aether_preset_setting_endpoint">Endpoint</string>
+    <string name="aether_preset_setting_fragment_size">Fragment size</string>
+    <string name="aether_preset_setting_fragment_delay">Fragment delay</string>
+    <string name="aether_preset_cdn_cloudflare_188">Cloudflare edge · 188.114.99.0</string>
+    <string name="aether_preset_cdn_cloudflare_104">Cloudflare edge · 104.16.0.1</string>
+    <string name="aether_preset_cdn_cloudflare_162">Cloudflare edge · 162.159.0.1</string>
+    <string name="aether_preset_cdn_cloudflare_mix">Cloudflare mix · 3 edges</string>
+    <string name="aether_preset_dns_cloudflare">Cloudflare · 1.1.1.1 + 1.0.0.1</string>
+    <string name="aether_preset_dns_google">Google · 8.8.8.8 + 8.8.4.4</string>
+    <string name="aether_preset_dns_quad9">Quad9 · 9.9.9.9 + 149.112.112.112</string>
+    <string name="aether_preset_dns_adguard">AdGuard · 94.140.14.14 + 94.140.15.15</string>
+    <string name="aether_preset_dns_opendns">OpenDNS · 208.67.222.222 + 208.67.220.220</string>
+    <string name="aether_preset_exit_de_se">Only Germany + Sweden (DE,SE)</string>
+    <string name="aether_preset_exit_nl_de">Only Netherlands + Germany (NL,DE)</string>
+    <string name="aether_preset_exit_us">Only United States (US)</string>
+    <string name="aether_preset_exit_not_ir_ru">Refuse Iran + Russia (!IR,RU)</string>
+    <string name="aether_preset_exit_not_ir">Refuse Iran (!IR)</string>
+    <string name="aether_preset_endpoint_masque_198_2_443">WARP MASQUE · 162.159.198.2:443</string>
+    <string name="aether_preset_endpoint_masque_199_1_443">WARP MASQUE · 162.159.199.1:443</string>
+    <string name="aether_preset_endpoint_masque_198_1_443">WARP MASQUE · 162.159.198.1:443</string>
+    <string name="aether_preset_endpoint_masque_199_2_443">WARP MASQUE · 162.159.199.2:443</string>
+    <string name="aether_preset_endpoint_masque_198_2_8443">WARP MASQUE · 162.159.198.2:8443</string>
+    <string name="aether_preset_endpoint_wg_192_1_2408">WARP WireGuard · 162.159.192.1:2408</string>
+    <string name="aether_preset_endpoint_wg_193_10_2408">WARP WireGuard · 162.159.193.10:2408</string>
+    <string name="aether_preset_frag_size_default">Size 8-16 (default)</string>
+    <string name="aether_preset_frag_size_tiny">Size 1-3 (tiny)</string>
+    <string name="aether_preset_frag_size_medium">Size 20-40 (medium)</string>
+    <string name="aether_preset_frag_size_large">Size 64-100 (large)</string>
+    <string name="aether_preset_frag_delay_default">Delay 2-10 ms (default)</string>
+    <string name="aether_preset_frag_delay_fast">Delay 1-3 ms (fast)</string>
+    <string name="aether_preset_frag_delay_slow">Delay 10-30 ms (slow)</string>
+
+    <!-- SaeidPG 2.4.9-Spg12: network memory (per network type hint, never an automatic switch) -->
+    <string name="network_memory_hint_wifi">Last worked on Wi-Fi: %1$s</string>
+    <string name="network_memory_hint_mobile">Last worked on Mobile: %1$s</string>
+    <string name="network_memory_hint_ethernet">Last worked on Ethernet: %1$s</string>
+    <string name="network_memory_hint_other">Last worked on this network: %1$s</string>
+    <string name="network_memory_hint_cd">Select the config that last worked on this network</string>
+    <string name="title_pref_network_memory_hint">Network memory hint</string>
+    <string name="summary_pref_network_memory_hint">Shows a subtle hint of the config that last connected cleanly on this network type (Wi-Fi / Mobile). It never switches automatically.</string>
+
+    <!-- SaeidPG 2.4.9-Spg12: opt-in AI services reachability check (through the active tunnel only) -->
+    <string name="diag_ai_section_title">AI services (through tunnel)</string>
+    <string name="diag_ai_check">Check ChatGPT · Claude · Gemini</string>
+    <string name="diag_ai_checking">Checking through the tunnel…</string>
+    <string name="diag_ai_hint">Optional. Probes run only through the active tunnel — never direct.</string>
+    <string name="diag_ai_need_connection">Connect first — this check runs only through the active tunnel, never direct.</string>
+    <string name="diag_ai_status_reachable">reachable</string>
+    <string name="diag_ai_status_blocked">blocked</string>
+    <string name="diag_ai_status_error">error</string>
+    <string name="diag_ai_line_reachable">%1$s: reachable (HTTP %2$d)</string>
+    <string name="diag_ai_line_blocked">%1$s: blocked — answered HTTP %2$d, which can mean the exit IP or region is refused</string>
+    <string name="diag_ai_line_error">%1$s: error — no answer through the tunnel</string>
+    <string name="diag_ai_verdict_ok">All three answered through the tunnel</string>
+    <string name="diag_ai_verdict_mixed">Some services were blocked or did not answer through the tunnel</string>
 </resources>

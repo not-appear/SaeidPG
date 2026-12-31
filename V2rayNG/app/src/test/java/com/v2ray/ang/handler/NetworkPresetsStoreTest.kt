@@ -16,6 +16,9 @@ class NetworkPresetsStoreTest {
         val fallback = NetworkPresetsCodec.FALLBACK
         assertEquals(1, fallback.version)
         assertTrue(fallback.aetherSni.containsAll(listOf("chatgpt.com", "www.chatgpt.com", "chat.openai.com", "www.chess.com", "speedtest.net", "github.com", "grok.com")))
+        // SaeidPG 2.4.9-Spg12: the four names the 01:00 watch suggested are in the bundled fallback as well.
+        assertTrue(fallback.aetherSni.containsAll(listOf("speed.cloudflare.com", "ws.chatgpt.com", "tcr9i.chat.openai.com", "npmjs.com")))
+        assertEquals(11, fallback.aetherSni.size)
         assertTrue(fallback.decoyDomains.containsAll(fallback.aetherSni))
         assertEquals(15, fallback.cloudflareIpv4Cidrs.size)
         assertEquals(7, fallback.cloudflareIpv6Cidrs.size)

@@ -347,7 +347,10 @@ fun MainScreen(
                         ActiveConfigBar(
                             selectedServerRemarks = uiState.selectedServerRemarks,
                             selectedSubscriptionRemarks = uiState.selectedSubscriptionRemarks,
-                            onGoToActiveConfig = { onAction(MainAction.LocateSelectedServer) }
+                            onGoToActiveConfig = { onAction(MainAction.LocateSelectedServer) },
+                            // SaeidPG 2.4.9-Spg12: the subtle Network Memory hint; a tap selects that config by hand.
+                            memoryHint = uiState.networkMemoryHint,
+                            onPickMemoryHint = { guid -> onAction(MainAction.SelectServer(guid)) }
                         )
 
                         HorizontalPager(

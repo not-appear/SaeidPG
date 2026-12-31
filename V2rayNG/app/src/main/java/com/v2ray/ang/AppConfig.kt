@@ -132,6 +132,10 @@ object AppConfig {
     const val PREF_BACKUP_PASSWORD = "pref_backup_password"
     /** Last smart-select winner per network, key suffix is the network key hash. */
     const val PREF_SMART_WINNER_PREFIX = "pref_smart_winner_"
+    /** SaeidPG 2.4.9-Spg12: Network Memory — the config that last connected cleanly on a network type (wifi/mobile/...). */
+    const val PREF_NETWORK_MEMORY_PREFIX = "pref_network_memory_"
+    /** SaeidPG 2.4.9-Spg12: the subtle Network Memory hint on the main screen; unset means on. */
+    const val PREF_NETWORK_MEMORY_HINT = "pref_network_memory_hint"
     /** Diagnostics verdicts that deprioritize families in smart auto-select. */
     const val PREF_DIAG_UDP_SUSPECTED = "pref_diag_udp_suspected"
     const val PREF_DIAG_PLAIN_SUSPECTED = "pref_diag_plain_suspected"

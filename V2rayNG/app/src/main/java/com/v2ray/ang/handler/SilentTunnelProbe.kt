@@ -34,6 +34,34 @@ object ProbeEndpoints {
     /** All plausible fields a probe-endpoints document may use for the Silent-Tunnel probes. */
     private val SILENT_KEYS = listOf("silent_tunnel", "silent_tunnel_probes", "probes", "health_probes")
 
+    /**
+     * SaeidPG 2.4.9-Spg12: built-in fallback of the opt-in AI service checks (ChatGPT, Claude, Gemini), used when
+     * `presets/probe-endpoints.json` has not been fetched yet or is unreadable. The list lives in the app so the
+     * check works offline; the live document's `ai_checks` replaces it once fetched.
+     */
+    val AI_FALLBACK: List<String> = listOf(
+        "https://chatgpt.com/",
+        "https://claude.ai/",
+        "https://gemini.google.com/",
+    )
+
+    private const val AI_KEY = "ai_checks"
+
+    /** Parses `ai_checks` of the document, keeping only valid HTTPS probe URLs; null when the document names none. */
+    fun parseAiChecks(raw: String?): List<String>? {
+        if (raw.isNullOrBlank()) return null
+        val root = runCatching { JsonParser.parseString(raw) }.getOrNull()
+            ?.takeIf { it.isJsonObject }?.asJsonObject ?: return null
+        val array = root.get(AI_KEY)?.takeIf { it.isJsonArray }?.asJsonArray ?: return null
+        val list = mutableListOf<String>()
+        for (element in array) {
+            val value = element.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isString }
+                ?.asString?.trim().orEmpty()
+            if (isValidProbeUrl(value) && value !in list) list += value
+        }
+        return list.takeIf { it.isNotEmpty() }
+    }
+
     /** Parses the document, keeping only valid HTTPS probe URLs; null when it is not a usable document. */
     fun parse(raw: String?): List<String>? {
         if (raw.isNullOrBlank()) return null
@@ -70,6 +98,10 @@ object ProbeEndpointsStore {
 
     fun cached(): List<String> =
         ProbeEndpoints.parse(MmkvManager.decodeSettingsString(PREF_KEY)) ?: ProbeEndpoints.FALLBACK
+
+    /** SaeidPG 2.4.9-Spg12: the AI checks the live document names, or the bundled fallback (ChatGPT, Claude, Gemini). */
+    fun aiChecks(): List<String> =
+        ProbeEndpoints.parseAiChecks(MmkvManager.decodeSettingsString(PREF_KEY)) ?: ProbeEndpoints.AI_FALLBACK
 
     fun hasLivePresets(): Boolean = ProbeEndpoints.parse(MmkvManager.decodeSettingsString(PREF_KEY)) != null
 

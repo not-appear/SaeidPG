@@ -81,7 +81,17 @@ object MmkvManager {
     private val serverAffStorage by lazy { MMKV.mmkvWithID(ID_SERVER_AFF, MMKV.MULTI_PROCESS_MODE) }
     private val subStorage by lazy { MMKV.mmkvWithID(ID_SUB, MMKV.MULTI_PROCESS_MODE) }
     private val assetStorage by lazy { MMKV.mmkvWithID(ID_ASSET, MMKV.MULTI_PROCESS_MODE) }
-    private val settingsStorage by lazy { MMKV.mmkvWithID(ID_SETTING, MMKV.MULTI_PROCESS_MODE) }
+    /**
+     * SaeidPG 2.4.9-Spg12: null when MMKV is not initialised — a plain JVM unit test never calls MMKV.initialize — so a
+     * settings read there answers its default and a write reports false, instead of throwing deep inside the ViewModel.
+     */
+    private val settingsStorage: MMKV? by lazy {
+        try {
+            MMKV.mmkvWithID(ID_SETTING, MMKV.MULTI_PROCESS_MODE)
+        } catch (_: IllegalStateException) {
+            null
+        }
+    }
 
     private inline fun <T> withProfileIndexLock(block: () -> T): T {
         return synchronized(mainStorage) {
@@ -1562,7 +1572,7 @@ object MmkvManager {
      * @return The list of routing rulesets.
      */
     fun decodeRoutingRulesets(): MutableList<RulesetItem>? {
-        val ruleset = settingsStorage.decodeString(PREF_ROUTING_RULESET)
+        val ruleset = settingsStorage?.decodeString(PREF_ROUTING_RULESET)
         if (ruleset.isNullOrEmpty()) return null
         return JsonUtil.fromJsonSafe(ruleset, Array<RulesetItem>::class.java)?.toMutableList() ?: mutableListOf()
     }
@@ -1591,7 +1601,7 @@ object MmkvManager {
      * @return Whether the encoding was successful.
      */
     fun encodeSettings(key: String, value: String?): Boolean {
-        return settingsStorage.encode(key, value)
+        return settingsStorage?.encode(key, value) ?: false
     }
 
     /**
@@ -1602,7 +1612,7 @@ object MmkvManager {
      * @return Whether the encoding was successful.
      */
     fun encodeSettings(key: String, value: Int): Boolean {
-        return settingsStorage.encode(key, value)
+        return settingsStorage?.encode(key, value) ?: false
     }
 
     /**
@@ -1613,7 +1623,7 @@ object MmkvManager {
      * @return Whether the encoding was successful.
      */
     fun encodeSettings(key: String, value: Long): Boolean {
-        return settingsStorage.encode(key, value)
+        return settingsStorage?.encode(key, value) ?: false
     }
 
     /**
@@ -1624,7 +1634,7 @@ object MmkvManager {
      * @return Whether the encoding was successful.
      */
     fun encodeSettings(key: String, value: Float): Boolean {
-        return settingsStorage.encode(key, value)
+        return settingsStorage?.encode(key, value) ?: false
     }
 
     /**
@@ -1635,7 +1645,7 @@ object MmkvManager {
      * @return Whether the encoding was successful.
      */
     fun encodeSettings(key: String, value: Boolean): Boolean {
-        return settingsStorage.encode(key, value)
+        return settingsStorage?.encode(key, value) ?: false
     }
 
     /**
@@ -1646,7 +1656,7 @@ object MmkvManager {
      * @return Whether the encoding was successful.
      */
     fun encodeSettings(key: String, value: MutableSet<String>): Boolean {
-        return settingsStorage.encode(key, value)
+        return settingsStorage?.encode(key, value) ?: false
     }
 
     /**
@@ -1656,7 +1666,7 @@ object MmkvManager {
      * @return The settings value.
      */
     fun decodeSettingsString(key: String): String? {
-        return settingsStorage.decodeString(key)
+        return settingsStorage?.decodeString(key)
     }
 
     /**
@@ -1667,7 +1677,7 @@ object MmkvManager {
      * @return The settings value.
      */
     fun decodeSettingsString(key: String, defaultValue: String?): String? {
-        return settingsStorage.decodeString(key, defaultValue)
+        return settingsStorage?.decodeString(key, defaultValue)
     }
 
     /**
@@ -1678,7 +1688,7 @@ object MmkvManager {
      * @return The settings value.
      */
     fun decodeSettingsInt(key: String, defaultValue: Int): Int {
-        return settingsStorage.decodeInt(key, defaultValue)
+        return settingsStorage?.decodeInt(key, defaultValue) ?: defaultValue
     }
 
     /**
@@ -1689,7 +1699,7 @@ object MmkvManager {
      * @return The settings value.
      */
     fun decodeSettingsLong(key: String, defaultValue: Long): Long {
-        return settingsStorage.decodeLong(key, defaultValue)
+        return settingsStorage?.decodeLong(key, defaultValue) ?: defaultValue
     }
 
     /**
@@ -1700,7 +1710,7 @@ object MmkvManager {
      * @return The settings value.
      */
     fun decodeSettingsFloat(key: String, defaultValue: Float): Float {
-        return settingsStorage.decodeFloat(key, defaultValue)
+        return settingsStorage?.decodeFloat(key, defaultValue) ?: defaultValue
     }
 
     /**
@@ -1710,7 +1720,7 @@ object MmkvManager {
      * @return The settings value.
      */
     fun decodeSettingsBool(key: String): Boolean {
-        return settingsStorage.decodeBool(key, false)
+        return settingsStorage?.decodeBool(key, false) ?: false
     }
 
     /**
@@ -1721,7 +1731,7 @@ object MmkvManager {
      * @return The settings value.
      */
     fun decodeSettingsBool(key: String, defaultValue: Boolean): Boolean {
-        return settingsStorage.decodeBool(key, defaultValue)
+        return settingsStorage?.decodeBool(key, defaultValue) ?: defaultValue
     }
 
     /**
@@ -1731,7 +1741,7 @@ object MmkvManager {
      * @return The settings value.
      */
     fun decodeSettingsStringSet(key: String): MutableSet<String>? {
-        return settingsStorage.decodeStringSet(key)
+        return settingsStorage?.decodeStringSet(key)
     }
 
 

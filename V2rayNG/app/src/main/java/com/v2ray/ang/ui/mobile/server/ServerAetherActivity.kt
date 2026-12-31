@@ -74,6 +74,7 @@ import com.v2ray.ang.extension.toast
 import com.v2ray.ang.extension.toastError
 import com.v2ray.ang.extension.toastSuccess
 import com.v2ray.ang.fmt.AetherFmt
+import com.v2ray.ang.handler.AetherPresetKind
 import com.v2ray.ang.ui.mobile.compose.CollapsiblePreferenceGroupHeader
 import com.v2ray.ang.ui.mobile.compose.FormDropdownField
 import com.v2ray.ang.ui.mobile.compose.FormTextField
@@ -248,16 +249,21 @@ class ServerAetherActivity : BaseServerActivity() {
                         onCheckedChange = { uiState.aetherFragment = it }
                     )
                     if (uiState.aetherFragment) {
-                        FormTextField(
-                            stringResource(R.string.aether_lab_fragment_size),
-                            uiState.aetherFragmentSize,
-                            { uiState.aetherFragmentSize = it },
+                        // SaeidPG 2.4.9-Spg12: ready-made sizes and delays under the ▾ arrow; default stays blank.
+                        AetherPresetField(
+                            label = stringResource(R.string.aether_lab_fragment_size),
+                            setting = stringResource(R.string.aether_preset_setting_fragment_size),
+                            kind = AetherPresetKind.FRAGMENT_SIZE,
+                            value = uiState.aetherFragmentSize,
+                            onValueChange = { uiState.aetherFragmentSize = it },
                             placeholder = stringResource(R.string.aether_hint_fragment_size)
                         )
-                        FormTextField(
-                            stringResource(R.string.aether_lab_fragment_delay),
-                            uiState.aetherFragmentDelay,
-                            { uiState.aetherFragmentDelay = it },
+                        AetherPresetField(
+                            label = stringResource(R.string.aether_lab_fragment_delay),
+                            setting = stringResource(R.string.aether_preset_setting_fragment_delay),
+                            kind = AetherPresetKind.FRAGMENT_DELAY,
+                            value = uiState.aetherFragmentDelay,
+                            onValueChange = { uiState.aetherFragmentDelay = it },
                             placeholder = stringResource(R.string.aether_hint_fragment_delay)
                         )
                     }
@@ -407,10 +413,14 @@ class ServerAetherActivity : BaseServerActivity() {
                 // The CDN lists feed the fronted transports alone, which the direct shape never uses; the
                 // server names count only beside an IP list of one's own, since the built-in list comes whole.
                 if (psiphonMode != AetherPsiphonMode.DIRECT) {
-                    FormTextField(
-                        stringResource(R.string.aether_lab_psiphon_cdn_ips),
-                        uiState.aetherPsiphonCdnIps,
-                        { uiState.aetherPsiphonCdnIps = it },
+                    // SaeidPG 2.4.9-Spg12: ready-made Cloudflare edge IPs under the ▾ arrow; default stays blank
+                    // (Psiphon's own built-in list).
+                    AetherPresetField(
+                        label = stringResource(R.string.aether_lab_psiphon_cdn_ips),
+                        setting = stringResource(R.string.aether_preset_setting_cdn_ips),
+                        kind = AetherPresetKind.CDN_IPS,
+                        value = uiState.aetherPsiphonCdnIps,
+                        onValueChange = { uiState.aetherPsiphonCdnIps = it },
                         placeholder = stringResource(R.string.aether_hint_psiphon_list)
                     )
                     if (uiState.aetherPsiphonCdnIps.isNotBlank()) {
@@ -418,7 +428,16 @@ class ServerAetherActivity : BaseServerActivity() {
                             stringResource(R.string.aether_lab_psiphon_cdn_sni),
                             uiState.aetherPsiphonCdnSni,
                             { uiState.aetherPsiphonCdnSni = it },
-                            placeholder = stringResource(R.string.aether_hint_psiphon_list)
+                            placeholder = stringResource(R.string.aether_hint_psiphon_list),
+                            // SaeidPG 2.4.9-Spg12: the server names presented to those CDN edges — the same
+                            // live SNI list as the MASQUE SNI field, with 1-click apply.
+                            trailingIcon = {
+                                com.v2ray.ang.ui.mobile.compose.NetworkPresetPickButton(
+                                    kind = com.v2ray.ang.handler.NetworkPresetKind.SNI,
+                                    currentValue = uiState.aetherPsiphonCdnSni,
+                                    onPick = { uiState.aetherPsiphonCdnSni = it },
+                                )
+                            },
                         )
                     }
                     // Which of the edge lists built into Psiphon the fronting scan tries. Nine of them, so they stay
@@ -534,16 +553,21 @@ class ServerAetherActivity : BaseServerActivity() {
             }
             if (warpUsed) {
                 if (protocol.twoHops) {
-                    FormTextField(
-                        stringResource(R.string.aether_lab_wiw_outer),
-                        uiState.aetherWiwOuter,
-                        { uiState.aetherWiwOuter = it },
+                    // SaeidPG 2.4.9-Spg12: ready-made WARP endpoints under the ▾ arrow; default stays blank (scan).
+                    AetherPresetField(
+                        label = stringResource(R.string.aether_lab_wiw_outer),
+                        setting = stringResource(R.string.aether_preset_setting_endpoint),
+                        kind = AetherPresetKind.ENDPOINT,
+                        value = uiState.aetherWiwOuter,
+                        onValueChange = { uiState.aetherWiwOuter = it },
                         placeholder = stringResource(R.string.aether_hint_endpoint)
                     )
-                    FormTextField(
-                        stringResource(R.string.aether_lab_wiw_inner),
-                        uiState.aetherWiwInner,
-                        { uiState.aetherWiwInner = it },
+                    AetherPresetField(
+                        label = stringResource(R.string.aether_lab_wiw_inner),
+                        setting = stringResource(R.string.aether_preset_setting_endpoint),
+                        kind = AetherPresetKind.ENDPOINT,
+                        value = uiState.aetherWiwInner,
+                        onValueChange = { uiState.aetherWiwInner = it },
                         // No scan looks for the WireGuard endpoint inside the MASQUE tunnel; blank, it is the one WARP assigns.
                         placeholder = stringResource(
                             if (protocol == AetherProtocol.WG_OVER_MASQUE) R.string.aether_hint_gool_peer else R.string.aether_hint_endpoint
@@ -568,7 +592,22 @@ class ServerAetherActivity : BaseServerActivity() {
                         stringResource(R.string.server_lab_address),
                         uiState.address,
                         { uiState.address = it },
-                        placeholder = stringResource(R.string.aether_hint_endpoint)
+                        placeholder = stringResource(R.string.aether_hint_endpoint),
+                        // SaeidPG 2.4.9-Spg12: the ▾ list fills address and port together from one WARP endpoint;
+                        // its first item (default) clears both. Nothing changes unless an item is tapped.
+                        trailingIcon = {
+                            AetherEndpointPickButton(
+                                onPick = { endpoint ->
+                                    if (endpoint == null) {
+                                        uiState.address = ""
+                                        uiState.port = ""
+                                    } else {
+                                        uiState.address = endpoint.host
+                                        uiState.port = endpoint.port.toString()
+                                    }
+                                }
+                            )
+                        }
                     )
                     FormTextField(
                         stringResource(R.string.server_lab_port),
@@ -592,16 +631,22 @@ class ServerAetherActivity : BaseServerActivity() {
             )
             if (showOther) {
                 if (warpUsed) {
-                    FormTextField(
-                        stringResource(R.string.aether_lab_dns),
-                        uiState.aetherDns,
-                        { uiState.aetherDns = it },
+                    // SaeidPG 2.4.9-Spg12: ready-made resolver lists and exit-country specs under the ▾ arrow;
+                    // default stays blank (core defaults / any country).
+                    AetherPresetField(
+                        label = stringResource(R.string.aether_lab_dns),
+                        setting = stringResource(R.string.aether_preset_setting_dns),
+                        kind = AetherPresetKind.DNS,
+                        value = uiState.aetherDns,
+                        onValueChange = { uiState.aetherDns = it },
                         placeholder = stringResource(R.string.aether_hint_dns)
                     )
-                    FormTextField(
-                        stringResource(R.string.aether_lab_exit_loc),
-                        uiState.aetherExitLoc,
-                        { uiState.aetherExitLoc = it },
+                    AetherPresetField(
+                        label = stringResource(R.string.aether_lab_exit_loc),
+                        setting = stringResource(R.string.aether_preset_setting_exit_loc),
+                        kind = AetherPresetKind.EXIT_LOC,
+                        value = uiState.aetherExitLoc,
+                        onValueChange = { uiState.aetherExitLoc = it },
                         placeholder = stringResource(R.string.aether_hint_exit_loc)
                     )
                 }

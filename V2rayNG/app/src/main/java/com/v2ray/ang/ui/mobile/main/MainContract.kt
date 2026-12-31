@@ -6,6 +6,7 @@ import com.v2ray.ang.dto.GroupMapItem
 import com.v2ray.ang.dto.LocateTarget
 import com.v2ray.ang.dto.RealPingResult
 import com.v2ray.ang.dto.entities.ProfileItem
+import com.v2ray.ang.handler.NetworkMemoryHint
 import java.util.UUID
 
 /** Locale-neutral state formatted only when it reaches the main UI. */
@@ -35,6 +36,12 @@ data class MainUiState(
      */
     val selectedServerRemarks: String? = null,
     val selectedSubscriptionRemarks: String? = null,
+    /**
+     * SaeidPG 2.4.9-Spg12: the config that last connected cleanly on this network type (Wi-Fi / Mobile), when it is
+     * not the selected one and the hint is on — shown as a subtle chip under the active-config bar. A hint only:
+     * nothing is switched automatically.
+     */
+    val networkMemoryHint: NetworkMemoryHint? = null,
     /**
      * SaeidPG: the favorite (starred) configs' guids in starred order, for the
      * star on each row and the Favorites tab's count. The configs themselves

@@ -57,7 +57,7 @@ object NetworkPresetsCodec {
 
     val FALLBACK: NetworkPresets = NetworkPresets(
         version = 1,
-        updatedAt = "2026-12-29",
+        updatedAt = "2026-12-31",
         aetherSni = listOf(
             "chatgpt.com",
             "www.chatgpt.com",
@@ -66,6 +66,11 @@ object NetworkPresetsCodec {
             "speedtest.net",
             "github.com",
             "grok.com",
+            // SaeidPG 2.4.9-Spg12: the four names the 01:00 watch suggested, kept here so they work offline too.
+            "speed.cloudflare.com",
+            "ws.chatgpt.com",
+            "tcr9i.chat.openai.com",
+            "npmjs.com",
         ),
         decoyDomains = listOf(
             "chatgpt.com",
@@ -75,6 +80,10 @@ object NetworkPresetsCodec {
             "speedtest.net",
             "github.com",
             "grok.com",
+            "speed.cloudflare.com",
+            "ws.chatgpt.com",
+            "tcr9i.chat.openai.com",
+            "npmjs.com",
         ),
         cloudflareIpv4Cidrs = listOf(
             "173.245.48.0/20",

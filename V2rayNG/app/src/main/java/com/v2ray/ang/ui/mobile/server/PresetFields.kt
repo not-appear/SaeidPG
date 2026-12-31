@@ -24,6 +24,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.dp
 import com.v2ray.ang.R
+import com.v2ray.ang.dto.AetherEndpoint
+import com.v2ray.ang.handler.AetherPresetKind
+import com.v2ray.ang.handler.AetherPresets
 import com.v2ray.ang.ui.mobile.compose.ConfirmDialog
 import com.v2ray.ang.ui.mobile.compose.FormTextField
 import kotlinx.coroutines.Dispatchers
@@ -46,8 +49,8 @@ internal fun FinalMaskField(
         setting = stringResource(R.string.preset_setting_final_mask),
         value = value,
         onValueChange = onValueChange,
-        presetNames = R.array.final_mask_preset_names,
-        presetValues = R.array.final_mask_preset_values,
+        names = stringArrayResource(R.array.final_mask_preset_names).toList(),
+        values = stringArrayResource(R.array.final_mask_preset_values).toList(),
         match = FieldPresets.Match.JSON,
         enabled = enabled
     )
@@ -68,8 +71,8 @@ internal fun CipherSuitesField(
         setting = stringResource(R.string.preset_setting_cipher_suites),
         value = value,
         onValueChange = onValueChange,
-        presetNames = R.array.cipher_suites_preset_names,
-        presetValues = R.array.cipher_suites_preset_values,
+        names = stringArrayResource(R.array.cipher_suites_preset_names).toList(),
+        values = stringArrayResource(R.array.cipher_suites_preset_values).toList(),
         match = FieldPresets.Match.NAMES,
         enabled = true
     )
@@ -92,11 +95,98 @@ internal fun DialModeField(
         setting = stringResource(R.string.preset_setting_dial_mode),
         value = value,
         onValueChange = onValueChange,
-        presetNames = R.array.dial_mode_preset_names,
-        presetValues = R.array.dial_mode_preset_values,
+        names = stringArrayResource(R.array.dial_mode_preset_names).toList(),
+        values = stringArrayResource(R.array.dial_mode_preset_values).toList(),
         match = FieldPresets.Match.EXACT,
         enabled = enabled
     )
+}
+
+/**
+ * SaeidPG 2.4.9-Spg12: an Aether editor field with the ▾ arrow of [PresetField] — a ready-made list of the values
+ * Aether's own options take (CDN fronting IPs, DNS inside the tunnel, exit location, endpoint, fragment size and delay,
+ * see [AetherPresets]).
+ *
+ * The field stays free text and the first pick is always **default**, which blanks it, so nothing changes unless a
+ * preset is tapped. All lists are bundled in the app, so they work offline and when GitHub is blocked.
+ */
+@Composable
+internal fun AetherPresetField(
+    label: String,
+    setting: String,
+    kind: AetherPresetKind,
+    value: String,
+    onValueChange: (String) -> Unit,
+    enabled: Boolean = true,
+    placeholder: String? = null,
+    supportingText: String? = null,
+    maxLines: Int = 3,
+) {
+    val choices = AetherPresets.choices(kind)
+    val names = choices.map { stringResource(it.nameRes) }
+    val values = choices.map { it.value }
+    PresetField(
+        label = label,
+        setting = setting,
+        value = value,
+        onValueChange = onValueChange,
+        names = names,
+        values = values,
+        match = FieldPresets.Match.EXACT,
+        enabled = enabled,
+        placeholder = placeholder,
+        supportingText = supportingText,
+        maxLines = maxLines
+    )
+}
+
+/**
+ * SaeidPG 2.4.9-Spg12: the compact `▾` picker beside the Aether address field, which fills the address **and** the
+ * port from one endpoint preset (a preset holds `ip:port`, while the editor splits the two into its own fields).
+ * The first item is default, which clears both; nothing is changed unless an item is tapped.
+ */
+@Composable
+internal fun AetherEndpointPickButton(
+    onPick: (AetherEndpoint?) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    val defaultName = stringResource(R.string.preset_default)
+    val setting = stringResource(R.string.aether_preset_setting_endpoint)
+    val choices = AetherPresets.choices(AetherPresetKind.ENDPOINT)
+    val names = choices.map { stringResource(it.nameRes) }
+    Box(modifier = modifier) {
+        IconButton(onClick = { expanded = !expanded }) {
+            Icon(
+                painter = painterResource(R.drawable.ic_expand_more_24dp),
+                contentDescription = stringResource(R.string.acc_choose_preset, setting),
+                modifier = Modifier.rotate(if (expanded) 180f else 0f)
+            )
+        }
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false },
+            containerColor = MaterialTheme.colorScheme.surface
+        ) {
+            DropdownMenuItem(
+                text = { Text(defaultName) },
+                onClick = {
+                    expanded = false
+                    onPick(null)
+                }
+            )
+            HorizontalDivider()
+            choices.forEachIndexed { index, choice ->
+                DropdownMenuItem(
+                    text = { Text(names.getOrElse(index) { choice.value }) },
+                    onClick = {
+                        expanded = false
+                        AetherEndpoint.parse(choice.value)?.let(onPick)
+                    }
+                )
+            }
+        }
+    }
 }
 
 /**
@@ -113,13 +203,14 @@ private fun PresetField(
     setting: String,
     value: String,
     onValueChange: (String) -> Unit,
-    @ArrayRes presetNames: Int,
-    @ArrayRes presetValues: Int,
+    names: List<String>,
+    values: List<String>,
     match: FieldPresets.Match,
     enabled: Boolean,
+    placeholder: String? = null,
+    supportingText: String? = null,
+    maxLines: Int = 8,
 ) {
-    val names = stringArrayResource(presetNames).toList()
-    val values = stringArrayResource(presetValues).toList()
     val presets = remember(values, match) { FieldPresets(values, match) }
     // The text matched and the pick it holds, as FieldPresets.heldOf gives it: matched on Dispatchers.Default, as the
     // JSON of a finalMask is parsed for it, so it can trail the text by a keystroke. Null until the first match is in.
@@ -151,11 +242,12 @@ private fun PresetField(
             value = value,
             onValueChange = onValueChange,
             enabled = enabled,
-            maxLines = 8,
+            maxLines = maxLines,
+            placeholder = placeholder,
             // A blank field holds the default pick at once, with nothing to parse.
             supportingText = (if (value.isBlank()) FieldPresets.DEFAULT else held?.second)
                 ?.takeIf { it != FieldPresets.NONE }
-                ?.let(::nameOf),
+                ?.let(::nameOf) ?: supportingText,
             trailingIcon = {
                 IconButton(onClick = { expanded = !expanded }, enabled = enabled) {
                     Icon(

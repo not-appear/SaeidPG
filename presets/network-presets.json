@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "updated_at": "2026-12-29",
+  "updated_at": "2026-12-31",
   "aether_sni": [
     "chatgpt.com",
     "www.chatgpt.com",
@@ -8,7 +8,11 @@
     "www.chess.com",
     "speedtest.net",
     "github.com",
-    "grok.com"
+    "grok.com",
+    "speed.cloudflare.com",
+    "ws.chatgpt.com",
+    "tcr9i.chat.openai.com",
+    "npmjs.com"
   ],
   "decoy_domains": [
     "chatgpt.com",
@@ -17,7 +21,11 @@
     "www.chess.com",
     "speedtest.net",
     "github.com",
-    "grok.com"
+    "grok.com",
+    "speed.cloudflare.com",
+    "ws.chatgpt.com",
+    "tcr9i.chat.openai.com",
+    "npmjs.com"
   ],
   "cloudflare_ipv4_cidrs": [
     "173.245.48.0/20",
