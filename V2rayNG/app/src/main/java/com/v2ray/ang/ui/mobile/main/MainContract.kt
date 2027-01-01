@@ -7,6 +7,7 @@ import com.v2ray.ang.dto.LocateTarget
 import com.v2ray.ang.dto.RealPingResult
 import com.v2ray.ang.dto.entities.ProfileItem
 import com.v2ray.ang.handler.NetworkMemoryHint
+import com.v2ray.ang.handler.NetworkMemoryHistoryEntry
 import java.util.UUID
 
 /** Locale-neutral state formatted only when it reaches the main UI. */
@@ -43,6 +44,12 @@ data class MainUiState(
      */
     val networkMemoryHint: NetworkMemoryHint? = null,
     /**
+     * SaeidPG 2.4.9-Spg13: the Network Memory history for the clock button beside the hint chip — the last successful
+     * connections, newest first, each marked with whether its config is still in the server list. A removed config's
+     * record stays visible, shown disabled.
+     */
+    val networkHistory: List<NetworkHistoryItem> = emptyList(),
+    /**
      * SaeidPG: the favorite (starred) configs' guids in starred order, for the
      * star on each row and the Favorites tab's count. The configs themselves
      * stay in their own groups; Favorites is a virtual view of these guids.
@@ -67,6 +74,15 @@ data class MainUiState(
 
 /** SaeidPG: the config whose Cloudflare dialMode preset dialog is open. */
 data class CloudflareDialogTarget(val guid: String, val profile: ProfileItem)
+
+/**
+ * SaeidPG 2.4.9-Spg13: one row of the Network history dialog — a successful connection and whether its config is
+ * still in the server list ([available] false: shown disabled with a "no longer in the list" label).
+ */
+data class NetworkHistoryItem(
+    val entry: NetworkMemoryHistoryEntry,
+    val available: Boolean,
+)
 
 /**
  * All possible user interaction intents
@@ -139,6 +155,9 @@ sealed interface MainAction {
 
     /** SaeidPG: close the Cloudflare dialMode preset dialog. */
     data object DismissCloudflareDialog : MainAction
+
+    /** SaeidPG 2.4.9-Spg13: empty the Network Memory history (the per-network hints stay untouched). */
+    data object ClearNetworkMemoryHistory : MainAction
 
     /** SaeidPG: apply the chosen Cloudflare dialMode preset (or turn it off) to [guid]. */
     data class SetCloudflareDialMode(

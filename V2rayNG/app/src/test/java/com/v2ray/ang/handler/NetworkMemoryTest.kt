@@ -126,4 +126,197 @@ class NetworkMemoryTest {
         assertFalse(memory.contains("updateSelectedGuid"), "network memory must never switch the selected config")
         assertFalse(memory.contains("setSelectServer"))
     }
+
+    // ---------- Spg13: the Network Memory history ----------
+
+    private fun historyEntry(
+        guid: String,
+        kind: NetworkKind = NetworkKind.WIFI,
+        remarks: String = "Config $guid",
+        configType: String = "VLESS",
+        at: Long = 1_000L,
+    ) = NetworkMemoryHistoryEntry(guid, remarks, configType, kind, at)
+
+    @Test
+    fun aHistoryEntryRoundTripsThroughItsStoredForm() {
+        val entry = NetworkMemoryHistoryEntry("guid-1", "کانفیگ \"تست\" · DE", "VLESS", NetworkKind.MOBILE, 1_797_000_000_000L)
+        assertEquals(entry, NetworkMemory.parseHistoryEntry(NetworkMemory.encodeHistoryEntry(entry)))
+        // The whole list keeps its order and survives a round trip.
+        val list = listOf(entry, historyEntry("g2", NetworkKind.WIFI, "Aether DE", "AETHER", 5L))
+        assertEquals(list, NetworkMemory.parseHistory(NetworkMemory.encodeHistory(list)))
+        // Malformed rows are skipped instead of breaking the whole history.
+        val raw = """[{"guid":"ok","remarks":"x","configType":"VMESS","networkKind":"ethernet","timestampMs":7},42,{"guid":""},{"guid":"bad-kind","networkKind":"bluetooth"},{"guid":"ok2","networkKind":"other"}]"""
+        val parsed = NetworkMemory.parseHistory(raw)
+        assertEquals(listOf("ok", "ok2"), parsed.map { it.guid })
+        assertEquals(NetworkKind.ETHERNET, parsed[0].networkKind)
+        assertEquals(7L, parsed[0].timestampMs)
+        assertEquals(0L, parsed[1].timestampMs)
+        assertEquals("", parsed[1].configType)
+        // Nothing stored, not a list, or unusable text reads as an empty history.
+        assertTrue(NetworkMemory.parseHistory(null).isEmpty())
+        assertTrue(NetworkMemory.parseHistory("").isEmpty())
+        assertTrue(NetworkMemory.parseHistory("not json").isEmpty())
+        assertTrue(NetworkMemory.parseHistory("""{"guid":"x"}""").isEmpty())
+        assertNull(NetworkMemory.parseHistoryEntry(null))
+        assertNull(NetworkMemory.parseHistoryEntry("""{"remarks":"no guid","networkKind":"wifi"}"""))
+        assertNull(NetworkMemory.parseHistoryEntry("""{"guid":"g","networkKind":"nope"}"""))
+        assertTrue(NetworkMemory.parseHistory(NetworkMemory.encodeHistory(emptyList())).isEmpty())
+    }
+
+    @Test
+    fun aRecordedConnectionGoesToTheTopAndUpdatesInsteadOfDuplicating() {
+        val first = historyEntry("a", NetworkKind.WIFI, at = 1L)
+        val afterFirst = NetworkMemory.recordHistory(emptyList(), first)
+        assertEquals(listOf(first), afterFirst)
+        // Newest first.
+        val second = historyEntry("b", NetworkKind.MOBILE, at = 2L)
+        val afterSecond = NetworkMemory.recordHistory(afterFirst, second)
+        assertEquals(listOf("b", "a"), afterSecond.map { it.guid })
+        // The same config on the same network type again is not a second record: it is updated and kept on top.
+        val again = historyEntry("a", NetworkKind.WIFI, remarks = "renamed", configType = "TROJAN", at = 3L)
+        val afterAgain = NetworkMemory.recordHistory(afterSecond, again)
+        assertEquals(listOf(again, second), afterAgain)
+        assertEquals(2, afterAgain.size)
+        // An older record lifted to the top leaves no duplicate behind it.
+        val top = historyEntry("c", NetworkKind.WIFI, at = 4L)
+        val three = NetworkMemory.recordHistory(afterAgain, top)
+        assertEquals(listOf("c", "a", "b"), three.map { it.guid })
+        val lifted = historyEntry("b", NetworkKind.MOBILE, remarks = "back again", at = 5L)
+        assertEquals(listOf(lifted, top, again), NetworkMemory.recordHistory(three, lifted))
+        // The same config on another network type is its own record.
+        val otherKind = historyEntry("a", NetworkKind.MOBILE, at = 6L)
+        val bothKinds = NetworkMemory.recordHistory(afterAgain, otherKind)
+        assertEquals(listOf(otherKind, again, second), bothKinds)
+        assertEquals(3, bothKinds.size)
+    }
+
+    @Test
+    fun theHistoryKeepsAtMostFiftyNewestConnections() {
+        var history = emptyList<NetworkMemoryHistoryEntry>()
+        for (i in 1..60) {
+            history = NetworkMemory.recordHistory(history, historyEntry("g$i", NetworkKind.WIFI, at = i.toLong()))
+        }
+        assertEquals(NetworkMemory.HISTORY_LIMIT, history.size)
+        assertEquals(50, history.size)
+        // 60 down to 11: the ten oldest fell off.
+        assertEquals("g60", history.first().guid)
+        assertEquals("g11", history.last().guid)
+        assertTrue(history.none { it.guid in setOf("g1", "g5", "g10") })
+        // A smaller limit is honoured too (and zero keeps nothing).
+        val small = (1..10).fold(emptyList<NetworkMemoryHistoryEntry>()) { acc, i ->
+            NetworkMemory.recordHistory(acc, historyEntry("s$i", NetworkKind.MOBILE, at = i.toLong()), limit = 3)
+        }
+        assertEquals(listOf("s10", "s9", "s8"), small.map { it.guid })
+        assertTrue(NetworkMemory.recordHistory(listOf(historyEntry("x")), historyEntry("y"), limit = 0).isEmpty())
+        // A parsed history is capped too, even if more rows were written into storage.
+        val over = (1..70).map { historyEntry("p$it") }
+        assertEquals(50, NetworkMemory.parseHistory(NetworkMemory.encodeHistory(over)).size)
+    }
+
+    @Test
+    fun theHistoryIsFilteredByNetworkType() {
+        val list = listOf(
+            historyEntry("w1", NetworkKind.WIFI),
+            historyEntry("m1", NetworkKind.MOBILE),
+            historyEntry("w2", NetworkKind.WIFI),
+            historyEntry("e1", NetworkKind.ETHERNET),
+            historyEntry("o1", NetworkKind.OTHER),
+        )
+        assertEquals(list, NetworkMemory.filterHistory(list, null))
+        assertEquals(listOf("w1", "w2"), NetworkMemory.filterHistory(list, NetworkKind.WIFI).map { it.guid })
+        assertEquals(listOf("m1"), NetworkMemory.filterHistory(list, NetworkKind.MOBILE).map { it.guid })
+        assertEquals(listOf("e1"), NetworkMemory.filterHistory(list, NetworkKind.ETHERNET).map { it.guid })
+        assertEquals(listOf("o1"), NetworkMemory.filterHistory(list, NetworkKind.OTHER).map { it.guid })
+        assertTrue(NetworkMemory.filterHistory(emptyList(), NetworkKind.WIFI).isEmpty())
+        // Every network type has a label of its own and the filter list covers them all.
+        val labels = NetworkKind.entries.map { NetworkMemory.kindLabelRes(it) }
+        assertEquals(labels.size, labels.toSet().size)
+    }
+
+    @Test
+    fun aHistoryRecordGetsAShortRelativeAge() {
+        val now = 1_800_000_000_000L
+        assertEquals(NetworkMemoryAge.JustNow, NetworkMemory.ageOf(now - 5_000L, now))
+        assertEquals(NetworkMemoryAge.JustNow, NetworkMemory.ageOf(now, now))
+        // A clock a little ahead (future timestamp) still reads as just now, never negative.
+        assertEquals(NetworkMemoryAge.JustNow, NetworkMemory.ageOf(now + 30_000L, now))
+        assertEquals(NetworkMemoryAge.Minutes(1), NetworkMemory.ageOf(now - 60_000L, now))
+        assertEquals(NetworkMemoryAge.Minutes(59), NetworkMemory.ageOf(now - 59 * 60_000L, now))
+        assertEquals(NetworkMemoryAge.Hours(1), NetworkMemory.ageOf(now - 3_600_000L, now))
+        assertEquals(NetworkMemoryAge.Hours(23), NetworkMemory.ageOf(now - 23 * 3_600_000L, now))
+        assertEquals(NetworkMemoryAge.Days(1), NetworkMemory.ageOf(now - 86_400_000L, now))
+        assertEquals(NetworkMemoryAge.Days(6), NetworkMemory.ageOf(now - 6 * 86_400_000L, now))
+        val weekOld = now - 7 * 86_400_000L
+        assertEquals(NetworkMemoryAge.Older(weekOld), NetworkMemory.ageOf(weekOld, now))
+        // An unknown timestamp (0) falls back to the short date, not "56 years ago".
+        assertEquals(NetworkMemoryAge.Older(0L), NetworkMemory.ageOf(0L, now))
+    }
+
+    @Test
+    fun theHistoryStoreKeepsItsOwnKeySeparateFromThePerTypeMemoriesAndIsWiredToCleanStarts() {
+        val historyKey = AppConfig.PREF_NETWORK_MEMORY_HISTORY
+        assertEquals("pref_network_memory_history", historyKey)
+        NetworkKind.entries.forEach { kind ->
+            assertNotEquals(NetworkMemory.storeKey(kind), historyKey, "history never overwrites a per-type memory")
+        }
+        val src = source("java/com/v2ray/ang/handler/NetworkMemory.kt")
+        val store = src.substringAfter("object NetworkMemoryStore")
+        assertTrue(store.contains("fun getHistory(filter: NetworkKind? = null)"))
+        assertTrue(store.contains("fun clearHistory()"))
+        assertTrue(store.contains("AppConfig.PREF_NETWORK_MEMORY_HISTORY"))
+        assertTrue(store.contains("NetworkMemory.recordHistory(history(), entry)"))
+        // The existing per-type memory and hint are untouched.
+        assertTrue(store.contains("NetworkMemory.storeKey(kind)"))
+        assertTrue(store.contains("fun hintFor("))
+        // A clean start still records the memory, now also with the protocol into the history.
+        val vm = source("java/com/v2ray/ang/vm/MainViewModel.kt")
+        assertTrue(vm.contains("rememberNetworkMemory()"))
+        assertTrue(vm.contains("profile.configType.name"))
+        assertTrue(vm.contains("networkHistoryFor()"))
+        assertTrue(vm.contains("MainAction.ClearNetworkMemoryHistory -> clearNetworkMemoryHistory()"))
+        assertTrue(vm.contains("NetworkMemoryStore.clearHistory()"))
+    }
+
+    @Test
+    fun theClockButtonAndHistoryDialogAreWiredToTheMainScreen() {
+        val bar = source("java/com/v2ray/ang/ui/mobile/main/component/ActiveConfigBar.kt")
+        // The clock button sits beside the "Last worked on …" chip, the chip keeps its room and the selection hint works as before.
+        assertTrue(bar.contains("ic_history_24dp"))
+        assertTrue(bar.contains("onOpenHistory"))
+        assertTrue(bar.contains("historyCount"))
+        assertTrue(bar.contains("onPickMemoryHint(memoryHint.entry.guid)"))
+        assertTrue(bar.contains("weight(1f, fill = false)"))
+        assertTrue(bar.contains("TextOverflow.Ellipsis"))
+        // The dialog: filter chips for all / every network type, record rows, removed label, and a confirmed clear.
+        val dialog = source("java/com/v2ray/ang/ui/mobile/compose/NetworkHistoryDialog.kt")
+        assertTrue(dialog.contains("FilterChip("))
+        assertTrue(dialog.contains("NetworkMemory.kindLabelRes(kind)"))
+        assertTrue(dialog.contains("NetworkMemory.filterHistory") || dialog.contains("it.entry.networkKind == filter"))
+        assertTrue(dialog.contains("ConfirmDialog("))
+        assertTrue(dialog.contains("network_history_removed"))
+        assertTrue(dialog.contains("NetworkMemory.ageOf("))
+        assertTrue(dialog.contains("item.available") || dialog.contains("val enabled = item.available"))
+        // A removed config's row is not clickable; a valid one only reports the guid to select.
+        assertTrue(dialog.contains(".then("))
+        assertTrue(dialog.contains("onSelect(entry.guid)"))
+        // The history never connects or disconnects the VPN by itself.
+        assertFalse(dialog.contains("ToggleService"))
+        assertFalse(dialog.contains("RestartService"))
+        assertFalse(dialog.contains("startService"))
+        // No SSID / location reading was added anywhere in the history code.
+        assertFalse(dialog.contains("SSID"))
+        assertFalse(dialog.contains("ACCESS_FINE_LOCATION"))
+        // The main screen opens the dialog from the clock button and clears it through an action.
+        val screen = source("java/com/v2ray/ang/ui/mobile/main/component/MainScreen.kt")
+        assertTrue(screen.contains("NetworkHistoryDialog("))
+        assertTrue(screen.contains("historyCount = uiState.networkHistory.size"))
+        assertTrue(screen.contains("onOpenHistory = { showNetworkHistory = true }"))
+        assertTrue(screen.contains("MainAction.ClearNetworkMemoryHistory"))
+        assertTrue(screen.contains("onAction(MainAction.SelectServer(guid))"))
+        // The contract carries the history rows and the clear action.
+        val contract = source("java/com/v2ray/ang/ui/mobile/main/MainContract.kt")
+        assertTrue(contract.contains("val networkHistory: List<NetworkHistoryItem> = emptyList()"))
+        assertTrue(contract.contains("data object ClearNetworkMemoryHistory : MainAction"))
+        assertTrue(contract.contains("data class NetworkHistoryItem("))
+    }
 }

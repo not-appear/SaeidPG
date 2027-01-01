@@ -2,14 +2,15 @@ package com.v2ray.ang.ui.mobile.main.component
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -20,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -43,6 +45,11 @@ import com.v2ray.ang.handler.NetworkMemoryHint
  * SaeidPG 2.4.9-Spg12: under it, a subtle [memoryHint] pill when another config last connected cleanly on this
  * network type (Wi-Fi / Mobile). Tapping the pill selects that config — it is only ever a hint, the selection is
  * never changed on its own.
+ *
+ * SaeidPG 2.4.9-Spg13: a small clock button right beside the pill (and a compact "Network history" pill when there
+ * is no hint but a history exists) opens the Network Memory history through [onOpenHistory]; [historyCount] is the
+ * number of recorded connections. The pill keeps the space it needs — its text ellipsizes rather than pushing the
+ * button off screen.
  */
 @Composable
 fun ActiveConfigBar(
@@ -52,6 +59,8 @@ fun ActiveConfigBar(
     modifier: Modifier = Modifier,
     memoryHint: NetworkMemoryHint? = null,
     onPickMemoryHint: (String) -> Unit = {},
+    historyCount: Int = 0,
+    onOpenHistory: () -> Unit = {},
 ) {
     val colors = MaterialTheme.colorScheme
     val hasSelection = selectedServerRemarks != null
@@ -115,31 +124,97 @@ fun ActiveConfigBar(
             val hintDescription = stringResource(R.string.network_memory_hint_cd)
             Row(
                 modifier = Modifier
-                    .padding(start = 16.dp, end = 16.dp, bottom = 6.dp)
-                    .clip(RoundedCornerShape(999.dp))
-                    .background(colors.secondary.copy(alpha = 0.10f))
-                    .clickable { onPickMemoryHint(memoryHint.entry.guid) }
-                    .semantics { contentDescription = hintDescription }
-                    .padding(horizontal = 10.dp, vertical = 4.dp),
+                    .fillMaxWidth()
+                    .padding(start = 16.dp, end = 16.dp, bottom = 6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Icon(
-                    painter = painterResource(R.drawable.ic_stopwatch_24dp),
-                    contentDescription = null,
-                    tint = colors.secondary,
-                    modifier = Modifier.size(14.dp)
-                )
+                // The pill takes the room left beside the clock button; its text ellipsizes, never clipped by the edge.
+                Row(
+                    modifier = Modifier
+                        .weight(1f, fill = false)
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(colors.secondary.copy(alpha = 0.10f))
+                        .clickable { onPickMemoryHint(memoryHint.entry.guid) }
+                        .semantics { contentDescription = hintDescription }
+                        .padding(horizontal = 10.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_stopwatch_24dp),
+                        contentDescription = null,
+                        tint = colors.secondary,
+                        modifier = Modifier.size(14.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = hintText,
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colors.secondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
+                }
                 Spacer(modifier = Modifier.width(6.dp))
-                Text(
-                    text = hintText,
-                    style = MaterialTheme.typography.labelSmall,
-                    color = colors.secondary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false)
-                )
-                Spacer(modifier = Modifier.height(0.dp))
+                HistoryIconButton(onOpenHistory = onOpenHistory)
+            }
+        } else if (historyCount > 0) {
+            // No hint right now (the remembered config is the selected one), but there is history to look back on.
+            val historyDescription = stringResource(R.string.network_history_open_cd)
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 16.dp, end = 16.dp, bottom = 6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(999.dp))
+                        .background(colors.secondary.copy(alpha = 0.10f))
+                        .clickable(role = Role.Button) { onOpenHistory() }
+                        .semantics { contentDescription = historyDescription }
+                        .padding(horizontal = 10.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        painter = painterResource(R.drawable.ic_history_24dp),
+                        contentDescription = null,
+                        tint = colors.secondary,
+                        modifier = Modifier.size(14.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = stringResource(R.string.network_history_title) + " ($historyCount)",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colors.secondary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
             }
         }
+    }
+}
+
+/** SaeidPG 2.4.9-Spg13: the small clock button beside the memory hint chip that opens the Network history dialog. */
+@Composable
+private fun HistoryIconButton(onOpenHistory: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val description = stringResource(R.string.network_history_open_cd)
+    Box(
+        modifier = Modifier
+            .size(30.dp)
+            .clip(CircleShape)
+            .background(colors.secondary.copy(alpha = 0.12f))
+            .clickable(role = Role.Button) { onOpenHistory() }
+            .semantics { contentDescription = description },
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            painter = painterResource(R.drawable.ic_history_24dp),
+            contentDescription = null,
+            tint = colors.secondary,
+            modifier = Modifier.size(17.dp)
+        )
     }
 }

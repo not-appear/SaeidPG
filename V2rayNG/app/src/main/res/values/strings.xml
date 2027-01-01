@@ -1319,4 +1319,23 @@
     <string name="diag_ai_line_error">%1$s: error — no answer through the tunnel</string>
     <string name="diag_ai_verdict_ok">All three answered through the tunnel</string>
     <string name="diag_ai_verdict_mixed">Some services were blocked or did not answer through the tunnel</string>
+
+    <!-- SaeidPG 2.4.9-Spg13: Network Memory history — the clock button beside the hint chip and its dialog -->
+    <string name="network_history_title">Network history</string>
+    <string name="network_history_open_cd">Open network history</string>
+    <string name="network_history_empty">No successful connections recorded yet.</string>
+    <string name="network_history_empty_filter">No connections recorded on this network type yet.</string>
+    <string name="network_history_clear">Clear</string>
+    <string name="network_history_clear_confirm_title">Clear network history?</string>
+    <string name="network_history_clear_confirm_message">All recorded successful connections will be removed. The per-network hints stay as they are. This cannot be undone.</string>
+    <string name="network_history_removed">no longer in the list</string>
+    <string name="network_history_now">just now</string>
+    <string name="network_history_minutes_ago">%1$d min ago</string>
+    <string name="network_history_hours_ago">%1$d h ago</string>
+    <string name="network_history_days_ago">%1$d d ago</string>
+    <string name="network_history_filter_all">All</string>
+    <string name="network_kind_wifi">Wi-Fi</string>
+    <string name="network_kind_mobile">Mobile</string>
+    <string name="network_kind_ethernet">Ethernet</string>
+    <string name="network_kind_other">Other</string>
 </resources>

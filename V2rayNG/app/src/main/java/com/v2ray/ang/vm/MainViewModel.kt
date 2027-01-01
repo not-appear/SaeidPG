@@ -52,6 +52,7 @@ import com.v2ray.ang.ui.mobile.main.MainServiceEvent
 import com.v2ray.ang.ui.mobile.main.MainStatus
 import com.v2ray.ang.ui.mobile.main.MainTestRequests
 import com.v2ray.ang.ui.mobile.main.MainUiState
+import com.v2ray.ang.ui.mobile.main.NetworkHistoryItem
 import com.v2ray.ang.ui.mobile.main.component.ServerGroupUiState
 import com.v2ray.ang.ui.mobile.main.component.ServerRowUiModel
 import com.v2ray.ang.ui.mobile.main.component.aetherProtocolLabels
@@ -145,6 +146,8 @@ class MainViewModel(
                 doubleColumnDisplay = getDoubleColumnDisplay(),
                 searchQuery = savedStateHandle[SEARCH_QUERY_KEY] ?: "",
                 networkMemoryHint = networkMemoryHintFor(selectedGuid),
+                // SaeidPG 2.4.9-Spg13: the history behind the clock button beside the hint chip.
+                networkHistory = networkHistoryFor(),
             )
         }
     )
@@ -481,6 +484,8 @@ class MainViewModel(
                 it.copy(cloudflareTarget = CloudflareDialogTarget(action.guid, action.profile))
             }
             MainAction.DismissCloudflareDialog -> _uiState.update { it.copy(cloudflareTarget = null) }
+            // SaeidPG 2.4.9-Spg13: the Network history dialog's clear button (already confirmed there).
+            MainAction.ClearNetworkMemoryHistory -> clearNetworkMemoryHistory()
             is MainAction.SetCloudflareDialMode -> applyCloudflareDialMode(action.guid, action.enabled, action.mode, action.ipv6, action.ipv4, action.domain)
             is MainAction.SetCloudflareAutoRotate -> {
                 val saved = CleanIpAutoRotateRuntime.setProfileAutoRotate(
@@ -1007,6 +1012,8 @@ class MainViewModel(
                 val selectedGuid = getSelectServer()
                 val (serverRemarks, subscriptionRemarks) =
                     selectedServerNames(selectedGuid, groups)
+                // SaeidPG 2.4.9-Spg13: a removed or newly added config is reflected in the history rows.
+                val networkHistory = networkHistoryFor()
                 _uiState.update {
                     it.copy(
                         groups = groups,
@@ -1015,6 +1022,7 @@ class MainViewModel(
                         selectedServerRemarks = serverRemarks,
                         selectedSubscriptionRemarks = subscriptionRemarks,
                         favoriteGuids = favoriteGuids,
+                        networkHistory = networkHistory,
                     )
                 }
                 groups.forEach { mutableServerGroupState(it.id) }
@@ -1481,8 +1489,24 @@ class MainViewModel(
     }
 
     /**
+     * SaeidPG 2.4.9-Spg13: the Network Memory history for the dialog (newest first), each record marked with whether
+     * its config is still in the server list; a record of a removed config stays visible, disabled.
+     */
+    private fun networkHistoryFor(): List<NetworkHistoryItem> =
+        NetworkMemoryStore.getHistory().map { entry ->
+            NetworkHistoryItem(entry, decodeServerConfig(entry.guid) != null)
+        }
+
+    /** SaeidPG 2.4.9-Spg13: empties the history; the per-network hint memories stay as they are. */
+    private fun clearNetworkMemoryHistory() {
+        NetworkMemoryStore.clearHistory()
+        _uiState.update { it.copy(networkHistory = emptyList()) }
+    }
+
+    /**
      * SaeidPG 2.4.9-Spg12: a clean connect (the service's StateStartSuccess) is written to the memory of the network
      * type the phone is on now, with the config's type/mode; every other network type keeps its own memory.
+     * SaeidPG 2.4.9-Spg13: the same connection is added to the history behind the clock button.
      */
     private fun rememberNetworkMemory() {
         val context = hostApplication as? AngApplication ?: return
@@ -1493,7 +1517,12 @@ class MainViewModel(
             guid,
             profile.remarks?.trim().orEmpty(),
             NetworkMemory.modeOf(profile),
+            profile.configType.name,
         )
+        viewModelScope.launch(ioDispatcher) {
+            val history = networkHistoryFor()
+            _uiState.update { it.copy(networkHistory = history) }
+        }
     }
 
     fun removeServerAndRefresh(guid: String) {

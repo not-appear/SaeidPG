@@ -50,6 +50,7 @@ import com.v2ray.ang.extension.toastError
 import com.v2ray.ang.handler.CloudflareDialModePreset
 import com.v2ray.ang.ui.mobile.compose.CloudflareDialModeDialog
 import com.v2ray.ang.ui.mobile.compose.LocalDarkTheme
+import com.v2ray.ang.ui.mobile.compose.NetworkHistoryDialog
 import com.v2ray.ang.ui.mobile.compose.QRCodeDialog
 import com.v2ray.ang.ui.mobile.compose.SubscriptionUpdateDialog
 import com.v2ray.ang.ui.mobile.compose.ThemeManager
@@ -115,6 +116,8 @@ fun MainScreen(
     var showDelDuplicateConfirm by remember { mutableStateOf(false) }
     var showDelInvalidConfirm by remember { mutableStateOf(false) }
     var showSubscriptionUpdateDialog by remember { mutableStateOf(false) }
+    // SaeidPG 2.4.9-Spg13: the Network history dialog behind the clock button beside the memory hint chip.
+    var showNetworkHistory by rememberSaveable { mutableStateOf(false) }
     var showRemoveConfirm by rememberSaveable(stateSaver = ServerDeleteTarget.Saver) {
         mutableStateOf<ServerDeleteTarget?>(null)
     }
@@ -221,6 +224,19 @@ fun MainScreen(
                 mainViewModel.refreshSelectedGuid()
             },
             onDismiss = { showSubscriptionUpdateDialog = false }
+        )
+    }
+    // SaeidPG 2.4.9-Spg13: the Network Memory history — filter by network type, tap a record to select its config
+    // (no automatic connect/disconnect), or clear it after a simple confirmation.
+    if (showNetworkHistory) {
+        NetworkHistoryDialog(
+            items = uiState.networkHistory,
+            onSelect = { guid ->
+                showNetworkHistory = false
+                onAction(MainAction.SelectServer(guid))
+            },
+            onClear = { onAction(MainAction.ClearNetworkMemoryHistory) },
+            onDismiss = { showNetworkHistory = false },
         )
     }
 
@@ -350,7 +366,10 @@ fun MainScreen(
                             onGoToActiveConfig = { onAction(MainAction.LocateSelectedServer) },
                             // SaeidPG 2.4.9-Spg12: the subtle Network Memory hint; a tap selects that config by hand.
                             memoryHint = uiState.networkMemoryHint,
-                            onPickMemoryHint = { guid -> onAction(MainAction.SelectServer(guid)) }
+                            onPickMemoryHint = { guid -> onAction(MainAction.SelectServer(guid)) },
+                            // SaeidPG 2.4.9-Spg13: the clock button beside the hint chip opens the Network history.
+                            historyCount = uiState.networkHistory.size,
+                            onOpenHistory = { showNetworkHistory = true }
                         )
 
                         HorizontalPager(

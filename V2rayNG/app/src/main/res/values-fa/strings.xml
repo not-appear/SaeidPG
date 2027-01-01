@@ -1210,4 +1210,23 @@
     <string name="diag_ai_line_error">%1$s: خطا — از داخل تونل پاسخی نیامد</string>
     <string name="diag_ai_verdict_ok">هر سه از داخل تونل پاسخ دادند</string>
     <string name="diag_ai_verdict_mixed">بعضی سرویس‌ها از داخل تونل مسدود بودند یا پاسخی ندادند</string>
+
+    <!-- SaeidPG 2.4.9-Spg13: تاریخچهٔ حافظهٔ شبکه — دکمهٔ ساعت کنار چیپ راهنما و دیالوگ آن -->
+    <string name="network_history_title">تاریخچهٔ شبکه</string>
+    <string name="network_history_open_cd">باز کردن تاریخچهٔ شبکه</string>
+    <string name="network_history_empty">هنوز هیچ اتصال موفقی ثبت نشده است.</string>
+    <string name="network_history_empty_filter">هنوز روی این نوع شبکه اتصالی ثبت نشده است.</string>
+    <string name="network_history_clear">پاک کردن</string>
+    <string name="network_history_clear_confirm_title">تاریخچهٔ شبکه پاک شود؟</string>
+    <string name="network_history_clear_confirm_message">همهٔ اتصالات موفق ثبت‌شده پاک می‌شوند. راهنمای هر نوع شبکه دست‌نخورده می‌ماند. این کار برگشت‌پذیر نیست.</string>
+    <string name="network_history_removed">در لیست سرورها نیست</string>
+    <string name="network_history_now">همین حالا</string>
+    <string name="network_history_minutes_ago">%1$d دقیقه پیش</string>
+    <string name="network_history_hours_ago">%1$d ساعت پیش</string>
+    <string name="network_history_days_ago">%1$d روز پیش</string>
+    <string name="network_history_filter_all">همه</string>
+    <string name="network_kind_wifi">وای‌فای</string>
+    <string name="network_kind_mobile">موبایل</string>
+    <string name="network_kind_ethernet">اترنت</string>
+    <string name="network_kind_other">سایر</string>
 </resources>

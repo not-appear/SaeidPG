@@ -136,6 +136,8 @@ object AppConfig {
     const val PREF_NETWORK_MEMORY_PREFIX = "pref_network_memory_"
     /** SaeidPG 2.4.9-Spg12: the subtle Network Memory hint on the main screen; unset means on. */
     const val PREF_NETWORK_MEMORY_HINT = "pref_network_memory_hint"
+    /** SaeidPG 2.4.9-Spg13: Network Memory history — the last successful connections as a JSON list, newest first. */
+    const val PREF_NETWORK_MEMORY_HISTORY = "pref_network_memory_history"
     /** Diagnostics verdicts that deprioritize families in smart auto-select. */
     const val PREF_DIAG_UDP_SUSPECTED = "pref_diag_udp_suspected"
     const val PREF_DIAG_PLAIN_SUSPECTED = "pref_diag_plain_suspected"
