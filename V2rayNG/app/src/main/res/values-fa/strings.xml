@@ -1229,4 +1229,75 @@
     <string name="network_kind_mobile">موبایل</string>
     <string name="network_kind_ethernet">اترنت</string>
     <string name="network_kind_other">سایر</string>
+
+    <!-- SaeidPG 2.4.9-Spg14: پریست‌های آزمایشی پورت باز WARP (بعد از پریست‌های استاندارد؛ پیش‌فرض خالی / خودکار می‌ماند) -->
+    <string name="aether_preset_endpoint_exp_27015">آزمایشی · 162.159.198.1:27015 (گیم/پیشگامان)</string>
+    <string name="aether_preset_endpoint_exp_27000">آزمایشی · 162.159.198.1:27000 (استیم — آسیاتک)</string>
+    <string name="aether_preset_endpoint_exp_8443">آزمایشی · 162.159.198.1:8443</string>
+    <string name="aether_preset_endpoint_exp_2096">آزمایشی · 162.159.198.1:2096</string>
+    <string name="aether_preset_endpoint_exp_53">آزمایشی · 162.159.198.1:53</string>
+    <string name="aether_preset_endpoint_exp_123">آزمایشی · 162.159.198.1:123</string>
+    <string name="aether_preset_port_27015_note">گیم/پیشگامان — طبق تست قبل باز ماند</string>
+    <string name="aether_preset_port_27000_note">بازهٔ استیم 27000–27200 — آسیاتک</string>
+
+    <!-- SaeidPG 2.4.9-Spg14: رادار زندهٔ شبکه (TCP 443 / UDP / IPv6) و نردبان دوشاخه -->
+    <string name="radar_title">رادار شبکه</string>
+    <string name="radar_hint">با یک لمس TCP 443، UDP (DNS ۵۳ + STUN ۳۴۷۸) و IPv6 را با تایم‌اوت کوتاه می‌سنجد. فقط پکت حداقلی به آدرس‌های تست عمومی (1.1.1.1، 8.8.8.8، stun.cloudflare.com، IPv6 کلادفلر) فرستاده می‌شود؛ هیچ حساب، سرور خصوصی یا سرویس حساسی لمس نمی‌شود.</string>
+    <string name="radar_scan">اسکن وضعیت شبکه</string>
+    <string name="radar_scanning">در حال اسکن شبکه…</string>
+    <string name="radar_signal_tcp">TCP 443</string>
+    <string name="radar_signal_udp">UDP (DNS + STUN)</string>
+    <string name="radar_signal_ipv6">IPv6</string>
+    <string name="radar_status_ok">سالم</string>
+    <string name="radar_status_slow">کُند</string>
+    <string name="radar_status_blocked">مسدود</string>
+    <string name="radar_status_limited">محدود (فیلتر هدفمند پورت)</string>
+    <string name="radar_latency_ms">%1$d میلی‌ثانیه</string>
+    <string name="radar_udp_detail">DNS ۵۳: %1$s · STUN ۳۴۷۸: %2$s</string>
+    <string name="radar_summary_udp_ok">UDP و TCP هر دو سالم‌اند — Aether H3 / Hysteria2 / Reality همگی مناسب‌اند.</string>
+    <string name="radar_summary_udp_blocked">UDP مسدود/محدود است — فعلاً Hysteria2 / WireGuard / Aether H3 را نزن؛ برو سراغ Reality TCP یا WS/TLS.</string>
+    <string name="radar_summary_tcp_hard">مسیر مستقیم خیلی محدود است — تونل DNS (WhiteDNS / Unbar) را امتحان کن.</string>
+    <string name="radar_ladder_title">ترتیب پیشنهادی پروتکل‌ها</string>
+    <string name="radar_ladder_step">%1$d. %2$s</string>
+    <string name="radar_branch_udp_ok">شاخهٔ UDP سالم</string>
+    <string name="radar_branch_udp_blocked">شاخهٔ UDP محدود/مسدود</string>
+    <string name="radar_branch_tcp_hard">شاخهٔ TCP هم سخت</string>
+    <string name="radar_step_aether_h3_stun">Aether H3 + STUN</string>
+    <string name="radar_step_hysteria2">Hysteria2</string>
+    <string name="radar_step_wireguard">WireGuard</string>
+    <string name="radar_step_reality_tcp">Reality TCP</string>
+    <string name="radar_step_vless_reality_tcp_decoy222">VLESS Reality TCP + Decoy222</string>
+    <string name="radar_step_ws_grpc_sni">WS/gRPC + SNI وایت‌لیست</string>
+    <string name="radar_step_psiphon_cdn">Psiphon CDN</string>
+    <string name="radar_step_aether_h2">Aether H2</string>
+    <string name="radar_step_dns_tunnel">تونل DNS (WhiteDNS / Unbar)</string>
+    <string name="radar_matching_servers">%1$d سرور در لیست فعلی‌ات با این شاخه می‌خواند</string>
+    <string name="radar_show_suggested">نمایش سرورهای پیشنهادی</string>
+    <string name="radar_suggested_title">سرورهای پیشنهادی این شاخه</string>
+    <string name="radar_suggested_note">لمس هر سرور فقط آن را انتخاب می‌کند — VPN هرگز خودکار وصل یا قطع نمی‌شود.</string>
+    <string name="radar_suggested_empty">هیچ کانفیگی در لیست فعلی‌ات با این شاخه نمی‌خواند.</string>
+    <string name="radar_suggested_selected">انتخاب شد: %1$s</string>
+    <string name="radar_suggested_row">%1$s · %2$s</string>
+
+    <!-- SaeidPG 2.4.9-Spg14: بستهٔ بقای آفلاین — نردبان، لیست SNI، پورت‌های آزمایشی و آدرس‌های رسمی Unbar -->
+    <string name="survival_open">بستهٔ بقای آفلاین</string>
+    <string name="survival_title">بستهٔ بقای آفلاین</string>
+    <string name="survival_hint">همراه خود اپ: نردبان، لیست SNI، پورت‌های آزمایشی و دو آدرس رسمی ساب‌اسکریپشن Unbar حتی وقتی گیت‌هاب یا اینترنت خارجی قطع است در دسترس‌اند. هیچ چیز خصوصی اینجا ذخیره نمی‌شود.</string>
+    <string name="survival_source_bundled">نسخهٔ همراه اپ (%1$s)</string>
+    <string name="survival_source_online">نسخهٔ کش‌شدهٔ آنلاین (%1$s)</string>
+    <string name="survival_dates">اضطراری: %1$s · شبکه: %2$s</string>
+    <string name="survival_ladder_all_title">نردبان — همهٔ شاخه‌ها</string>
+    <string name="survival_sni_title">لیست SNI (%1$d دامنه)</string>
+    <string name="survival_ports_title">پورت‌های آزمایشی باز</string>
+    <string name="survival_ports_note">آزمایشی — فقط برای تست روی Aether/WARP؛ پیش‌فرض همان خودکار / خاموش می‌ماند.</string>
+    <string name="survival_ports_line">%1$d — %2$s</string>
+    <string name="survival_unbar_title">آدرس‌های رسمی ساب‌اسکریپشن Unbar</string>
+    <string name="survival_copy">کپی</string>
+    <string name="survival_copied">کپی شد</string>
+    <string name="survival_unbar_copy_cd">کپی آدرس Unbar</string>
+    <string name="survival_refresh">به‌روزرسانی از گیت‌هاب</string>
+    <string name="survival_refreshing">در حال به‌روزرسانی…</string>
+    <string name="survival_refresh_ok">نسخهٔ آنلاین به‌روز و کش شد</string>
+    <string name="survival_refresh_failed">آفلاین — نسخهٔ همراه/کش‌شده نمایش داده می‌شود</string>
+    <string name="survival_close">بستن</string>
 </resources>

@@ -1,0 +1,52 @@
+{
+  "version": 1,
+  "updated_at": "2027-01-01",
+  "notes": "Clean, honest blackout / disruption preset. Public CDN fronting hints, public DoH bootstrap endpoints, experimental WARP port hints and the recommended ladder only. No private VPN credentials, no third-party proxy URLs, no untrusted servers.",
+  "recommended_ladder": [
+    {
+      "id": "aether_h3_stun",
+      "label": "Aether H3 + STUN",
+      "description": "HTTP/3 MASQUE with the STUN opener first: the fastest path when UDP is allowed."
+    },
+    {
+      "id": "aether_h2",
+      "label": "Aether H2",
+      "description": "HTTP/2 MASQUE fallback when HTTP/3 is blocked or throttled."
+    },
+    {
+      "id": "psiphon_cdn_fronting",
+      "label": "Psiphon CDN fronting",
+      "description": "Bundled Psiphon client with CDN fronting transports (FRONTED-MEEK)."
+    },
+    {
+      "id": "xray_cf_dialmode",
+      "label": "Xray Cloudflare dialMode",
+      "description": "Regular Xray config via the Cloudflare dialMode preset (Decoy222 / oob.0) on a scanned clean IP."
+    }
+  ],
+  "cdn_fronting_hints": {
+    "note": "Public CDN hostnames commonly usable as fronting SNI / decoy domains. Nothing here is a credential or a private endpoint.",
+    "sni": [
+      "chatgpt.com",
+      "www.chatgpt.com",
+      "chat.openai.com",
+      "www.chess.com",
+      "speedtest.net",
+      "github.com",
+      "grok.com",
+      "speed.cloudflare.com",
+      "ws.chatgpt.com",
+      "tcr9i.chat.openai.com",
+      "npmjs.com"
+    ]
+  },
+  "doh_bootstrap": [
+    "https://cloudflare-dns.com/dns-query",
+    "https://dns.google/dns-query",
+    "https://1.1.1.1/dns-query"
+  ],
+  "experimental_warp_ports": {
+    "note": "Experimental only: unusual WARP ports reported open on some Iranian carriers (27015 on Pishgaman, 27000-27200 Steam range on Asiatech). The app default stays Auto / Off.",
+    "ports": [27015, 27000, 8443, 2096, 53, 123]
+  }
+}

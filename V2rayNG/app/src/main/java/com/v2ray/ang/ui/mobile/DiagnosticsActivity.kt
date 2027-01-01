@@ -35,20 +35,32 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.v2ray.ang.R
 import com.v2ray.ang.core.CoreServiceManager
+import com.v2ray.ang.extension.toast
 import com.v2ray.ang.extension.toastError
 import com.v2ray.ang.extension.toastSuccess
 import com.v2ray.ang.handler.AiReachability
 import com.v2ray.ang.handler.DiagnosticsManager
 import com.v2ray.ang.handler.MmkvManager
+import com.v2ray.ang.handler.NetworkRadar
+import com.v2ray.ang.handler.NetworkRadarSuggestions
+import com.v2ray.ang.handler.OfflineSurvivalCache
 import com.v2ray.ang.handler.ProbeEndpointsStore
 import com.v2ray.ang.handler.ProtocolFamily
+import com.v2ray.ang.handler.RadarResult
 import com.v2ray.ang.handler.SettingsManager
+import com.v2ray.ang.handler.SuggestedServer
+import com.v2ray.ang.handler.SurvivalSnapshot
 import com.v2ray.ang.ui.mobile.base.BaseComponentActivity
 import com.v2ray.ang.ui.mobile.compose.AppTopBar
+import com.v2ray.ang.ui.mobile.compose.NetworkRadarCard
+import com.v2ray.ang.ui.mobile.compose.OfflineSurvivalDialog
+import com.v2ray.ang.ui.mobile.compose.SuggestedServersDialog
 import com.v2ray.ang.ui.mobile.compose.verticalScrollbar
 import com.v2ray.ang.util.Utils
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** SaeidPG: diagnostics screen ported from SaeidN, see [DiagnosticsManager]. */
 class DiagnosticsActivity : BaseComponentActivity() {
@@ -77,6 +89,15 @@ fun DiagnosticsScreen(onBackClick: () -> Unit) {
     var aiResults by remember { mutableStateOf<List<AiReachability.Result>?>(null) }
     var aiNeedConnection by remember { mutableStateOf(false) }
     var aiJob by remember { mutableStateOf<Job?>(null) }
+    // SaeidPG 2.4.9-Spg14: the live network radar (TCP 443 / UDP / IPv6), its dual-branch ladder and suggested servers.
+    var radarRunning by remember { mutableStateOf(false) }
+    var radarResult by remember { mutableStateOf<RadarResult?>(null) }
+    var suggestedServers by remember { mutableStateOf<List<SuggestedServer>>(emptyList()) }
+    var showSuggested by remember { mutableStateOf(false) }
+    // SaeidPG 2.4.9-Spg14: the offline survival pack dialog (bundled/online-cached presets, never a private link).
+    var showSurvival by remember { mutableStateOf(false) }
+    var survivalSnapshot by remember { mutableStateOf<SurvivalSnapshot?>(null) }
+    var survivalRefreshing by remember { mutableStateOf(false) }
     val scrollState = rememberScrollState()
 
     val reportText = report?.let { buildReportText(it, aiResults) }
@@ -109,6 +130,62 @@ fun DiagnosticsScreen(onBackClick: () -> Unit) {
         }
     }
 
+    // SaeidPG 2.4.9-Spg14: one-tap radar scan — three minimal probes in parallel, then the matching servers are read
+    // from the local list (selection only; nothing connects or disconnects the VPN).
+    fun runNetworkRadar() {
+        if (radarRunning) return
+        radarRunning = true
+        scope.launch {
+            try {
+                val result = NetworkRadar.probe()
+                radarResult = result
+                suggestedServers = withContext(Dispatchers.IO) {
+                    NetworkRadarSuggestions.forBranch(result.branch)
+                }
+                // Opportunistic local cache of the public presets; a failure leaves the bundled copy in place.
+                launch(Dispatchers.IO) { OfflineSurvivalCache.refresh(context) }
+            } finally {
+                radarRunning = false
+            }
+        }
+    }
+
+    fun reloadSurvivalSnapshot() {
+        survivalSnapshot = OfflineSurvivalCache.snapshot(context)
+    }
+
+    fun openSurvival() {
+        reloadSurvivalSnapshot()
+        showSurvival = true
+        // Try to refresh the online copy when the network allows it; the dialog opens at once with the local copy.
+        scope.launch {
+            val updated = withContext(Dispatchers.IO) {
+                runCatching { OfflineSurvivalCache.refresh(context) }.getOrDefault(false)
+            }
+            if (updated) reloadSurvivalSnapshot()
+        }
+    }
+
+    fun refreshSurvival() {
+        if (survivalRefreshing) return
+        survivalRefreshing = true
+        scope.launch {
+            try {
+                val updated = withContext(Dispatchers.IO) {
+                    runCatching { OfflineSurvivalCache.refresh(context) }.getOrDefault(false)
+                }
+                reloadSurvivalSnapshot()
+                context.toast(
+                    context.getString(
+                        if (updated) R.string.survival_refresh_ok else R.string.survival_refresh_failed
+                    )
+                )
+            } finally {
+                survivalRefreshing = false
+            }
+        }
+    }
+
     Scaffold(
         contentWindowInsets = WindowInsets(0),
         topBar = {
@@ -134,6 +211,15 @@ fun DiagnosticsScreen(onBackClick: () -> Unit) {
                 text = stringResource(R.string.diag_hint),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+            // SaeidPG 2.4.9-Spg14: the single-tap network radar sits at the top of Diagnostics.
+            NetworkRadarCard(
+                running = radarRunning,
+                result = radarResult,
+                suggestedCount = suggestedServers.size,
+                onScan = { runNetworkRadar() },
+                onShowSuggested = { showSuggested = true },
+                onOpenSurvival = { openSurvival() },
             )
             // SaeidPG: the Auto FinalMask Finder is also reachable from here for the selected config (the profile
             // row menu is the other entry point).
@@ -202,6 +288,29 @@ fun DiagnosticsScreen(onBackClick: () -> Unit) {
                 onRun = { runAiCheck() },
             )
             Spacer(Modifier.height(8.dp))
+        }
+    }
+
+    if (showSuggested) {
+        SuggestedServersDialog(
+            servers = suggestedServers,
+            onSelect = { server ->
+                // Selection only — no connect, no disconnect, no service touch.
+                MmkvManager.setSelectServer(server.guid)
+                showSuggested = false
+                context.toast(context.getString(R.string.radar_suggested_selected, server.remarks))
+            },
+            onDismiss = { showSuggested = false }
+        )
+    }
+    if (showSurvival) {
+        survivalSnapshot?.let { snapshot ->
+            OfflineSurvivalDialog(
+                snapshot = snapshot,
+                refreshing = survivalRefreshing,
+                onRefresh = { refreshSurvival() },
+                onDismiss = { showSurvival = false }
+            )
         }
     }
 }

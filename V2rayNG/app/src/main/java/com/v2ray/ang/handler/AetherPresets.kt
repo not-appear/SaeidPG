@@ -34,6 +34,12 @@ enum class AetherPresetKind {
 data class AetherPresetChoice(@StringRes val nameRes: Int, val value: String)
 
 /**
+ * SaeidPG 2.4.9-Spg14: one experimental "open port" for Aether/WARP. [presetNameRes] is the list label (always marked
+ * experimental), [noteRes] the short reason shown in the offline survival pack when there is one.
+ */
+data class ExperimentalPort(@StringRes val presetNameRes: Int, val port: Int, @StringRes val noteRes: Int? = null)
+
+/**
  * The curated values behind [AetherPresetKind], bundled in the app so they work offline and when GitHub is
  * blocked. Pure JVM (only string-resource ids), unit-tested in AetherPresetsTest: every value must parse as
  * the format its Aether option takes.
@@ -44,6 +50,25 @@ data class AetherPresetChoice(@StringRes val nameRes: Int, val value: String)
  *   (162.159.198.2, 162.159.199.1, 162.159.198.1, 162.159.199.2) and the classic WireGuard peers.
  */
 object AetherPresets {
+
+    /**
+     * The WARP anycast address the experimental port presets point at (the same gateway as `162.159.198.1:443`).
+     * SaeidPG 2.4.9-Spg14: unusual ports that stayed open on some Iranian carriers during the December 2026 UDP
+     * disruption — experimental test values only; the default stays blank (Auto / Off).
+     */
+    const val EXPERIMENTAL_ENDPOINT_HOST = "162.159.198.1"
+
+    val EXPERIMENTAL_PORTS: List<ExperimentalPort> = listOf(
+        ExperimentalPort(R.string.aether_preset_endpoint_exp_27015, 27015, R.string.aether_preset_port_27015_note),
+        ExperimentalPort(R.string.aether_preset_endpoint_exp_27000, 27000, R.string.aether_preset_port_27000_note),
+        ExperimentalPort(R.string.aether_preset_endpoint_exp_8443, 8443),
+        ExperimentalPort(R.string.aether_preset_endpoint_exp_2096, 2096),
+        ExperimentalPort(R.string.aether_preset_endpoint_exp_53, 53),
+        ExperimentalPort(R.string.aether_preset_endpoint_exp_123, 123),
+    )
+
+    /** The `ip:port` value of an experimental port preset. */
+    fun experimentalEndpointValue(port: Int): String = "$EXPERIMENTAL_ENDPOINT_HOST:$port"
 
     fun choices(kind: AetherPresetKind): List<AetherPresetChoice> = when (kind) {
         AetherPresetKind.CDN_IPS -> listOf(
@@ -77,7 +102,11 @@ object AetherPresets {
             AetherPresetChoice(R.string.aether_preset_endpoint_masque_198_2_8443, "162.159.198.2:8443"),
             AetherPresetChoice(R.string.aether_preset_endpoint_wg_192_1_2408, "162.159.192.1:2408"),
             AetherPresetChoice(R.string.aether_preset_endpoint_wg_193_10_2408, "162.159.193.10:2408"),
-        )
+            // SaeidPG 2.4.9-Spg14: experimental open-port WARP endpoints, appended after the standard ones so the
+            // first pick stays default (blank / Auto / Off) and no existing config changes by itself.
+        ) + EXPERIMENTAL_PORTS.map { port ->
+            AetherPresetChoice(port.presetNameRes, experimentalEndpointValue(port.port))
+        }
 
         AetherPresetKind.FRAGMENT_SIZE -> listOf(
             AetherPresetChoice(R.string.aether_preset_frag_size_default, "8-16"),
