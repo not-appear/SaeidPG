@@ -1,0 +1,251 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>نکات کلیدی و اضطراری — SaeidPG 2.4.9-Spg15</title>
+<style>
+:root{--bg:#0B0F14;--surface:#131922;--surface2:#18202B;--line:#22303F;--ink:#E6EDF3;--mut:#93A4B8;--em:#2DD4A0;--em-d:#0F766E;--warn:#F59E0B;--bad:#F87171;--mint:#0E2B29}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);font-family:"Vazirmatn","Segoe UI",Tahoma,sans-serif;line-height:1.9;font-size:15.5px}
+.page{max-width:780px;margin:0 auto;padding:14px 12px 48px}
+.hero{background:linear-gradient(135deg,#0B0F14,#0E2B29);border:1px solid var(--line);border-radius:20px;padding:18px 16px;margin-bottom:12px}
+.kicker{color:var(--em);font-size:12.5px;letter-spacing:.2px;margin-bottom:4px}
+h1{margin:0 0 6px;font-size:22px;line-height:1.5}
+.sub{color:var(--mut);font-size:13.5px;margin:0}
+.badges{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.badge{background:var(--surface);border:1px solid var(--line);color:var(--em);border-radius:999px;padding:2px 10px;font-size:12px}
+h2{font-size:17.5px;margin:22px 4px 8px;color:var(--em);display:flex;align-items:center;gap:8px}
+h2 .n{background:var(--em);color:#06231C;border-radius:9px;min-width:26px;height:26px;display:inline-flex;align-items:center;justify-content:center;font-size:13.5px;font-weight:700}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:12px 13px;margin:8px 0}
+.card p{margin:0 0 7px;font-size:14.8px}
+.card p:last-child{margin-bottom:0}
+.mut{color:var(--mut)}
+.em{color:var(--em)}
+.warn{color:var(--warn)}
+.bad{color:var(--bad)}
+code,.ltr{direction:ltr;unicode-bidi:isolate;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13.5px;background:#0C1219;border:1px solid var(--line);border-radius:6px;padding:0 5px;color:#8FE9CE}
+table{width:100%;border-collapse:separate;border-spacing:0;margin:6px 0 2px;background:#0F151D;border:1px solid var(--line);border-radius:14px;overflow:hidden;font-size:13.8px}
+th{background:#07110F;color:var(--em);font-weight:700;padding:9px 8px;text-align:right;font-size:13px}
+td{padding:9px 8px;border-top:1px solid var(--line);vertical-align:top;line-height:1.8}
+tr:first-child td{border-top:none}
+.ok{color:var(--em);font-weight:700}
+.mid{color:var(--warn);font-weight:700}
+.down{color:var(--bad);font-weight:700}
+.callout{border-radius:14px;padding:11px 12px;margin:8px 0;border-right:4px solid var(--em);background:var(--mint);font-size:14.5px}
+.callout.w{border-right-color:var(--warn);background:#2A2110}
+.callout.r{border-right-color:var(--bad);background:#2A1414}
+.callout b{color:#fff}
+ol.steps,ul.list{margin:6px 0 2px;padding-right:20px}
+ol.steps li,ul.list li{margin-bottom:5px;font-size:14.6px}
+ol.steps li::marker{color:var(--em);font-weight:700}
+ul.list li::marker{color:var(--em)}
+details.tool{background:var(--surface);border:1px solid var(--line);border-radius:16px;margin:8px 0;overflow:hidden}
+details.tool[open]{border-color:var(--em-d)}
+details.tool>summary{list-style:none;cursor:pointer;padding:12px 13px;display:flex;gap:10px;align-items:flex-start}
+details.tool>summary::-webkit-details-marker{display:none}
+details.tool>summary .ico{flex:0 0 auto;width:30px;height:30px;border-radius:10px;background:#07110F;color:var(--em);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px;border:1px solid var(--line)}
+details.tool>summary .t{display:flex;flex-direction:column;gap:1px;flex:1}
+details.tool>summary .t b{font-size:15.5px;color:#fff}
+details.tool>summary .t span{font-size:12.8px;color:var(--mut)}
+details.tool>summary .arw{color:var(--em);font-size:16px;line-height:30px}
+details.tool[open]>summary .arw{transform:rotate(90deg)}
+.tbody{padding:0 13px 12px;border-top:1px dashed var(--line)}
+.tbody p{margin:8px 0 0;font-size:14.6px}
+.kv{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.kv span{background:var(--surface2);border:1px solid var(--line);border-radius:9px;padding:2px 8px;font-size:12.6px;color:var(--em)}
+.check li{list-style:none;margin-bottom:7px}
+.check li::marker{content:""}
+.check{padding-right:4px}
+.box{display:inline-block;width:15px;height:15px;border:1.6px solid var(--em);border-radius:4px;vertical-align:-2px;margin-left:6px}
+.foot{margin-top:26px;color:var(--mut);font-size:12.5px;text-align:center}
+@media (max-width:420px){body{font-size:15px}table{font-size:13px}td,th{padding:7px 6px}}
+</style>
+</head>
+<body>
+<main class="page">
+
+<div class="hero">
+  <div class="kicker">SaeidPG 2.4.9-Spg15 — بدون اینترنت هم کار می‌کند</div>
+  <h1>نکات کلیدی و اضطراری</h1>
+  <p class="sub">خلاصهٔ یک‌دقیقه‌ای برای روز قطعی و فیلترینگ شدید: رادار چه می‌گوید، CDN Fronting کِی به کار می‌آید، سه پریست WARP، و راهنمای قدم‌به‌قدم هر ابزار نجات. روی هر کارت بزنید تا باز شود.</p>
+  <div class="badges"><span class="badge">آفلاین ۱۰۰٪</span><span class="badge">AMOLED Emerald</span><span class="badge">صفر نشتی</span><span class="badge">بدون لینک خصوصی</span></div>
+</div>
+
+<h2><span class="n">۱</span>رادار چه می‌گوید ← الان چه کار کنم؟</h2>
+<div class="card">
+<p class="mut">در <b>Diagnostics → رادار شبکه</b> دکمهٔ «اسکن وضعیت شبکه» را بزنید. سه سیگنال سنجیده می‌شود: <b>TCP 443</b> (باز بودن مسیر معمولی)، <b>UDP: DNS 53 + STUN 3478</b> (باز بودن UDP برای تونل) و <b>IPv6</b>.</p>
+<table>
+<thead><tr><th>وضعیت رادار</th><th>یعنی چه؟</th><th>الان چه کار کنم؟</th></tr></thead>
+<tbody>
+<tr><td><span class="ok">UDP سالم</span><br><span class="mut">DNS 53 و STUN 3478 هر دو سبز</span></td><td>UDP باز است؛ سریع‌ترین راه‌ها جواب می‌دهند.</td><td>نردبان: <b>Aether H3 + STUN</b> ← Hysteria2 ← WireGuard ← Reality TCP. «نمایش سرورهای پیشنهادی» را بزنید و یکی را انتخاب کنید، بعد خودتان دکمهٔ اتصال را بزنید.</td></tr>
+<tr><td><span class="mid">UDP محدود</span><br><span class="mut">DNS 53 باز، STUN 3478 بسته</span></td><td>فیلتر هدفمند پورت: UDP برای تونل بسته است ولی DNS و TCP بازند.</td><td>نردبان: <b>VLESS Reality TCP + Decoy222</b> ← WS/gRPC روی SNI مجاز ← <b>Psiphon CDN</b> ← Aether H2. در Aether پریست <b>WARP WireGuard (Ironclad)</b> را امتحان کنید. اگر کانفیگ مستقیم جواب نداد: <b>CDN Fronting</b> (بخش ۲).</td></tr>
+<tr><td><span class="down">قطعی کامل</span><br><span class="mut">TCP 443 هم قرمز</span></td><td>مسیر معمولی بسته است؛ فقط DNS ممکن است باز باشد.</td><td>تونل <b>DNS</b>: Unbar / WhiteDNS / Thefeed / MasterDnsVPN / GooseRelayVPN / SlipNet (کارت‌های ۳ تا ۸). و اپ اصلی <b>Psiphon با Upstream Proxy</b> (کارت ۹).</td></tr>
+</tbody>
+</table>
+<p class="mut" style="margin-top:8px">لمس هر سرور در «سرورهای پیشنهادی» فقط همان را <b>انتخاب</b> می‌کند؛ هیچ اتصال یا قطع خودکاری رخ نمی‌دهد.</p>
+</div>
+
+<h2><span class="n">۲</span>CDN Fronting — کِی و چطور؟</h2>
+<div class="card">
+<p><b>چیست؟</b> به‌جای اتصال مستقیم به سرور خودتان، به لبهٔ Cloudflare وصل می‌شوید و در TLS نام دامنه‌ای مجاز (مثل <code>chatgpt.com</code>) را می‌گویید؛ فیلترکننده فقط اتصال به Cloudflare با دامنهٔ مجاز را می‌بیند، ولی مقصد واقعی داخل همان تونل رمزنگاری‌شده است.</p>
+<p><b>کِی؟</b> وقتی رادار «UDP محدود/مسدود» است، یا سرور مستقیم بسته است ولی دامنه‌های مجاز بازند، یا فقط چند IP کلادفلر در دسترس‌اند.</p>
+<table>
+<thead><tr><th>گزینه</th><th>کجا</th><th>نکته</th></tr></thead>
+<tbody>
+<tr><td><b>Cloudflare dialMode</b></td><td>کارت کانفیگ (منوی سه‌نقطه) یا اشتراک → «Cloudflare dialMode»</td><td>کانفیگ‌های عادی Xray. حالت <b>Decoy222</b>: <code>188.114.99.0</code> + <code>Decoy222.auto.chatgpt.com</code> + فینگرپرینت <code>chrome</code>. حالت <b>oob.0</b>: IPv6 کلادفلر.</td></tr>
+<tr><td><b>Psiphon «فقط از طریق CDN»</b></td><td>کانفیگ عادی → «Chain through Psiphon»؛ یا Aether → سایفون → «نحوه اتصال سایفون»</td><td>ترنسپورت‌های FRONTED-MEEK سایفون از لبهٔ CDN رد می‌شوند.</td></tr>
+<tr><td><b>CDN fronting IPs / server names</b></td><td>Aether → سایفون (وقتی حالت CDN یا خودکار است)</td><td>می‌توانید IP لبه یا نام دامنه را خودتان بدهید؛ پریست‌های آماده: <code>188.114.99.0</code>، <code>104.16.0.1</code>، <code>162.159.0.1</code>.</td></tr>
+<tr><td><b>دست‌دهی از طریق سایفون</b></td><td>Aether، فقط MASQUE + HTTP/3</td><td>فقط handshake اولیه از سایفون رد می‌شود و بعد تونل روی خط خودتان با سرعت کامل ادامه می‌دهد.</td></tr>
+</tbody>
+</table>
+<p><b>دامنه‌های پیشنهادی SNI (قابل استفاده در dialMode و CDN fronting):</b> <code>chatgpt.com</code> · <code>www.chatgpt.com</code> · <code>chat.openai.com</code> · <code>speed.cloudflare.com</code> · <code>ws.chatgpt.com</code> · <code>tcr9i.chat.openai.com</code> · <code>npmjs.com</code> · <code>github.com</code> · <code>grok.com</code> · <code>speedtest.net</code> · <code>www.chess.com</code></p>
+<div class="callout w"><b>یادت باشد:</b> dialMode فقط برای کانفیگ‌های عادی Xray است؛ برای Aether از پریست‌های WARP و تنظیمات سایفون استفاده کن.</div>
+</div>
+
+<h2><span class="n">۳</span>سه پریست آمادهٔ WARP در Aether (پست ۲۹۴ کانال Patt)</h2>
+<div class="card">
+<p>مسیر: ویرایشگر <b>Aether</b> → زیر «کلید تازهٔ WARP» → دکمهٔ <b>«پریست‌های آمادهٔ WARP ▾»</b>. یک پریست را بزنید تا فقط فیلدهایش پر شوند؛ هیچ اسکن یا اتصال خودکاری رخ نمی‌دهد و پیش‌فرض همه‌چیز خالی / Auto / Off است.</p>
+<table>
+<thead><tr><th>پریست</th><th>تنظیمات</th></tr></thead>
+<tbody>
+<tr><td><b>WARP MASQUE h3 (ECH, IPv4)</b><br><code>162.159.199.1:443</code></td><td>Protocol = MASQUE · Transport = HTTP/3 · MASQUE SNI = <code>chatgpt.com</code> · ECH روشن · Scan mode = Balanced · Obfuscation = Automatic · Fingerprint = Chrome · Opener = STUN · IP version = IPv4</td></tr>
+<tr><td><b>WARP MASQUE h3 #2 (ECH, IPv4)</b><br><code>162.159.199.2:443</code></td><td>همان، روی درگاه دوم <code>162.159.199.2:443</code></td></tr>
+<tr><td><b>WARP WireGuard (Ironclad)</b><br>IPv4 / IPv6</td><td>Protocol = WireGuard · Scan mode = <b>Ironclad</b> · Obfuscation = Automatic؛ بعد خودتان IP version را <b>IPv4</b> یا <b>IPv6</b> انتخاب کنید و «اسکن برای یافتن سرور» را بزنید.</td></tr>
+</tbody>
+</table>
+<p class="mut">در قطعی UDP، پریست WireGuard با Ironclad (اسکن کامل و سرسخت‌گیرانه) شانس بیشتری دارد؛ وقتی UDP سالم است، MASQUE h3 با ECH سریع‌ترین است.</p>
+</div>
+
+<h2><span class="n">۴</span>ابزارهای نجات — راهنمای قدم‌به‌قدم (این‌ها را قبل از قطعی نصب و تمرین کنید)</h2>
+
+<details class="tool" open>
+<summary><span class="ico">W</span><span class="t"><b>WhiteDNS و ریزالورها</b><span>کانال <code>@whitedns</code> · پست 2441 لیست ریزالور · پست 2444 دو کانفیگ عمومی</span></span><span class="arw">›</span></summary>
+<div class="tbody">
+<p><b>چرا مهم است؟</b> WhiteDNS یک تونل DNS است و برای روز قطعی بین‌الملل چند سرور و کانفیگ عمومی رایگان منتشر کرده است. ربات ریزالورش موقتاً خراب شده (پست 2447)، پس لیست ریزالور را از پست <b>2441</b> بردارید.</p>
+<ol class="steps">
+<li><b>قبل از قطعی:</b> در کانال <code>@whitedns</code> پست <b>2444</b> را باز کنید. دو کانفیگ عمومی آن‌جا هست («whitedns public 2» و «WhiteDNS Public») در قالب‌های <code>soar://</code> و <code>cottendns://</code> (ریزالور <code>1.1.1.1</code> / <code>8.8.8.8</code>، انقضای نامعلوم). <b>متن کامل هر دو را کپی و در یادداشت/گالری ذخیره کنید</b> و از پست <b>2441</b> هم اسکرین‌شات لیست ریزالورها بگیرید.</li>
+<li>اپ سازگار را نصب کنید: <b>Unbar</b> (هستهٔ Soar) — که <code>soar://</code> را می‌پذیرد — و کلاینتی که <code>cottendns://</code> را باز می‌کند (کارت بعدی).</li>
+<li>در اپ، بخش «افزودن کانفیگ / Import» را بزنید و متن <code>soar://…</code> (یا <code>cottendns://…</code>) را paste کنید و ذخیره کنید. اگر اپ قالب را نشناخت، سراغ اپ دیگری که همان قالب را پشتیبانی می‌کند بروید.</li>
+<li>در بخش <b>ریزالور / Resolver</b>، یکی از ریزالورهای پست 2441 را وارد کنید (به شکل <code>IP</code> یا <code>IP:port</code>). اتصال را بزنید.</li>
+<li><b>اگر جواب نداد:</b> ریزالور را عوض کنید (یکی دیگر از پست 2441) یا اگر اپ گزینهٔ «اسکن ریزالور» دارد بزنید تا سالم‌ها را پیدا کند. هر ریزالور ممکن است روی یک اپراتور جواب بدهد و روی دیگری نه؛ دو سه ریزالور را امتحان کنید. اگر ربات <code>@whitedns</code> جواب نداد، دستی از لیست 2441 بردارید.</li>
+</ol>
+<div class="callout w"><b>توجه:</b> این کانفیگ‌ها عمومی‌اند و برای روز قطعی «فعال خواهند شد»؛ برای کارهای حساس و بانکی از آن‌ها استفاده نکنید.</div>
+</div>
+</details>
+
+<details class="tool" open>
+<summary><span class="ico">U</span><span class="t"><b>Unbar 1.1.2 اندروید · 1.1.1 ویندوز</b><span>لینک‌های <code>sub.dnsly.cc/unbar</code> و <code>sub.btb.onl/unbar</code> مخصوص اپ Unbar هستند، نه SaeidPG / Xray</span></span><span class="arw">›</span></summary>
+<div class="tbody">
+<div class="callout r"><b>مهم:</b> خروجی این دو لینک، JSON اختصاصی خود Unbar است (کلیدهایی مثل <code>zone</code>، <code>pubkey</code> و <code>resolverMode</code>). <b>Xray و SaeidPG این قالب را نمی‌شناسند و نمی‌توانند اجرایش کنند.</b> این لینک‌ها را فقط داخل خود اپ <b>Unbar</b> وارد کنید.</div>
+<ol class="steps">
+<li>فایل <b>Unbar 1.1.2 اندروید</b> را از <code>github.com/viahamed/unbar/releases/tag/v1.1.2</code> دانلود و نصب کنید (نسخهٔ ویندوز: <code>1.1.1</code>). هستهٔ <b>Soar v0.2.7</b> دارد: زیر بار سنگین پایدارتر و اتصال تازه سریع‌تر.</li>
+<li><b>هشدار نسخه:</b> در <b>1.1.1</b> اندروید دکمهٔ «بررسی به‌روزرسانی» اپ را کرش می‌کند (بسته می‌شود). اگر 1.1.1 دارید، روی آن دکمه نزنید و <b>1.1.2 را دستی نصب کنید</b>.</li>
+<li>اپ را باز کنید → بخش <b>اشتراک / Subscription</b> → «افزودن» → یکی از دو نشانی <code>https://sub.dnsly.cc/unbar</code> یا <code>https://sub.btb.onl/unbar</code> را paste کنید → ذخیره و به‌روزرسانی.</li>
+<li>سرور را از لیست انتخاب کنید و اتصال را بزنید؛ اجازهٔ VPN اندروید را بدهید. اگر یکی از دو نشانی سرور نداد یا وصل نشد، <b>نشانی دوم</b> را امتحان کنید.</li>
+<li>هر چند روز یک‌بار داخل Unbar ساب را به‌روز کنید تا سرورهای تازه بیایند.</li>
+</ol>
+</div>
+</details>
+
+<details class="tool">
+<summary><span class="ico">T</span><span class="t"><b>Thefeed</b><span><code>github.com/sartoopjj/thefeed</code> · کانفیگ پیش‌فرض + اسکن بانک ریزالور + Mirror برای کانال‌های تلگرام روی DNS</span></span><span class="arw">›</span></summary>
+<div class="tbody">
+<p>Thefeed یکی از مطمئن‌ترین‌ها برای «اینترنت ملی» است: روی DNS کار می‌کند و حتی می‌تواند کانال‌های تلگرام را هم از روی DNS بخواند.</p>
+<ol class="steps">
+<li>از <code>github.com/sartoopjj/thefeed</code> نصب کنید و یک بار قبل از قطعی بازش کنید.</li>
+<li><b>تنظیمات ← کانفیگ‌ها ← کانفیگ پیش‌فرض</b>: کانفیگ پیش‌فرض (سرور داخلی) را انتخاب و ذخیره کنید.</li>
+<li>در همان بخش ریزالورها، <b>«اسکن بانک ریزالور»</b> را بزنید تا ریزالورهای سالم روی اپراتور شما پیدا شوند؛ این اسکن را در روز قطعی دوباره بزنید.</li>
+<li><b>Mirror (خواندن کانال‌های تلگرام روی DNS):</b> اول فقط لینک‌های اشتراک خود اپ بود؛ بعد قابلیت Mirror اضافه شد که هر کانالی را انتخابی اضافه می‌کنید. کانال‌هایی که برای اخبار روز قطعی مهم‌اند را از بخش Mirror اضافه کنید.</li>
+<li>اتصال را بزنید. اگر وصل نشد، بانک ریزالور را دوباره اسکن کنید یا کانفیگ پیش‌فرض را عوض کنید.</li>
+</ol>
+</div>
+</details>
+
+<details class="tool">
+<summary><span class="ico">M</span><span class="t"><b>MasterDnsVPN و GooseRelayVPN v1.1.0</b><span>اصول انتخاب و تست ریزالور · <code>gVisor TUN</code> · چرا در قطعی بین‌الملل باز می‌مانند</span></span><span class="arw">›</span></summary>
+<div class="tbody">
+<p><b>چرا در قطعی بین‌الملل کار می‌کنند؟</b> وقتی فقط DNS از شبکه بیرون می‌رود، این اپ‌ها ترافیک شما را داخل کوئری‌های DNS به یک ریزالور سالم می‌پیچند. فیلترینگ تا وقتی ریزالور بسته نشده، این مسیر را نمی‌بیند.</p>
+<p><b>MasterDnsVPN</b> (<code>github.com/masterking32/MasterDnsVPN</code>):</p>
+<ol class="steps">
+<li>نصب و باز کردن؛ در بخش کانفیگ/سرور، یک کانفیگ یا سرور عمومی اضافه کنید.</li>
+<li><b>ریزالور سالم را انتخاب و تست کنید:</b> از لیست بانک ریزالور یا گزینهٔ تست/اسکن ریزالور اپ استفاده کنید؛ اگر اتصال برقرار نشد، ریزالور بعدی را امتحان کنید.</li>
+<li>بعد از اتصال، اگر سرعت کم بود ریزالور دیگری را امتحان کنید — کیفیت ریزالور از خود سرور مهم‌تر است.</li>
+</ol>
+<p><b>GooseRelayVPN v1.1.0 اندروید</b> (<code>github.com/Hidden-Node/GooseRelayVPN-AndroidClient</code>):</p>
+<ol class="steps">
+<li>روی هستهٔ v1.7.1 است و لینک ساب، QR و دیپ‌لینک <code>goose-relay://</code> را می‌پذیرد؛ پشتیبانی فارسی هم دارد.</li>
+<li>لینک ساب یا QR را در اپ اضافه کنید و سرور را انتخاب کنید.</li>
+<li><b>gVisor TUN چیست و چه فرقی دارد؟</b> در نسخه‌های قبلی، اپ از <code>tun2socks</code> و FakeDNS جدا برای هدایت ترافیک استفاده می‌کرد؛ این نسخه <b>TUN را با موتور gVisor</b> پیاده کرده و Fake-IP DNS داخلی دارد. نتیجه: نشتی fd کمتر، پایداری بیشتر زیر فشار و مصرف کمتر — دقیقاً چیزی که در قطعی بین‌الملل لازم است.</li>
+</ol>
+</div>
+</details>
+
+<details class="tool">
+<summary><span class="ico">S</span><span class="t"><b>SlipNet</b><span>اتصال پشتیبان تونل DNS · نکتهٔ انتخاب ریزالور سالم</span></span><span class="arw">›</span></summary>
+<div class="tbody">
+<p>SlipNet (نسخهٔ v2.5.6) را به‌عنوان <b>اتصال پشتیبان</b> کنار Unbar/WhiteDNS نگه دارید؛ وقتی یکی روی اپراتور شما بسته شد، دیگری معمولاً باز است.</p>
+<ol class="steps">
+<li>قبل از قطعی نصبش کنید و یک بار باز کنید تا مجوز VPN گرفته شود.</li>
+<li>در بخش کانفیگ/سرور اپ، کانفیگ یا ساب عمومی را اضافه کنید (اگر همراه اپ لیست داخلی دارد، همان را انتخاب کنید).</li>
+<li>اگر گزینهٔ <b>تست/اسکن ریزالور</b> دارد، ریزالور سالم را پیدا و انتخاب کنید؛ ریزالور سالم = اولین شرط اتصال.</li>
+<li>اتصال را بزنید. اگر وصل نشد: ریزالور دیگری، سرور دیگری، یا در صورت داشتن حالت جایگزین (مثلاً DoH/DoT) آن را امتحان کنید.</li>
+</ol>
+</div>
+</details>
+
+<details class="tool">
+<summary><span class="ico">P</span><span class="t"><b>اپ اصلی Psiphon + ترفند Upstream Proxy</b><span>تجربهٔ ۱۲–۱۳ ساعت اتصال پیوسته در قطعی · فرقش با <code>Chain through Psiphon</code></span></span><span class="arw">›</span></summary>
+<div class="tbody">
+<p>این ترفند مال <b>اپ مستقل Psiphon</b> است: اول با یک پراکسی بالادستی (Upstream Proxy) handshake اولیه را رد می‌کنی، بعد سایفون خودش تونل را ساعت‌ها زنده نگه می‌دارد.</p>
+<ol class="steps">
+<li>اپ اصلی Psiphon را قبل از قطعی نصب و یک بار باز کنید.</li>
+<li>برو به <b>تنظیمات (Options) → Upstream Proxy</b>.</li>
+<li>یک <b>IP و Port</b> پراکسی بالادستی وارد کن: مثلاً یک پراکسی عمومی کُند از کانال‌هایی که هر چند روز پروکسی می‌گذارند — یا پراکسی لوکال <code>127.0.0.1</code> با پورت HTTP/SOCKS اپ دیگری (مثل Xray/SaeidPG) که در همان لحظه وصل است.</li>
+<li>دکمهٔ اتصال Psiphon را بزن. سایفون اول از همان پراکسی به سرورهای خودش می‌رسد (handshake اولیه) و بعد تونل خودش را با سرورهای سایفون ادامه می‌دهد. با این روش در قطعی قبلی تا <b>۱۲–۱۳ ساعت پیوسته</b> وصل ماندم.</li>
+<li>اگر پروکسی از کار افتاد، پروکسی دیگری بگذار و دوباره وصل کن.</li>
+</ol>
+<table>
+<thead><tr><th></th><th>Upstream Proxy (اپ Psiphon)</th><th>Chain through Psiphon (داخل SaeidPG)</th></tr></thead>
+<tbody>
+<tr><td>جهت</td><td>اول پروکسی شما، بعد سایفون</td><td>اول سایفون داخلی برنامه، بعد کانفیگ انتخابی شما</td></tr>
+<tr><td>کجا</td><td>تنظیمات اپ مستقل Psiphon</td><td>منوی کانفیگ → «Chain through Psiphon»؛ در Aether: بخش سایفون (نحوه اتصال) و «دست‌دهی از طریق سایفون»</td></tr>
+<tr><td>کِی</td><td>سایفون مستقیم به‌زور وصل می‌شود ولی یک پروکسی کُند دارید</td><td>کانفیگ خودتان بسته است ولی سایفون (یا CDN آن) وصل می‌شود</td></tr>
+</tbody>
+</table>
+</div>
+</details>
+
+<details class="tool">
+<summary><span class="ico">S</span><span class="t"><b>خودِ SaeidPG در سه قدم</b><span>رادار → انتخاب شاخه → اتصال دستی · CDN Fronting · پریست‌های WARP</span></span><span class="arw">›</span></summary>
+<div class="tbody">
+<ol class="steps">
+<li><b>Diagnostics → رادار شبکه → اسکن:</b> جدول بخش ۱ همین صفحه را بخوان (TCP 443 / UDP DNS+STUN / IPv6).</li>
+<li>بر اساس شاخه: اگر کانفیگ سازگار در لیست دارید، «نمایش سرورهای پیشنهادی» را بزنید و یکی را انتخاب کنید؛ بعد در صفحهٔ اصلی <b>دکمهٔ اتصال را خودتان</b> بزنید. اگر سازگاری پیدا نشد، فصل «نردبان» را در «بستهٔ بقای آفلاین» ببینید.</li>
+<li><b>CDN Fronting:</b> وقتی UDP محدود/مسدود است: روی کانفیگ عادی <b>Cloudflare dialMode (Decoy222 / oob.0)</b> را روشن کنید (دامنه‌های مجاز: <code>chatgpt.com</code> و بقیهٔ لیست بخش ۲)، یا در Aether سایفون را <b>«فقط از طریق CDN»</b> بگذارید و CDN fronting IPs/SNI را از پریست‌ها بدهید.</li>
+<li><b>سه پریست WARP:</b> Aether → «پریست‌های آمادهٔ WARP ▾» → MASQUE h3 (ECH, IPv4) روی <code>162.159.199.1:443</code> یا نسخهٔ دوم <code>162.159.199.2:443</code>، یا WireGuard با Scan mode = Ironclad و IPv4/IPv6 (بخش ۳).</li>
+<li><b>بستهٔ بقای آفلاین:</b> Diagnostics → «بستهٔ بقای آفلاین» — نردبان، ۱۱ دامنهٔ SNI، پورت‌های آزمایشی، سه پریست WARP، تونل‌های DNS و دو آدرس Unbar (مخصوص اپ Unbar، نه SaeidPG/Xray) همه بدون اینترنت.</li>
+</ol>
+</div>
+</details>
+
+<h2><span class="n">۵</span>کیف نجات ۱۵ دقیقه‌ای — همین امروز ذخیره کن</h2>
+<div class="card">
+<ul class="list check">
+<li><span class="box"></span><b>SaeidPG 2.4.9-Spg15</b> نصب و نگه‌داشتن فایل APK نسخهٔ قبلی (Spg14) برای فالبک</li>
+<li><span class="box"></span><b>Unbar 1.1.2</b> اندروید + <b>1.1.1</b> ویندوز (فایل نصب روی گوشی و لپ‌تاپ)</li>
+<li><span class="box"></span><b>WhiteDNS:</b> متن دو کانفیگ <code>soar://</code> و <code>cottendns://</code> (پست 2444) + اسکرین‌شات لیست ریزالورها (پست 2441) در یادداشت/گالری</li>
+<li><span class="box"></span><b>Thefeed:</b> نصب + یک بار اجرای «اسکن بانک ریزالور» و ذخیرهٔ کانفیگ پیش‌فرض + افزودن کانال‌های مهم در Mirror</li>
+<li><span class="box"></span><b>MasterDnsVPN</b> + <b>GooseRelayVPN v1.1.0</b> + <b>SlipNet</b> (اپ‌های پشتیبان تونل DNS)</li>
+<li><span class="box"></span><b>اپ اصلی Psiphon</b> (برای ترفند Upstream Proxy) و یک بار تمرین آن</li>
+<li><span class="box"></span>دو سند آفلاین: <b>About → راهنمای کامل SaeidPG (آفلاین)</b> و <b>About → نکات کلیدی و اضطراری</b> — همین صفحه بدون اینترنت باز می‌شود</li>
+<li><span class="box"></span>یک <b>بکاپ تازه</b> از تنظیمات SaeidPG (منو → پشتیبان‌گیری / بازیابی)</li>
+<li><span class="box"></span>لیست کوتاه دامنه‌های مجاز و ریزالورهای سالم روی اپراتور خودت را در یادداشت گوشی نگه دار</li>
+</ul>
+<div class="callout"><b>قاعدهٔ طلایی روز قطعی:</b> اول رادار (یا اگر اینترنت نیست، از جدول بخش ۱ حدس بزن) → مناسب‌ترین تونل → اتصال دستی → اگر جواب نداد، مورد بعدی. هیچ‌کدام از این ابزارها جای کارهای بانکی/حساس روی شبکهٔ ناشناس را نمی‌گیرد.</div>
+</div>
+
+<div class="foot">SaeidPG 2.4.9-Spg15 • نکات کلیدی و اضطراری • ۱۰۰٪ آفلاین • بدون هیچ لینک اشتراک خصوصی یا دادهٔ کاربری</div>
+</main>
+</body>
+</html>

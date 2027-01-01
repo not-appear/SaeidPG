@@ -21,6 +21,12 @@ import kotlinx.coroutines.withContext
  */
 data class LadderEntry(val id: String, val label: String, val description: String)
 
+/**
+ * SaeidPG 2.4.9-Spg15: one free DNS-tunnel app for a full international blackout — a separate app, not part of
+ * SaeidPG. [url] is empty when the preset has no public link to store.
+ */
+data class DnsTunnelEntry(val id: String, val name: String, val detail: String, val url: String)
+
 /** The parsed public `emergency-presets.json`. */
 data class EmergencyPresets(
     val version: Int,
@@ -29,6 +35,7 @@ data class EmergencyPresets(
     val sni: List<String>,
     val dohBootstrap: List<String>,
     val experimentalPorts: List<Int>,
+    val dnsTunnels: List<DnsTunnelEntry> = emptyList(),
 )
 
 /** Pure parser/validator of the emergency preset document, with a bundled fallback matching the asset. */
@@ -81,6 +88,50 @@ object EmergencyPresetsCodec {
             "https://1.1.1.1/dns-query",
         ),
         experimentalPorts = AetherPresets.EXPERIMENTAL_PORTS.map { it.port },
+        dnsTunnels = listOf(
+            DnsTunnelEntry(
+                "unbar",
+                "Unbar 1.1.2 (اندروید) · 1.1.1 (ویندوز)",
+                "هستهٔ Soar v0.2.7 — پایدارتر زیر بار و اتصال سریع‌تر. در نسخهٔ 1.1.1 اندروید دکمهٔ «بررسی به‌روزرسانی» کرش می‌کند؛ 1.1.2 را دستی نصب کن. لینک‌های ساب Unbar فقط داخل خود اپ Unbar کار می‌کنند، نه در SaeidPG / Xray.",
+                "https://github.com/viahamed/unbar/releases/tag/v1.1.2",
+            ),
+            DnsTunnelEntry(
+                "whitedns",
+                "WhiteDNS",
+                "کانال @whitedns؛ پست 2441 لیست ریزالورها است (ربات ریزالور موقتاً خراب است) و پست 2444 دو کانفیگ عمومی soar:// و cottendns:// برای روز قطعی دارد.",
+                "https://t.me/whitedns",
+            ),
+            DnsTunnelEntry(
+                "thefeed",
+                "Thefeed",
+                "تنظیمات ← کانفیگ‌ها ← کانفیگ پیش‌فرض + اسکن بانک ریزالور؛ از مقاوم‌ترین‌ها برای اینترنت ملی.",
+                "https://github.com/sartoopjj/thefeed",
+            ),
+            DnsTunnelEntry(
+                "masterdnsvpn",
+                "MasterDnsVPN",
+                "تونل DNS؛ از روزهای قطعی قبلی جواب داده است.",
+                "https://github.com/masterking32/MasterDnsVPN",
+            ),
+            DnsTunnelEntry(
+                "gooserelayvpn",
+                "GooseRelayVPN v1.1.0 (اندروید)",
+                "کلاینت تونل DNS روی هستهٔ v1.7.1 با موتور gVisor و Fake-IP DNS داخلی؛ پشتیبانی فارسی.",
+                "https://github.com/Hidden-Node/GooseRelayVPN-AndroidClient",
+            ),
+            DnsTunnelEntry(
+                "slipnet",
+                "SlipNet",
+                "کلاینت تونل DNS برای روز قطعی بین‌الملل.",
+                "",
+            ),
+            DnsTunnelEntry(
+                "psiphon",
+                "اپ اصلی Psiphon",
+                "ترفند پروکسی بالادستی (Upstream Proxy): در تنظیمات Psiphon یک IP:پورت پروکسی (حتی کُند) وارد کن تا اتصال اولیه برقرار شود؛ بعد Psiphon خودش تونل را ساعت‌ها زنده نگه می‌دارد.",
+                "",
+            ),
+        ),
     )
 
     /** Parses the document; null when it is not usable at all (the caller then keeps the bundled copy). */
@@ -106,6 +157,7 @@ object EmergencyPresetsCodec {
 
         val doh = httpsUrls(obj.get("doh_bootstrap")).ifEmpty { FALLBACK.dohBootstrap }
         val ports = experimentalPorts(obj.get("experimental_warp_ports")).ifEmpty { FALLBACK.experimentalPorts }
+        val tunnels = dnsTunnels(obj.get("dns_tunnels")).ifEmpty { FALLBACK.dnsTunnels }
         return EmergencyPresets(
             version = version,
             updatedAt = updatedAt,
@@ -113,6 +165,7 @@ object EmergencyPresetsCodec {
             sni = sni,
             dohBootstrap = doh,
             experimentalPorts = ports,
+            dnsTunnels = tunnels,
         )
     }
 
@@ -171,6 +224,33 @@ object EmergencyPresetsCodec {
         return out.toList()
     }
 
+    /**
+     * SaeidPG 2.4.9-Spg15: the `dns_tunnels` list — either an array or an object with an `items` array. Each item
+     * needs a non-blank id and name; the url is kept only when it is an https link (anything else becomes empty),
+     * duplicates by id are dropped and malformed rows are skipped individually.
+     */
+    private fun dnsTunnels(element: JsonElement?): List<DnsTunnelEntry> {
+        val array = when {
+            element == null -> return emptyList()
+            element.isJsonArray -> element.asJsonArray
+            element.isJsonObject -> element.asJsonObject.get("items")?.takeIf { it.isJsonArray }?.asJsonArray
+                ?: return emptyList()
+            else -> return emptyList()
+        }
+        val out = mutableListOf<DnsTunnelEntry>()
+        for (item in array) {
+            if (!item.isJsonObject) continue
+            val obj = item.asJsonObject
+            val id = string(obj.get("id")).trim()
+            val name = string(obj.get("name")).trim()
+            if (id.isEmpty() || name.isEmpty()) continue
+            if (out.any { it.id == id }) continue
+            val url = string(obj.get("url")).trim().takeIf { it.startsWith("https://") }.orEmpty()
+            out += DnsTunnelEntry(id, name, string(obj.get("detail")).trim(), url)
+        }
+        return out
+    }
+
     private fun string(element: JsonElement?): String =
         element?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isString }?.asString.orEmpty()
 }
@@ -186,6 +266,7 @@ data class SurvivalSnapshot(
     val experimentalPorts: List<Int>
         get() = emergency.experimentalPorts.ifEmpty { AetherPresets.EXPERIMENTAL_PORTS.map { it.port } }
     val unbarSubscriptions: List<String> get() = OfflineSurvivalCache.UNBAR_SUBSCRIPTIONS
+    val dnsTunnels: List<DnsTunnelEntry> get() = emergency.dnsTunnels
 }
 
 /** Result of applying one fetched emergency document: valid JSON replaces, anything else keeps the current copy. */

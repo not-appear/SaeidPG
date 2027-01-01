@@ -83,6 +83,36 @@ fun AboutScreen(
                 .padding(innerPadding)
                 .verticalScroll(rememberScrollState())
         ) {
+            // SaeidPG 2.4.9-Spg15: the two offline reading rooms of About — the full guide and the short emergency
+            // notes. Both open bundled HTML in a WebView sealed off from the network (see OfflineGuideActivity).
+            SettingsMenuItem(
+                icon = painterResource(R.drawable.ic_description_24dp),
+                title = stringResource(R.string.title_offline_guide),
+                subtitle = stringResource(R.string.summary_offline_guide),
+                onClick = {
+                    context.startActivity(
+                        OfflineGuideActivity.intent(
+                            context,
+                            OfflineGuideActivity.DOC_GUIDE,
+                            R.string.title_offline_guide
+                        )
+                    )
+                }
+            )
+            SettingsMenuItem(
+                icon = painterResource(R.drawable.ic_flash_on_24dp),
+                title = stringResource(R.string.title_quick_tips),
+                subtitle = stringResource(R.string.summary_quick_tips),
+                onClick = {
+                    context.startActivity(
+                        OfflineGuideActivity.intent(
+                            context,
+                            OfflineGuideActivity.DOC_QUICK_TIPS,
+                            R.string.title_quick_tips
+                        )
+                    )
+                }
+            )
             SettingsMenuItem(
                 icon = painterResource(R.drawable.ic_source_code_24dp),
                 title = stringResource(R.string.title_source_code),

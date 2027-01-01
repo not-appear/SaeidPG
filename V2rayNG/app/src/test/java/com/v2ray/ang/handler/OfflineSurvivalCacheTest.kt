@@ -46,11 +46,40 @@ class OfflineSurvivalCacheTest {
         assertEquals(fallback.sni, parsed.sni)
         assertEquals(fallback.dohBootstrap, parsed.dohBootstrap)
         assertEquals(fallback.experimentalPorts, parsed.experimentalPorts)
+        assertEquals(fallback.dnsTunnels, parsed.dnsTunnels, "the DNS-tunnel list stays in sync with the code fallback")
         assertEquals(11, parsed.sni.size)
         assertEquals(
             listOf(27015, 27000, 8443, 2096, 53, 123),
             parsed.experimentalPorts
         )
+
+        // SaeidPG 2.4.9-Spg15: the DNS-tunnel section for a full blackout, with the corrected Unbar wording.
+        val tunnels = parsed.dnsTunnels
+        assertEquals(
+            listOf("unbar", "whitedns", "thefeed", "masterdnsvpn", "gooserelayvpn", "slipnet", "psiphon"),
+            tunnels.map { it.id }
+        )
+        val unbar = tunnels.first { it.id == "unbar" }
+        assertEquals("https://github.com/viahamed/unbar/releases/tag/v1.1.2", unbar.url)
+        assertTrue(unbar.name.contains("1.1.2"), "the Android 1.1.2 release is named")
+        assertTrue(unbar.detail.contains("Soar"), "the Soar core is named")
+        assertTrue(unbar.detail.contains("1.1.1"), "the 1.1.1 update-button crash is warned about")
+        assertTrue(unbar.detail.contains("not in SaeidPG / Xray") || unbar.detail.contains("نه در SaeidPG / Xray"))
+        val whitedns = tunnels.first { it.id == "whitedns" }
+        assertTrue(whitedns.detail.contains("2441"))
+        assertTrue(whitedns.detail.contains("2444"))
+        assertTrue(whitedns.detail.contains("soar://"))
+        assertTrue(whitedns.detail.contains("cottendns://"))
+        val thefeed = tunnels.first { it.id == "thefeed" }
+        assertTrue(thefeed.url == "https://github.com/sartoopjj/thefeed")
+        assertTrue(thefeed.detail.contains("کانفیگ پیش‌فرض"))
+        assertTrue(thefeed.detail.contains("ریزالور"))
+        assertEquals("https://github.com/masterking32/MasterDnsVPN", tunnels.first { it.id == "masterdnsvpn" }.url)
+        assertEquals(
+            "https://github.com/Hidden-Node/GooseRelayVPN-AndroidClient",
+            tunnels.first { it.id == "gooserelayvpn" }.url
+        )
+        assertTrue(tunnels.first { it.id == "psiphon" }.detail.contains("Upstream Proxy"))
     }
 
     @Test
@@ -141,7 +170,42 @@ class OfflineSurvivalCacheTest {
         )!!
         assertEquals(EmergencyPresetsCodec.FALLBACK.dohBootstrap, noLists.dohBootstrap)
         assertEquals(EmergencyPresetsCodec.FALLBACK.experimentalPorts, noLists.experimentalPorts)
+        assertEquals(EmergencyPresetsCodec.FALLBACK.dnsTunnels, noLists.dnsTunnels)
         assertTrue(noLists.ladder.isEmpty())
+    }
+
+    @Test
+    fun dnsTunnelEntriesAreParsedSafelyAndMalformedRowsAreDropped() {
+        val raw = """
+            {
+              "version": 1,
+              "updated_at": "2027-01-02",
+              "cdn_fronting_hints": {"sni": ["chatgpt.com"]},
+              "dns_tunnels": {
+                "items": [
+                  {"id": "a", "name": "App A", "detail": "ok", "url": "https://example.org/a"},
+                  {"id": "a", "name": "dup", "url": "https://example.org/dup"},
+                  {"id": "", "name": "no id"},
+                  {"id": "b"},
+                  {"id": "c", "name": "App C", "url": "http://insecure.example/c"},
+                  {"id": "d", "name": "App D", "url": "javascript:alert(1)"},
+                  42
+                ]
+              }
+            }
+        """.trimIndent()
+        val parsed = EmergencyPresetsCodec.parse(raw)!!
+        assertEquals(listOf("a", "c", "d"), parsed.dnsTunnels.map { it.id })
+        assertEquals("https://example.org/a", parsed.dnsTunnels.first().url)
+        assertEquals("", parsed.dnsTunnels.first { it.id == "c" }.url, "non-https links are dropped")
+        assertEquals("", parsed.dnsTunnels.first { it.id == "d" }.url)
+        // A direct array is accepted as well.
+        val arrayForm = EmergencyPresetsCodec.parse(
+            """{"version":1,"cdn_fronting_hints":{"sni":["chatgpt.com"]},"dns_tunnels":[{"id":"x","name":"X"}]}"""
+        )!!
+        assertEquals(listOf("x"), arrayForm.dnsTunnels.map { it.id })
+        val snapshot = OfflineSurvivalCache.snapshot(context = null)
+        assertEquals(EmergencyPresetsCodec.FALLBACK.dnsTunnels, snapshot.dnsTunnels)
     }
 
     @Test
@@ -175,6 +239,24 @@ class OfflineSurvivalCacheTest {
         assertEquals(OfflineSurvivalCache.UNBAR_SUBSCRIPTIONS, snapshot.unbarSubscriptions)
         assertFalse(snapshot.emergencyOnline)
         assertFalse(snapshot.networkOnline)
+
+        // SaeidPG 2.4.9-Spg15: the Unbar links are labelled Unbar-app-only (not SaeidPG / Xray) in both languages.
+        val root = File(".").absoluteFile
+        val stringsCandidates = listOf(
+            File("src/main/res/values/strings.xml"),
+            File("app/src/main/res/values/strings.xml"),
+            File("V2rayNG/app/src/main/res/values/strings.xml")
+        )
+        val stringsDir = stringsCandidates.first { it.isFile }.parentFile!!.parentFile!!
+        val en = File(stringsDir, "values/strings.xml").readText()
+        val fa = File(stringsDir, "values-fa/strings.xml").readText()
+        assertTrue(en.contains("for the Unbar app only (not SaeidPG / Xray)"))
+        assertTrue(fa.contains("مخصوص اپلیکیشن Unbar (نه SaeidPG / Xray)"))
+        assertTrue(en.contains("Unbar\\'s own JSON (zone / pubkey / resolverMode)"))
+        assertTrue(fa.contains("zone / pubkey / resolverMode"))
+        assertTrue(en.contains("DNS tunnels for a full international blackout"))
+        assertTrue(fa.contains("تونل‌های DNS برای روز قطعی بین‌الملل"))
+        assertNotNull(root)
     }
 
     @Test

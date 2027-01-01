@@ -2,9 +2,10 @@ package com.v2ray.ang.ui.mobile.compose
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -16,7 +17,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.FilterChip
@@ -64,6 +64,7 @@ private val HISTORY_FILTERS: List<NetworkKind> = listOf(
  * it ([onSelect]); nothing connects or disconnects on its own. A record whose config is gone from the server list
  * is shown dimmed with a "no longer in the list" label and is not clickable.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun NetworkHistoryDialog(
     items: List<NetworkHistoryItem>,
@@ -125,12 +126,12 @@ fun NetworkHistoryDialog(
         },
         text = {
             Column(modifier = Modifier.fillMaxWidth()) {
-                // Filter chips: one horizontally scrollable row so all five stay reachable on narrow phones.
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .horizontalScroll(rememberScrollState()),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                // Filter chips (SaeidPG 2.4.9-Spg15): FlowRow wraps onto a second line on narrow screens, so all
+                // five chips stay whole — the old scrolling row clipped the last chip ("Etherne") at the edge.
+                FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
                     FilterChip(
                         selected = filter == null,

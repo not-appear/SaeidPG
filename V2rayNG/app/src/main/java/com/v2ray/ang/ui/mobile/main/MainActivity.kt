@@ -296,10 +296,6 @@ open class MainActivity : HelperBaseComponentActivity() {
             MainDestination.CleanIpScanner -> Intent(this, com.v2ray.ang.ui.mobile.CleanIpScannerActivity::class.java)
             MainDestination.BackupRestore -> Intent(this, BackupActivity::class.java)
             MainDestination.About -> Intent(this, AboutActivity::class.java)
-            MainDestination.TelegramChannel -> {
-                Utils.openUri(this, AppConfig.TG_CHANNEL_URL)
-                return
-            }
         }
         // SaeidPG 2.4.9-Spg7: never close the main screen if a destination fails to launch.
         val started = runCatching { settingsActivityLauncher.launch(intent) }.isSuccess

@@ -1,7 +1,7 @@
 {
   "version": 1,
   "updated_at": "2027-01-01",
-  "notes": "Clean, honest blackout / disruption preset. Public CDN fronting hints, public DoH bootstrap endpoints, experimental WARP port hints and the recommended ladder only. No private VPN credentials, no third-party proxy URLs, no untrusted servers.",
+  "notes": "Clean, honest blackout / disruption preset. Public CDN fronting hints, public DoH bootstrap endpoints, experimental WARP port hints, DNS tunnel apps and the recommended ladder only. No private VPN credentials, no third-party proxy URLs, no untrusted servers.",
   "recommended_ladder": [
     {
       "id": "aether_h3_stun",
@@ -48,5 +48,52 @@
   "experimental_warp_ports": {
     "note": "Experimental only: unusual WARP ports reported open on some Iranian carriers (27015 on Pishgaman, 27000-27200 Steam range on Asiatech). The app default stays Auto / Off.",
     "ports": [27015, 27000, 8443, 2096, 53, 123]
+  },
+  "dns_tunnels": {
+    "note": "DNS tunnels for a full international blackout: separate free apps, not part of SaeidPG. Unbar's subscription links run only in the Unbar app (not in SaeidPG / Xray). Nothing private is stored here.",
+    "items": [
+      {
+        "id": "unbar",
+        "name": "Unbar 1.1.2 (اندروید) · 1.1.1 (ویندوز)",
+        "detail": "هستهٔ Soar v0.2.7 — پایدارتر زیر بار و اتصال سریع‌تر. در نسخهٔ 1.1.1 اندروید دکمهٔ «بررسی به‌روزرسانی» کرش می‌کند؛ 1.1.2 را دستی نصب کن. لینک‌های ساب Unbar فقط داخل خود اپ Unbar کار می‌کنند، نه در SaeidPG / Xray.",
+        "url": "https://github.com/viahamed/unbar/releases/tag/v1.1.2"
+      },
+      {
+        "id": "whitedns",
+        "name": "WhiteDNS",
+        "detail": "کانال @whitedns؛ پست 2441 لیست ریزالورها است (ربات ریزالور موقتاً خراب است) و پست 2444 دو کانفیگ عمومی soar:// و cottendns:// برای روز قطعی دارد.",
+        "url": "https://t.me/whitedns"
+      },
+      {
+        "id": "thefeed",
+        "name": "Thefeed",
+        "detail": "تنظیمات ← کانفیگ‌ها ← کانفیگ پیش‌فرض + اسکن بانک ریزالور؛ از مقاوم‌ترین‌ها برای اینترنت ملی.",
+        "url": "https://github.com/sartoopjj/thefeed"
+      },
+      {
+        "id": "masterdnsvpn",
+        "name": "MasterDnsVPN",
+        "detail": "تونل DNS؛ از روزهای قطعی قبلی جواب داده است.",
+        "url": "https://github.com/masterking32/MasterDnsVPN"
+      },
+      {
+        "id": "gooserelayvpn",
+        "name": "GooseRelayVPN v1.1.0 (اندروید)",
+        "detail": "کلاینت تونل DNS روی هستهٔ v1.7.1 با موتور gVisor و Fake-IP DNS داخلی؛ پشتیبانی فارسی.",
+        "url": "https://github.com/Hidden-Node/GooseRelayVPN-AndroidClient"
+      },
+      {
+        "id": "slipnet",
+        "name": "SlipNet",
+        "detail": "کلاینت تونل DNS برای روز قطعی بین‌الملل.",
+        "url": ""
+      },
+      {
+        "id": "psiphon",
+        "name": "اپ اصلی Psiphon",
+        "detail": "ترفند پروکسی بالادستی (Upstream Proxy): در تنظیمات Psiphon یک IP:پورت پروکسی (حتی کُند) وارد کن تا اتصال اولیه برقرار شود؛ بعد Psiphon خودش تونل را ساعت‌ها زنده نگه می‌دارد.",
+        "url": ""
+      }
+    ]
   }
 }

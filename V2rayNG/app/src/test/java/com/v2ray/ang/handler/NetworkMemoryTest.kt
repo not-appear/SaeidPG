@@ -319,4 +319,108 @@ class NetworkMemoryTest {
         assertTrue(contract.contains("data object ClearNetworkMemoryHistory : MainAction"))
         assertTrue(contract.contains("data class NetworkHistoryItem("))
     }
+
+    // ---------- Spg15: VPN-only active network, history seed, filter chips ----------
+
+    @Test
+    fun aVpnOnlyActiveNetworkFallsBackToTheRealTransportOfTheOtherNetworks() {
+        // The active network is the tunnel itself: its capabilities name only TRANSPORT_VPN.
+        val vpnOnly = NetworkTransport(vpn = true, internet = true)
+        val cellular = NetworkTransport(cellular = true, internet = true, validated = true)
+        val wifi = NetworkTransport(wifi = true, internet = true, validated = true)
+        assertEquals(NetworkKind.MOBILE, NetworkMemory.kindOfTransport(vpnOnly, listOf(cellular)))
+        assertEquals(NetworkKind.WIFI, NetworkMemory.kindOfTransport(vpnOnly, listOf(cellular, wifi)))
+        // A network without internet, or without any real transport, or another VPN, is never the answer.
+        val noInternet = NetworkTransport(cellular = true, internet = false, validated = true)
+        val empty = NetworkTransport(internet = true, validated = true)
+        val otherVpn = NetworkTransport(cellular = true, vpn = true, internet = true, validated = true)
+        assertEquals(NetworkKind.OTHER, NetworkMemory.kindOfTransport(vpnOnly, listOf(noInternet, empty, otherVpn)))
+        // Validated networks are preferred; when none is validated, the remaining ones still answer.
+        val staleWifi = NetworkTransport(wifi = true, internet = true, validated = false)
+        assertEquals(NetworkKind.MOBILE, NetworkMemory.kindOfTransport(vpnOnly, listOf(staleWifi, cellular)))
+        assertEquals(NetworkKind.WIFI, NetworkMemory.kindOfTransport(vpnOnly, listOf(staleWifi)))
+        // No active network at all (a switch moment) uses the same fallback.
+        assertEquals(NetworkKind.MOBILE, NetworkMemory.kindOfTransport(null, listOf(cellular)))
+        // An active network that names a real transport needs no fallback, exactly as before.
+        assertEquals(NetworkKind.MOBILE, NetworkMemory.kindOfTransport(cellular, listOf(wifi)))
+        assertEquals(NetworkKind.WIFI, NetworkMemory.kindOfTransport(wifi, emptyList()))
+        assertEquals(NetworkKind.ETHERNET, NetworkMemory.kindOfTransport(NetworkTransport(ethernet = true)))
+        assertEquals(NetworkKind.OTHER, NetworkMemory.kindOfTransport(NetworkTransport()))
+    }
+
+    @Test
+    fun currentKindChecksAllNetworksForANonVpnInternetTransportWithoutReadingAnSsid() {
+        val src = source("java/com/v2ray/ang/handler/NetworkMemory.kt")
+        val store = src.substringAfter("object NetworkMemoryStore")
+        assertTrue(store.contains("allNetworks"), "a VPN-only active network must look through allNetworks")
+        assertTrue(store.contains("NET_CAPABILITY_INTERNET"))
+        assertTrue(store.contains("NET_CAPABILITY_VALIDATED"), "validated networks are preferred")
+        assertTrue(store.contains("TRANSPORT_VPN"))
+        assertTrue(store.contains("NetworkMemory.kindOfTransport("))
+        // Still transport capabilities only: nothing here touches an SSID, BSSID or a location permission.
+        assertFalse(src.contains("WifiManager"))
+        assertFalse(src.contains("getBSSID"))
+        assertFalse(src.contains("WifiInfo"))
+        assertFalse(src.contains("accessPoint"))
+        assertFalse(src.contains("ACCESS_FINE_LOCATION"))
+    }
+
+    @Test
+    fun oldSingleSlotMemoriesAreSeededIntoTheHistoryOnceWithoutDuplicating() {
+        val existing = listOf(historyEntry("g-new", NetworkKind.WIFI, at = 500L))
+        val seeds = listOf(
+            NetworkMemory.historyEntryFromMemory(
+                NetworkKind.MOBILE,
+                NetworkMemoryEntry("decoy222", "Decoy222 DE", "VLESS · REALITY", 100L)
+            ),
+            NetworkMemory.historyEntryFromMemory(
+                NetworkKind.WIFI,
+                NetworkMemoryEntry("g-new", "already there", "AETHER", 50L)
+            ),
+            NetworkMemory.historyEntryFromMemory(
+                NetworkKind.OTHER,
+                NetworkMemoryEntry("ether-1", "Ethernet cfg", "TROJAN", 300L)
+            ),
+        )
+        val seeded = NetworkMemory.seedHistory(existing, seeds)
+        // Newest first; the wifi seed that is already in the history is not duplicated; the mobile one is added.
+        assertEquals(listOf("g-new", "ether-1", "decoy222"), seeded.map { it.guid })
+        assertEquals(1, seeded.count { it.guid == "g-new" }, "the wifi seed already in the history is not duplicated")
+        val decoy = seeded.first { it.guid == "decoy222" }
+        assertEquals(NetworkKind.MOBILE, decoy.networkKind)
+        assertEquals("VLESS", decoy.configType, "the protocol comes out of the remembered mode")
+        assertEquals("Decoy222 DE", decoy.remarks)
+        assertEquals(100L, decoy.timestampMs)
+        // Seeding again changes nothing (idempotent), and the cap is respected.
+        assertEquals(seeded, NetworkMemory.seedHistory(seeded, seeds))
+        assertEquals(2, NetworkMemory.seedHistory(seeded, seeds, limit = 2).size)
+        assertTrue(NetworkMemory.seedHistory(seeded, seeds, limit = 0).isEmpty())
+        // A seed without a guid is ignored; the same guid on another network type is its own record.
+        val blank = NetworkMemoryHistoryEntry("", "x", "VLESS", NetworkKind.MOBILE, 1L)
+        assertEquals(1, NetworkMemory.seedHistory(listOf(existing.first()), listOf(blank)).size)
+        val otherKind = NetworkMemoryHistoryEntry("g-new", "on mobile", "AETHER", NetworkKind.MOBILE, 900L)
+        assertEquals(2, NetworkMemory.seedHistory(existing, listOf(otherKind)).size)
+        assertEquals("AETHER", NetworkMemory.configTypeOfMode("AETHER"))
+    }
+
+    @Test
+    fun theStoreSeedsTheHistoryOnceAndAClearedHistoryStaysEmpty() {
+        val src = source("java/com/v2ray/ang/handler/NetworkMemory.kt")
+        val store = src.substringAfter("object NetworkMemoryStore")
+        assertTrue(store.contains("PREF_NETWORK_MEMORY_HISTORY_SEEDED"))
+        assertTrue(store.contains("last(kind)?.let { NetworkMemory.historyEntryFromMemory(kind, it) }"))
+        assertTrue(store.contains("NetworkMemory.seedHistory(stored, seeds)"))
+        assertEquals("pref_network_memory_history_seeded", AppConfig.PREF_NETWORK_MEMORY_HISTORY_SEEDED)
+        assertFalse(store.substringAfter("fun clearHistory()").substringBefore("fun hintEnabled").contains("seedHistory"))
+        assertTrue(store.substringAfter("fun clearHistory()").contains("PREF_NETWORK_MEMORY_HISTORY_SEEDED"))
+    }
+
+    @Test
+    fun theFilterChipsWrapInsteadOfClippingTheEthernetChip() {
+        val dialog = source("java/com/v2ray/ang/ui/mobile/compose/NetworkHistoryDialog.kt")
+        assertTrue(dialog.contains("FlowRow("), "the chips must wrap onto two clean lines on narrow phones")
+        assertFalse(dialog.contains("horizontalScroll("), "no scrolling row that cuts the last chip at the edge")
+        assertTrue(dialog.contains("HISTORY_FILTERS"))
+        assertTrue(dialog.contains("NetworkKind.ETHERNET"))
+    }
 }

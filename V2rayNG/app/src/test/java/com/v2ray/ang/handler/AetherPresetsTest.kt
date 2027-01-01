@@ -100,4 +100,80 @@ class AetherPresetsTest {
         assertFalse(FieldPresets.asksBeforeReplacing("", FieldPresets.DEFAULT))
         assertFalse(FieldPresets.asksBeforeReplacing("1.1.1.1,1.0.0.1", 0))
     }
+
+    // ---------- Spg15: the three named WARP recipes of Patt post 294 ----------
+
+    @Test
+    fun theThreeNamedWarpRecipesMatchPattPost294AndKeepTheEditorDefaults() {
+        val recipes = AetherPresets.WARP_RECIPES
+        assertEquals(3, recipes.size)
+        assertEquals(3, recipes.map { it.nameRes }.toSet().size, "each recipe has its own name")
+        assertEquals(2, recipes.map { it.noteRes }.toSet().size, "the two MASQUE recipes share a note; WireGuard has its own")
+        // The recipes never pre-fill anything: an empty Aether editor still has blank endpoint fields.
+        val defaults = com.v2ray.ang.ui.mobile.server.ServerUiState.from(
+            com.v2ray.ang.dto.entities.ProfileItem(configType = com.v2ray.ang.enums.EConfigType.AETHER)
+        )
+        assertEquals("", defaults.address)
+        assertEquals("", defaults.port)
+        assertEquals(com.v2ray.ang.enums.AetherProtocol.WIREGUARD.type, defaults.aetherProtocol)
+        assertEquals(com.v2ray.ang.enums.AetherScanMode.BALANCED.type, defaults.aetherScanMode)
+
+        val h3 = recipes[0]
+        assertEquals(com.v2ray.ang.enums.AetherProtocol.MASQUE, h3.protocol)
+        assertEquals(com.v2ray.ang.enums.AetherTransport.HTTP3, h3.transport)
+        assertTrue(h3.ech, "h3 recipe turns ECH on")
+        assertEquals("chatgpt.com", h3.masqueSni)
+        assertEquals("162.159.199.1", h3.address)
+        assertEquals(443, h3.port)
+        assertEquals(com.v2ray.ang.enums.AetherIpVersion.V4, h3.ipVersion)
+        assertEquals(com.v2ray.ang.enums.AetherScanMode.BALANCED, h3.scanMode)
+        assertEquals(com.v2ray.ang.enums.AetherObfuscation.AUTO, h3.obfuscation)
+        assertNotNull(AetherEndpoint.parse("${h3.address}:${h3.port}"))
+
+        val h3b = recipes[1]
+        assertEquals(h3.protocol, h3b.protocol)
+        assertEquals(h3.transport, h3b.transport)
+        assertEquals("162.159.199.2", h3b.address)
+        assertEquals(443, h3b.port)
+        assertTrue(h3b.ech)
+        assertNotNull(AetherEndpoint.parse("${h3b.address}:${h3b.port}"))
+        assertFalse(h3.address == h3b.address, "the two MASQUE recipes use the two gateways")
+
+        val wg = recipes[2]
+        assertEquals(com.v2ray.ang.enums.AetherProtocol.WIREGUARD, wg.protocol)
+        assertEquals(com.v2ray.ang.enums.AetherScanMode.IRONCLAD, wg.scanMode)
+        assertEquals(com.v2ray.ang.enums.AetherObfuscation.AUTO, wg.obfuscation)
+        assertTrue(wg.transport == null, "WireGuard has no MASQUE transport")
+        assertTrue(wg.address == null && wg.port == null, "WireGuard finds its endpoint by scanning")
+        assertFalse(wg.ech)
+        assertTrue(wg.ipVersion == null, "the WireGuard recipe reminds the user to pick IPv4 or IPv6")
+        // The name texts and reminder notes exist (non-zero resource ids).
+        recipes.forEach { recipe ->
+            assertTrue(recipe.nameRes != 0)
+            assertTrue(recipe.noteRes != 0)
+        }
+    }
+
+    @Test
+    fun theWarpRecipesAreOfferedInTheAetherEditorWithoutChangingDefaults() {
+        val candidates = listOf(
+            java.io.File("src/main/java/com/v2ray/ang/ui/mobile/server/ServerAetherActivity.kt"),
+            java.io.File("app/src/main/java/com/v2ray/ang/ui/mobile/server/ServerAetherActivity.kt"),
+            java.io.File("V2rayNG/app/src/main/java/com/v2ray/ang/ui/mobile/server/ServerAetherActivity.kt"),
+        )
+        val src = candidates.first { it.isFile }.readText()
+        assertTrue(src.contains("AetherPresets.WARP_RECIPES"))
+        assertTrue(src.contains("R.string.aether_presets_button"))
+        assertTrue(src.contains("applyWarpRecipe(uiState, recipe)"))
+        assertTrue(src.contains("private fun applyWarpRecipe("))
+        // Applying a recipe only fills the editor fields; it never starts a scan, a connection or a save.
+        val apply = src.substringAfter("private fun applyWarpRecipe(").substringBefore("\n@Composable")
+        assertFalse(apply.contains("scan("))
+        assertFalse(apply.contains("startService"))
+        assertFalse(apply.contains("save"))
+        assertTrue(apply.contains("state.aetherProtocol = recipe.protocol.type"))
+        assertTrue(apply.contains("state.aetherScanMode = recipe.scanMode.type"))
+        assertTrue(apply.contains("recipe.ipVersion?.let { state.aetherIpVersion = it.type }"))
+        assertTrue(apply.contains("state.address = it"))
+    }
 }

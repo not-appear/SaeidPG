@@ -65,6 +65,22 @@ sealed interface NetworkMemoryAge {
 }
 
 /**
+ * SaeidPG 2.4.9-Spg15: what ConnectivityManager reports for one network — its transports and whether it has
+ * internet and is validated. Transports and capabilities only: no SSID, no BSSID, no location permission.
+ */
+data class NetworkTransport(
+    val wifi: Boolean = false,
+    val cellular: Boolean = false,
+    val ethernet: Boolean = false,
+    val vpn: Boolean = false,
+    val internet: Boolean = true,
+    val validated: Boolean = false,
+) {
+    /** Whether this network names a real transport of its own (Wi-Fi, mobile or Ethernet), not only a VPN. */
+    val hasDirectTransport: Boolean get() = wifi || cellular || ethernet
+}
+
+/**
  * SaeidPG 2.4.9-Spg12: pure part of Network Memory — the format it is kept in, how the transport maps to
  * [NetworkKind], and when a hint is offered. Unit-tested in NetworkMemoryTest.
  *
@@ -89,6 +105,26 @@ object NetworkMemory {
         cellular -> NetworkKind.MOBILE
         ethernet -> NetworkKind.ETHERNET
         else -> NetworkKind.OTHER
+    }
+
+    /**
+     * SaeidPG 2.4.9-Spg15: the network type from the active network's [active] transports, with a fallback for a
+     * VPN-only active network. When the active network names only TRANSPORT_VPN (or nothing at all), the real
+     * transport is read from [fallbacks] — the other networks that have NET_CAPABILITY_INTERNET and no
+     * TRANSPORT_VPN, preferring the VALIDATED ones. Only transports and capabilities are read; no SSID, BSSID or
+     * location permission is ever involved.
+     */
+    fun kindOfTransport(active: NetworkTransport?, fallbacks: List<NetworkTransport> = emptyList()): NetworkKind {
+        if (active != null && active.hasDirectTransport) {
+            return kindOf(active.wifi, active.cellular, active.ethernet)
+        }
+        val usable = fallbacks.filter { it.internet && !it.vpn && it.hasDirectTransport }
+        val pool = usable.filter { it.validated }.ifEmpty { usable }
+        return kindOf(
+            wifi = pool.any { it.wifi },
+            cellular = pool.any { it.cellular },
+            ethernet = pool.any { it.ethernet },
+        )
     }
 
     /** How the connected config is named in the memory: its type, and for the TLS protocols the security it ran. */
@@ -197,6 +233,39 @@ object NetworkMemory {
     fun filterHistory(entries: List<NetworkMemoryHistoryEntry>, filter: NetworkKind?): List<NetworkMemoryHistoryEntry> =
         if (filter == null) entries else entries.filter { it.networkKind == filter }
 
+    /**
+     * SaeidPG 2.4.9-Spg15: the protocol name out of a per-type memory's mode (`VLESS · REALITY` -> `VLESS`), for the
+     * seed record copied into the history.
+     */
+    fun configTypeOfMode(mode: String): String = mode.substringBefore(" · ").trim().ifEmpty { mode.trim() }
+
+    /** SaeidPG 2.4.9-Spg15: one old per-type memory ([memory] of [kind]) as a history record for the seed. */
+    fun historyEntryFromMemory(kind: NetworkKind, memory: NetworkMemoryEntry): NetworkMemoryHistoryEntry =
+        NetworkMemoryHistoryEntry(
+            guid = memory.guid,
+            remarks = memory.remarks,
+            configType = configTypeOfMode(memory.mode),
+            networkKind = kind,
+            timestampMs = memory.atMillis,
+        )
+
+    /**
+     * SaeidPG 2.4.9-Spg15: [existing] (newest first) plus the old single-slot memories in [seeds] that it does not
+     * already hold (same guid + network type), newest first, capped at [limit]. Records already in the history keep
+     * their place and are never duplicated; a seed of the same config on another network type is its own record.
+     */
+    fun seedHistory(
+        existing: List<NetworkMemoryHistoryEntry>,
+        seeds: List<NetworkMemoryHistoryEntry>,
+        limit: Int = HISTORY_LIMIT,
+    ): List<NetworkMemoryHistoryEntry> {
+        if (limit <= 0) return emptyList()
+        val missing = seeds.filter { seed ->
+            seed.guid.isNotBlank() && existing.none { it.guid == seed.guid && it.networkKind == seed.networkKind }
+        }
+        return (existing + missing).sortedByDescending { it.timestampMs }.take(limit)
+    }
+
     /** How long ago [timestampMs] was at [nowMillis]: the short relative label's buckets. A future time counts as just now. */
     fun ageOf(timestampMs: Long, nowMillis: Long): NetworkMemoryAge {
         if (timestampMs <= 0) return NetworkMemoryAge.Older(0L)
@@ -233,16 +302,42 @@ object NetworkMemory {
  */
 object NetworkMemoryStore {
 
-    /** The transport type of the active network right now, read from the app's own ConnectivityManager. */
+    /**
+     * The transport type of the active network right now, read from the app's own ConnectivityManager. When the active
+     * network is the VPN itself (TRANSPORT_VPN only) or reports nothing, the real transport is read from the other
+     * networks that have internet and no VPN transport, preferring validated ones (SaeidPG 2.4.9-Spg15) — so a
+     * config that connects while the tunnel is up is still remembered under Mobile / Wi-Fi / Ethernet.
+     */
     fun currentKind(context: Context): NetworkKind {
         val connectivity = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
-        val capabilities = connectivity?.activeNetwork?.let { connectivity.getNetworkCapabilities(it) }
-        return NetworkMemory.kindOf(
-            wifi = capabilities?.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) == true,
-            cellular = capabilities?.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) == true,
-            ethernet = capabilities?.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) == true,
-        )
+            ?: return NetworkKind.OTHER
+        val active = connectivity.activeNetwork?.let {
+            connectivity.getNetworkCapabilities(it)?.let(::transportOf)
+        }
+        val fallbacks = if (active != null && active.hasDirectTransport) emptyList() else {
+            try {
+                connectivity.allNetworks.mapNotNull { network ->
+                    val caps = connectivity.getNetworkCapabilities(network) ?: return@mapNotNull null
+                    if (caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)) return@mapNotNull null
+                    if (!caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)) return@mapNotNull null
+                    transportOf(caps)
+                }
+            } catch (_: SecurityException) {
+                emptyList()
+            }
+        }
+        return NetworkMemory.kindOfTransport(active, fallbacks)
     }
+
+    /** One network's transports and capabilities as a pure [NetworkTransport]; never reads an SSID. */
+    private fun transportOf(capabilities: NetworkCapabilities): NetworkTransport = NetworkTransport(
+        wifi = capabilities.hasTransport(NetworkCapabilities.TRANSPORT_WIFI),
+        cellular = capabilities.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR),
+        ethernet = capabilities.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET),
+        vpn = capabilities.hasTransport(NetworkCapabilities.TRANSPORT_VPN),
+        internet = capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET),
+        validated = capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED),
+    )
 
     fun last(kind: NetworkKind): NetworkMemoryEntry? =
         NetworkMemory.parse(MmkvManager.decodeSettingsString(NetworkMemory.storeKey(kind)))
@@ -272,17 +367,39 @@ object NetworkMemoryStore {
         return recorded && historySaved
     }
 
-    /** The whole history, newest first — at most [NetworkMemory.HISTORY_LIMIT] records. */
-    fun history(): List<NetworkMemoryHistoryEntry> =
-        NetworkMemory.parseHistory(MmkvManager.decodeSettingsString(AppConfig.PREF_NETWORK_MEMORY_HISTORY))
+    /**
+     * The whole history, newest first — at most [NetworkMemory.HISTORY_LIMIT] records. On first read after the
+     * upgrade (SaeidPG 2.4.9-Spg15) the old single-slot memories (`last(WIFI)`, `last(MOBILE)`, `last(ETHERNET)`,
+     * `last(OTHER)`) that are not in the history yet are copied in as seeds and saved once, so configs that worked
+     * before the history existed (such as a mobile config) do not disappear. The one-time flag keeps a cleared
+     * history empty.
+     */
+    fun history(): List<NetworkMemoryHistoryEntry> {
+        val stored = NetworkMemory.parseHistory(
+            MmkvManager.decodeSettingsString(AppConfig.PREF_NETWORK_MEMORY_HISTORY)
+        )
+        if (MmkvManager.decodeSettingsBool(AppConfig.PREF_NETWORK_MEMORY_HISTORY_SEEDED, false)) return stored
+        val seeds = NetworkKind.entries.mapNotNull { kind ->
+            last(kind)?.let { NetworkMemory.historyEntryFromMemory(kind, it) }
+        }
+        val seeded = NetworkMemory.seedHistory(stored, seeds)
+        MmkvManager.encodeSettings(
+            AppConfig.PREF_NETWORK_MEMORY_HISTORY,
+            NetworkMemory.encodeHistory(seeded)
+        )
+        MmkvManager.encodeSettings(AppConfig.PREF_NETWORK_MEMORY_HISTORY_SEEDED, true)
+        return seeded
+    }
 
     /** The history kept to [filter]'s network type, or all of it for null; newest first. */
     fun getHistory(filter: NetworkKind? = null): List<NetworkMemoryHistoryEntry> =
         NetworkMemory.filterHistory(history(), filter)
 
-    /** Empties the history; the per-network hints ([last]) are not touched. */
-    fun clearHistory(): Boolean =
-        MmkvManager.encodeSettings(AppConfig.PREF_NETWORK_MEMORY_HISTORY, "[]")
+    /** Empties the history; the per-network hints ([last]) are not touched and are not seeded in again. */
+    fun clearHistory(): Boolean {
+        MmkvManager.encodeSettings(AppConfig.PREF_NETWORK_MEMORY_HISTORY_SEEDED, true)
+        return MmkvManager.encodeSettings(AppConfig.PREF_NETWORK_MEMORY_HISTORY, "[]")
+    }
 
     /** Whether the subtle hint is on (default on); the switch is in Settings → Advanced. */
     fun hintEnabled(): Boolean = MmkvManager.decodeSettingsBool(AppConfig.PREF_NETWORK_MEMORY_HINT, true)

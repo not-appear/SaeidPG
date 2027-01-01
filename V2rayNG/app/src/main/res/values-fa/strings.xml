@@ -1282,7 +1282,7 @@
     <!-- SaeidPG 2.4.9-Spg14: بستهٔ بقای آفلاین — نردبان، لیست SNI، پورت‌های آزمایشی و آدرس‌های رسمی Unbar -->
     <string name="survival_open">بستهٔ بقای آفلاین</string>
     <string name="survival_title">بستهٔ بقای آفلاین</string>
-    <string name="survival_hint">همراه خود اپ: نردبان، لیست SNI، پورت‌های آزمایشی و دو آدرس رسمی ساب‌اسکریپشن Unbar حتی وقتی گیت‌هاب یا اینترنت خارجی قطع است در دسترس‌اند. هیچ چیز خصوصی اینجا ذخیره نمی‌شود.</string>
+    <string name="survival_hint">همراه خود اپ: نردبان، لیست SNI، پورت‌های آزمایشی، پریست‌های WARP، تونل‌های DNS و دو آدرس رسمی Unbar حتی وقتی گیت‌هاب یا اینترنت خارجی قطع است در دسترس‌اند. هیچ چیز خصوصی اینجا ذخیره نمی‌شود.</string>
     <string name="survival_source_bundled">نسخهٔ همراه اپ (%1$s)</string>
     <string name="survival_source_online">نسخهٔ کش‌شدهٔ آنلاین (%1$s)</string>
     <string name="survival_dates">اضطراری: %1$s · شبکه: %2$s</string>
@@ -1291,7 +1291,7 @@
     <string name="survival_ports_title">پورت‌های آزمایشی باز</string>
     <string name="survival_ports_note">آزمایشی — فقط برای تست روی Aether/WARP؛ پیش‌فرض همان خودکار / خاموش می‌ماند.</string>
     <string name="survival_ports_line">%1$d — %2$s</string>
-    <string name="survival_unbar_title">آدرس‌های رسمی ساب‌اسکریپشن Unbar</string>
+    <string name="survival_unbar_title">آدرس‌های رسمی ساب‌اسکریپشن Unbar — مخصوص اپلیکیشن Unbar (نه SaeidPG / Xray)</string>
     <string name="survival_copy">کپی</string>
     <string name="survival_copied">کپی شد</string>
     <string name="survival_unbar_copy_cd">کپی آدرس Unbar</string>
@@ -1300,4 +1300,20 @@
     <string name="survival_refresh_ok">نسخهٔ آنلاین به‌روز و کش شد</string>
     <string name="survival_refresh_failed">آفلاین — نسخهٔ همراه/کش‌شده نمایش داده می‌شود</string>
     <string name="survival_close">بستن</string>
+
+    <!-- SaeidPG 2.4.9-Spg15: اسناد آفلاین About و بستهٔ بقای آفلاین اصلاح‌شده -->
+    <string name="title_offline_guide">راهنمای کامل SaeidPG (آفلاین)</string>
+    <string name="summary_offline_guide">آموزش کامل برنامه با فهرست لینک‌دار و جست‌وجوی لحظه‌ای — بدون اینترنت</string>
+    <string name="title_quick_tips">نکات کلیدی و اضطراری</string>
+    <string name="summary_quick_tips">خلاصهٔ یک‌دقیقه‌ای: رادار، CDN Fronting، سایفون، Unbar و کیف نجات ۱۵ دقیقه‌ای — آفلاین</string>
+    <string name="survival_unbar_note">این دو لینک خروجی JSON اختصاصی اپلیکیشن Unbar (zone / pubkey / resolverMode) هستند و در SaeidPG و Xray اجرا نمی‌شوند؛ فقط داخل اپ Unbar واردشان کن.</string>
+    <string name="survival_dns_title">تونل‌های DNS برای روز قطعی بین‌الملل</string>
+    <string name="survival_dns_note">برنامه‌های جداگانه و رایگان، نه بخشی از SaeidPG. قبل از قطعی روی گوشی و لپ‌تاپ نصبشان کن؛ هیچ چیز خصوصی اینجا ذخیره نمی‌شود.</string>
+    <string name="aether_presets_button">پریست‌های آمادهٔ WARP</string>
+    <string name="aether_presets_applied">پریست اعمال شد: %1$s</string>
+    <string name="aether_preset_warp_masque_h3_1">WARP MASQUE h3 (ECH, IPv4) · 162.159.199.1:443</string>
+    <string name="aether_preset_warp_masque_h3_2">WARP MASQUE h3 #2 (ECH, IPv4) · 162.159.199.2:443</string>
+    <string name="aether_preset_warp_wireguard_ironclad">WARP WireGuard (Ironclad) · IPv4 / IPv6</string>
+    <string name="aether_preset_warp_masque_note">پست ۲۹۴ کانال Patt: پروتکل MASQUE، حامل HTTP/3، ECH روشن، نسخهٔ IP = IPv4، آدرس ۱۶۲٫۱۵۹٫۱۹۹٫۱/.۲:۴۴۳</string>
+    <string name="aether_preset_warp_wireguard_note">پست ۲۹۴ کانال Patt: پروتکل WireGuard، حالت اسکن Ironclad، مبهم‌سازی خودکار؛ بعد نسخهٔ IP را IPv4 یا IPv6 انتخاب کن</string>
 </resources>

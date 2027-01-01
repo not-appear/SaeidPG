@@ -1391,7 +1391,7 @@
     <!-- SaeidPG 2.4.9-Spg14: offline survival pack — bundled ladder, SNI list, experimental ports and official Unbar addresses -->
     <string name="survival_open">Offline survival pack</string>
     <string name="survival_title">Offline survival pack</string>
-    <string name="survival_hint">Bundled with the app: ladder, SNI list, experimental ports and the two official Unbar subscription addresses work even when GitHub or foreign internet is down. Nothing private is stored here.</string>
+    <string name="survival_hint">Bundled with the app: ladder, SNI list, experimental ports, WARP presets, DNS tunnels and the two official Unbar addresses work even when GitHub or foreign internet is down. Nothing private is stored here.</string>
     <string name="survival_source_bundled">Bundled copy (%1$s)</string>
     <string name="survival_source_online">Online-cached copy (%1$s)</string>
     <string name="survival_dates">Emergency: %1$s · Network: %2$s</string>
@@ -1400,7 +1400,7 @@
     <string name="survival_ports_title">Experimental open ports</string>
     <string name="survival_ports_note">Experimental — try only as a test on Aether/WARP; the default stays Auto / Off.</string>
     <string name="survival_ports_line">%1$d — %2$s</string>
-    <string name="survival_unbar_title">Official Unbar subscription addresses</string>
+    <string name="survival_unbar_title">Official Unbar subscription addresses — for the Unbar app only (not SaeidPG / Xray)</string>
     <string name="survival_copy">Copy</string>
     <string name="survival_copied">Copied</string>
     <string name="survival_unbar_copy_cd">Copy Unbar address</string>
@@ -1409,4 +1409,20 @@
     <string name="survival_refresh_ok">Online copy updated and cached</string>
     <string name="survival_refresh_failed">Offline — the bundled/offline copy is shown</string>
     <string name="survival_close">Close</string>
+
+    <!-- SaeidPG 2.4.9-Spg15: offline documentation of About and the corrected/enriched offline survival pack -->
+    <string name="title_offline_guide">Full SaeidPG guide (offline)</string>
+    <string name="summary_offline_guide">The complete guide with a linked table of contents and instant search — works with no internet</string>
+    <string name="title_quick_tips">Key tips &amp; emergency playbook</string>
+    <string name="summary_quick_tips">A one-minute summary: radar, CDN fronting, Psiphon, Unbar and the 15-minute rescue kit — offline</string>
+    <string name="survival_unbar_note">These two links return Unbar\'s own JSON (zone / pubkey / resolverMode). SaeidPG and Xray cannot run them; paste them only inside the Unbar app.</string>
+    <string name="survival_dns_title">DNS tunnels for a full international blackout</string>
+    <string name="survival_dns_note">Separate free apps, not part of SaeidPG. Keep them installed before a blackout; nothing private is stored here.</string>
+    <string name="aether_presets_button">Ready-made WARP presets</string>
+    <string name="aether_presets_applied">Preset applied: %1$s</string>
+    <string name="aether_preset_warp_masque_h3_1">WARP MASQUE h3 (ECH, IPv4) · 162.159.199.1:443</string>
+    <string name="aether_preset_warp_masque_h3_2">WARP MASQUE h3 #2 (ECH, IPv4) · 162.159.199.2:443</string>
+    <string name="aether_preset_warp_wireguard_ironclad">WARP WireGuard (Ironclad) · IPv4 / IPv6</string>
+    <string name="aether_preset_warp_masque_note">Patt post 294: Protocol MASQUE, Transport HTTP/3, ECH on, IP version IPv4, endpoint 162.159.199.1/.2:443</string>
+    <string name="aether_preset_warp_wireguard_note">Patt post 294: Protocol WireGuard, Scan mode Ironclad, Obfuscation Automatic, then pick IPv4 or IPv6 as the IP version</string>
 </resources>

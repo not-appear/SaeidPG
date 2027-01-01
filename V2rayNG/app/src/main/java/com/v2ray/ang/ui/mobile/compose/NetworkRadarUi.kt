@@ -1,6 +1,7 @@
 package com.v2ray.ang.ui.mobile.compose
 
 import androidx.annotation.StringRes
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -27,6 +28,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -240,36 +242,48 @@ private fun RadarSignalRow(
     latencyMs: Int?,
     detail: String? = null,
 ) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.Top
-    ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(label, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium)
-            if (detail != null) {
+    Column(modifier = Modifier.fillMaxWidth()) {
+        // SaeidPG 2.4.9-Spg15: the title and the status share the first line; the DNS/STUN detail gets its own
+        // full-width line below instead of being squeezed into the narrow column beside the status (it wrapped
+        // into a thin five-line stack on the phone).
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = FontWeight.Medium,
+                modifier = Modifier.weight(1f)
+            )
+            Spacer(Modifier.width(8.dp))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (latencyMs != null) {
+                    Text(
+                        text = stringResource(R.string.radar_latency_ms, latencyMs),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        softWrap = false
+                    )
+                    Spacer(Modifier.width(8.dp))
+                }
                 Text(
-                    text = detail,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                    text = statusLabel,
+                    style = MaterialTheme.typography.bodyMedium,
+                    fontWeight = FontWeight.SemiBold,
+                    color = statusColor
                 )
             }
         }
-        Spacer(Modifier.width(8.dp))
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            if (latencyMs != null) {
-                Text(
-                    text = stringResource(R.string.radar_latency_ms, latencyMs),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-                Spacer(Modifier.width(8.dp))
-            }
+        if (detail != null) {
+            Spacer(Modifier.height(2.dp))
             Text(
-                text = statusLabel,
-                style = MaterialTheme.typography.bodyMedium,
-                fontWeight = FontWeight.SemiBold,
-                color = statusColor
+                text = detail,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.fillMaxWidth()
             )
         }
     }
@@ -449,6 +463,13 @@ fun OfflineSurvivalDialog(
                     style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.primary
                 )
+                // SaeidPG 2.4.9-Spg15: say plainly that these links are Unbar's own JSON, not an Xray subscription —
+                // Saeid caught that they do not run in SaeidPG / Xray at all.
+                Text(
+                    text = stringResource(R.string.survival_unbar_note),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = RadarWarnColor
+                )
                 snapshot.unbarSubscriptions.forEach { url ->
                     Row(
                         modifier = Modifier.fillMaxWidth(),
@@ -462,6 +483,60 @@ fun OfflineSurvivalDialog(
                         )
                         TextButton(onClick = { copy(url) }) {
                             Text(stringResource(R.string.survival_copy))
+                        }
+                    }
+                }
+
+                // SaeidPG 2.4.9-Spg15: the short DNS-tunnel section for a full international blackout.
+                if (snapshot.dnsTunnels.isNotEmpty()) {
+                    Text(
+                        text = stringResource(R.string.survival_dns_title),
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Text(
+                        text = stringResource(R.string.survival_dns_note),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    snapshot.dnsTunnels.forEach { tunnel ->
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                                .padding(horizontal = 10.dp, vertical = 8.dp),
+                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            Text(
+                                text = tunnel.name,
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                            if (tunnel.detail.isNotBlank()) {
+                                Text(
+                                    text = tunnel.detail,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            if (tunnel.url.isNotBlank()) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = tunnel.url,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    TextButton(onClick = { copy(tunnel.url) }) {
+                                        Text(stringResource(R.string.survival_copy))
+                                    }
+                                }
+                            }
                         }
                     }
                 }

@@ -138,6 +138,9 @@ object AppConfig {
     const val PREF_NETWORK_MEMORY_HINT = "pref_network_memory_hint"
     /** SaeidPG 2.4.9-Spg13: Network Memory history — the last successful connections as a JSON list, newest first. */
     const val PREF_NETWORK_MEMORY_HISTORY = "pref_network_memory_history"
+
+    /** SaeidPG 2.4.9-Spg15: whether the old per-type memories were already copied into the history once. */
+    const val PREF_NETWORK_MEMORY_HISTORY_SEEDED = "pref_network_memory_history_seeded"
     /** Diagnostics verdicts that deprioritize families in smart auto-select. */
     const val PREF_DIAG_UDP_SUSPECTED = "pref_diag_udp_suspected"
     const val PREF_DIAG_PLAIN_SUSPECTED = "pref_diag_plain_suspected"

@@ -8,6 +8,7 @@ import androidx.activity.viewModels
 import androidx.annotation.ArrayRes
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -26,6 +27,8 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -75,6 +78,8 @@ import com.v2ray.ang.extension.toastError
 import com.v2ray.ang.extension.toastSuccess
 import com.v2ray.ang.fmt.AetherFmt
 import com.v2ray.ang.handler.AetherPresetKind
+import com.v2ray.ang.handler.AetherPresets
+import com.v2ray.ang.handler.WarpRecipe
 import com.v2ray.ang.ui.mobile.compose.CollapsiblePreferenceGroupHeader
 import com.v2ray.ang.ui.mobile.compose.FormDropdownField
 import com.v2ray.ang.ui.mobile.compose.FormTextField
@@ -200,6 +205,49 @@ class ServerAetherActivity : BaseServerActivity() {
                 modifier = Modifier.padding(horizontal = 16.dp)
             ) {
                 Text(stringResource(R.string.aether_action_renew_key))
+            }
+            // SaeidPG 2.4.9-Spg15: the three named WARP recipes of Patt channel post 294 next to the six experimental
+            // ports — one tap fills the recipe's fields, and only when tapped; nothing changes by default.
+            if (warpUsed) {
+                var showWarpRecipes by rememberSaveable { mutableStateOf(false) }
+                Box(modifier = Modifier.padding(horizontal = 16.dp)) {
+                    OutlinedButton(
+                        onClick = { showWarpRecipes = true },
+                        enabled = !isBusy
+                    ) {
+                        Text(stringResource(R.string.aether_presets_button) + " ▾")
+                    }
+                    DropdownMenu(
+                        expanded = showWarpRecipes,
+                        onDismissRequest = { showWarpRecipes = false },
+                        containerColor = MaterialTheme.colorScheme.surface
+                    ) {
+                        AetherPresets.WARP_RECIPES.forEach { recipe ->
+                            DropdownMenuItem(
+                                text = {
+                                    Column {
+                                        Text(stringResource(recipe.nameRes))
+                                        Text(
+                                            text = stringResource(recipe.noteRes),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                },
+                                onClick = {
+                                    showWarpRecipes = false
+                                    applyWarpRecipe(uiState, recipe)
+                                    toast(
+                                        getString(
+                                            R.string.aether_presets_applied,
+                                            getString(recipe.nameRes)
+                                        )
+                                    )
+                                }
+                            )
+                        }
+                    }
+                }
             }
             FormTextField(
                 stringResource(R.string.server_lab_remarks),
@@ -826,6 +874,25 @@ class ServerAetherActivity : BaseServerActivity() {
         // The server name the scan moved to goes first: a session on the gateway it found sends the first of the list.
         result.masqueSni?.let { state.aetherMasqueSni = AetherFmt.withMasqueSniFirst(state.aetherMasqueSni, it) }
     }
+}
+
+/**
+ * SaeidPG 2.4.9-Spg15: fills the Aether editor fields of one named WARP recipe (Patt post 294): protocol,
+ * transport, endpoint, ECH and SNI for MASQUE, scan mode, obfuscation and IP version. Fields the recipe leaves
+ * null (the WireGuard recipe's endpoint and IP version) stay as the user had them.
+ */
+private fun applyWarpRecipe(state: ServerUiState, recipe: WarpRecipe) {
+    state.aetherProtocol = recipe.protocol.type
+    recipe.transport?.let { state.aetherTransport = it.type }
+    recipe.address?.let { state.address = it }
+    recipe.port?.let { state.port = it.toString() }
+    if (recipe.protocol.overMasque) {
+        state.aetherEch = recipe.ech
+        recipe.masqueSni?.let { state.aetherMasqueSni = it }
+    }
+    state.aetherScanMode = recipe.scanMode.type
+    state.aetherObfuscation = recipe.obfuscation.type
+    recipe.ipVersion?.let { state.aetherIpVersion = it.type }
 }
 
 @Composable

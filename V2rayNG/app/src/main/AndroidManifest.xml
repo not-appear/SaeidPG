@@ -192,6 +192,16 @@
         <activity
             android:name=".ui.mobile.DiagnosticsActivity"
             android:exported="false" />
+        <!-- SaeidPG 2.4.9-Spg15: the Auto FinalMask Finder screen, opened from Diagnostics and the config row
+             menu. Without this entry launching it threw ActivityNotFoundException and closed the app. -->
+        <activity
+            android:name=".ui.mobile.FinalMaskFinderActivity"
+            android:exported="false" />
+        <!-- SaeidPG 2.4.9-Spg15: the fully offline documentation screens of About (full guide and quick tips).
+             Their WebViews load bundled assets only and block every network request. -->
+        <activity
+            android:name=".ui.mobile.OfflineGuideActivity"
+            android:exported="false" />
         <!-- SaeidPG 2.4.9-Spg7: the shared clean-IP scanner screen (drawer, overflow menu and the
              Cloudflare dialMode fields). It must be declared here or launching it throws
              ActivityNotFoundException and closes the app. -->
