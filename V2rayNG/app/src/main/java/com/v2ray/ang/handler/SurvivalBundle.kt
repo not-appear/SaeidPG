@@ -219,6 +219,27 @@ object SurvivalBundleCodec {
         element?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isString }?.asString.orEmpty()
 
     /**
+     * SaeidPG 2.4.9-Spg17: splits [json] into pieces of at most [maxChars] UTF-16 units for the WebView hand-over
+     * (`SpgChunk` … `SpgApplyChunks`) without ever cutting a surrogate pair in half. A live `bundleVersion: 2`
+     * rescue payload (dozens of kilobytes of resolvers and configs) travels in a few bounded pieces instead of
+     * one huge script, and joining the pieces gives back exactly [json].
+     */
+    fun chunkForWebView(json: String, maxChars: Int = 48_000): List<String> {
+        if (json.isEmpty()) return emptyList()
+        val size = if (maxChars <= 0) json.length else maxChars
+        val out = ArrayList<String>((json.length / size) + 1)
+        var start = 0
+        while (start < json.length) {
+            var end = minOf(json.length, start + size)
+            // Never split a surrogate pair: back off one unit when the cut lands between high and low.
+            if (end < json.length && end > start + 1 && Character.isHighSurrogate(json[end - 1])) end -= 1
+            out += json.substring(start, end)
+            start = end
+        }
+        return out
+    }
+
+    /**
      * The bundle as JSON for the Rescue Tools page (`window.SpgApplyBundle`): metadata + `rescueData` only — never
      * `guideHtml`, which can be hundreds of kilobytes and is not needed by the data-first page.
      */
@@ -270,11 +291,27 @@ object SurvivalBundleCodec {
 }
 
 /**
+ * SaeidPG 2.4.9-Spg17: what a scanned family onboarding QR carries — the family passphrase and the optional Tier-3
+ * custom mirror URL (only when it is a valid https URL).
+ */
+data class SurvivalOnboardingPayload(
+    val passphrase: String,
+    val customUrl: String? = null,
+)
+
+/**
  * SaeidPG 2.4.9-Spg16: the offline family onboarding QR payload — the passphrase and the tier URLs so a family
  * member can scan once with zero typos. Pure builder (unit-tested); the QR is generated strictly on-device and its
  * payload is never logged, stored in the repository or sent anywhere.
+ *
+ * SaeidPG 2.4.9-Spg17: [parseQrPayload] reads such a QR on the receiving phone (`Show settings QR` here →
+ * `Scan settings QR` there), accepting only this app's own onboarding payload.
  */
 object SurvivalOnboarding {
+
+    const val TYPE = "survival-onboarding"
+    const val MAX_PAYLOAD_CHARS = 4096
+    const val MAX_PASSPHRASE_CHARS = 256
 
     /**
      * Compact JSON payload for the QR. Tier 3 is included only when [customUrl] is a valid https mirror URL.
@@ -284,12 +321,38 @@ object SurvivalOnboarding {
         val pass = passphrase?.takeIf { it.isNotBlank() } ?: return null
         val root = JsonObject()
         root.addProperty("app", "SaeidPG")
-        root.addProperty("type", "survival-onboarding")
+        root.addProperty("type", TYPE)
         root.addProperty("v", 1)
         root.addProperty("passphrase", pass)
         root.addProperty("tier1", tier1)
         root.addProperty("tier2", tier2)
         SurvivalBundleRunner.validCustomMirrorUrl(customUrl)?.let { root.addProperty("tier3", it) }
         return root.toString()
+    }
+
+    /**
+     * Reads a scanned QR back into [SurvivalOnboardingPayload]: only JSON with `type: "survival-onboarding"` and a
+     * non-blank passphrase is accepted. The optional mirror URL is taken from `tier3` (or `customUrl` as an alias)
+     * and only when it is a valid https URL; anything else — an ordinary v2ray config QR, broken JSON, another app's
+     * payload — returns null. Pure and unit-tested.
+     */
+    fun parseQrPayload(raw: String?): SurvivalOnboardingPayload? {
+        if (raw.isNullOrBlank()) return null
+        val text = raw.trim()
+        if (text.length > MAX_PAYLOAD_CHARS) return null
+        val root = runCatching { JsonParser.parseString(text) }.getOrNull()
+            ?.takeIf { it.isJsonObject }?.asJsonObject ?: return null
+        val type = root.get("type")?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isString }?.asString
+        if (type != TYPE) return null
+        val passphrase = root.get("passphrase")
+            ?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isString }?.asString
+            ?.trim()
+            ?.takeIf { it.isNotEmpty() && it.length <= MAX_PASSPHRASE_CHARS }
+            ?: return null
+        val tier3 = root.get("tier3")?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isString }?.asString
+        val alias = root.get("customUrl")?.takeIf { it.isJsonPrimitive && it.asJsonPrimitive.isString }?.asString
+        val customUrl = SurvivalBundleRunner.validCustomMirrorUrl(tier3)
+            ?: SurvivalBundleRunner.validCustomMirrorUrl(alias)
+        return SurvivalOnboardingPayload(passphrase = passphrase, customUrl = customUrl)
     }
 }

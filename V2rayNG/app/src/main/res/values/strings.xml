@@ -1338,6 +1338,11 @@
     <string name="network_kind_mobile">Mobile</string>
     <string name="network_kind_ethernet">Ethernet</string>
     <string name="network_kind_other">Other</string>
+    <string name="network_history_show_wifi_name">Show Wi-Fi name</string>
+    <string name="network_history_show_wifi_name_hint">Optional — Android needs Location allowed and switched on to reveal the Wi-Fi name. Denied or off simply stays “Wi-Fi”.</string>
+    <string name="network_history_carriers">Carriers: %1$s</string>
+    <string name="network_history_wifi_name_denied">Location permission was not granted — the record stays as “Wi-Fi”.</string>
+    <string name="network_history_wifi_name_unavailable">The Wi-Fi name could not be read — Location is off or the phone is not on Wi-Fi.</string>
 
     <!-- SaeidPG 2.4.9-Spg14: experimental open-port WARP endpoints (appended after the standard picks; default stays blank / Auto / Off) -->
     <string name="aether_preset_endpoint_exp_27015">Experimental · 162.159.198.1:27015 (game/Pishgaman)</string>
@@ -1426,10 +1431,16 @@
     <string name="survival_passphrase_note">The passphrase is wrapped with an Android Keystore key and stored only on this device. It is never logged and never sent over the network.</string>
     <string name="survival_custom_mirror_label">Custom mirror URL (optional, Tier 3)</string>
     <string name="survival_custom_mirror_hint">https://…/survival.enc — blank by default</string>
+    <string name="survival_custom_mirror_stored">Saved ✓ — enter a new one to replace it</string>
     <string name="survival_custom_mirror_note">Only used when GitHub and Altare fail. Must be an https URL; the app ships no custom URL.</string>
     <string name="survival_live_refresh">Refresh from source (GitHub → Altare → Custom)</string>
     <string name="survival_live_refreshing">Refreshing…</string>
     <string name="survival_show_qr">Show settings QR</string>
+    <string name="survival_scan_qr">Scan settings QR</string>
+    <string name="survival_clear_custom_mirror">Clear custom mirror</string>
+    <string name="rescue_share_offline_html">Save / Share offline HTML</string>
+    <string name="rescue_share_chooser_title">Share offline Rescue Tools</string>
+    <string name="rescue_share_failed">Could not build the offline HTML file</string>
     <string name="survival_clear_passphrase">Clear passphrase</string>
     <string name="survival_reset_cache">Reset cached bundle</string>
     <string name="survival_security_note">AES-256-GCM · PBKDF2-HMAC-SHA256 200,000 rounds · an older bundleVersion never overwrites a newer one · tampered bytes keep the last valid cached bundle.</string>

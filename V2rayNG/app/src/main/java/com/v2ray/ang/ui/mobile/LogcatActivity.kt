@@ -43,7 +43,6 @@ import com.v2ray.ang.R
 import com.v2ray.ang.ui.mobile.base.BaseComponentActivity
 import com.v2ray.ang.ui.mobile.compose.AppTopBar
 import com.v2ray.ang.ui.mobile.compose.ItemDivider
-import com.v2ray.ang.ui.mobile.compose.NavigationBarsBottomPadding
 import com.v2ray.ang.ui.mobile.compose.verticalScrollbar
 import com.v2ray.ang.util.Utils
 import com.v2ray.ang.vm.LogcatViewModel
@@ -185,8 +184,9 @@ fun LogcatScreen(
                 state = listState,
                 modifier = Modifier
                     .fillMaxSize()
-                    .verticalScrollbar(listState),
-                contentPadding = NavigationBarsBottomPadding()
+                    // SaeidPG 2.4.9-Spg17: the log list viewport itself ends above Android's bottom navigation bar.
+                    .navigationBarsPadding()
+                    .verticalScrollbar(listState)
             ) {
                 items(items = logs, key = { it.key }) { log ->
                     LogcatItem(log = log.text, onLongClick = { Utils.setClipboard(context, log.text) })

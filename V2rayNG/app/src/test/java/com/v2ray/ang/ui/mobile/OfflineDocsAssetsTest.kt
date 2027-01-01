@@ -61,8 +61,12 @@ class OfflineDocsAssetsTest {
     @Test
     fun theGuideIsTheSpg16EditionWithSearchTocAndCollapsibleSections() {
         val guide = guide()
-        assertTrue(guide.contains("2.4.9-Spg16"))
-        assertTrue(guide.contains("4000784"))
+        // SaeidPG 2.4.9-Spg17: the current edition badge/table are Spg17 / 4000785; the Spg16 chapter stays as history.
+        assertTrue(guide.contains("2.4.9-Spg17"))
+        assertTrue(guide.contains("4000785"))
+        assertTrue(guide.contains("2.4.9-Spg16"), "the Spg16 chapter stays in the guide as history")
+        assertTrue(guide.contains("id=\"h-spg17\""), "Spg17 has its own section with a real anchor")
+        assertTrue(guide.contains("href=\"#h-spg17\""), "and a TOC link to it")
         // Linked TOC, instant search box, collapsible sections.
         assertTrue(guide.contains("id=\"toolbar\""))
         assertTrue(guide.contains("id=\"q\""))
@@ -198,5 +202,24 @@ class OfflineDocsAssetsTest {
         listOf("http://", "https://", "java.net", "HttpURLConnection", "OkHttp", "openConnection").forEach { forbidden ->
             assertFalse(activity.contains(forbidden), "the offline guide screen must not use $forbidden")
         }
+    }
+
+    @Test
+    fun bothDocumentsCarryTheBottomSafeAreaPaddingForSpg17() {
+        listOf("quick-tips", "guide").forEach { name ->
+            val doc = if (name == "guide") guide() else quickTips()
+            assertTrue(doc.contains("env(safe-area-inset-bottom)"), "$name must carry the bottom safe-area padding")
+            assertTrue(doc.contains("2.4.9-Spg17"), "$name shows the Spg17 edition")
+            assertFalse(doc.contains("2.4.9-Spg16</title>"), "$name title is not the old edition")
+        }
+        val tips = quickTips()
+        // Spg17 export support: the page reads exportInfo from its baseline and adjusts its buttons for a browser.
+        assertTrue(tips.contains("exportInfo"))
+        assertTrue(tips.contains("exportMode"))
+        assertTrue(tips.contains("خروجی آفلاین SaeidPG"))
+        // Belt-and-suspenders: the native side insets the WebView as well (checked in RescueExportTest).
+        val activity = source("java/com/v2ray/ang/ui/mobile/OfflineGuideActivity.kt")
+        assertTrue(activity.contains("navigationBarsPadding()"))
+        assertTrue(activity.contains("R.string.rescue_share_offline_html"))
     }
 }

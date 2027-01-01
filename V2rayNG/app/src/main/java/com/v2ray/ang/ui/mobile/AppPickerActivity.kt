@@ -7,6 +7,7 @@ import androidx.activity.viewModels
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
@@ -34,7 +35,6 @@ import com.v2ray.ang.ui.mobile.compose.AppDropdownMenuItems
 import com.v2ray.ang.ui.mobile.compose.AppListItem
 import com.v2ray.ang.ui.mobile.compose.AppTopBar
 import com.v2ray.ang.ui.mobile.compose.ItemDivider
-import com.v2ray.ang.ui.mobile.compose.NavigationBarsBottomPadding
 import com.v2ray.ang.ui.mobile.compose.verticalScrollbar
 import com.v2ray.ang.vm.AppPickerViewModel
 
@@ -181,8 +181,9 @@ fun AppPickerScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .verticalScrollbar(listState),
-            contentPadding = NavigationBarsBottomPadding()
+                // SaeidPG 2.4.9-Spg17: the list viewport itself ends above Android's bottom navigation bar.
+                .navigationBarsPadding()
+                .verticalScrollbar(listState)
         ) {
             items(items = apps, key = { it.packageName }) { app ->
                 val checked = selectedPackages.contains(app.packageName)

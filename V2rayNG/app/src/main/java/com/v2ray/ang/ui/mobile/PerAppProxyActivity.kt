@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -47,7 +48,6 @@ import com.v2ray.ang.ui.mobile.compose.AppListItem
 import com.v2ray.ang.ui.mobile.compose.AppTopBar
 import com.v2ray.ang.ui.mobile.compose.ConfirmDialog
 import com.v2ray.ang.ui.mobile.compose.ItemDivider
-import com.v2ray.ang.ui.mobile.compose.NavigationBarsBottomPadding
 import com.v2ray.ang.ui.mobile.compose.ZeroLeakLockdownCard
 import com.v2ray.ang.ui.mobile.compose.verticalScrollbar
 import com.v2ray.ang.vm.PerAppProxyViewModel
@@ -253,8 +253,9 @@ fun PerAppProxyScreen(
                 state = listState,
                 modifier = Modifier
                     .fillMaxSize()
-                    .verticalScrollbar(listState),
-                contentPadding = NavigationBarsBottomPadding()
+                    // SaeidPG 2.4.9-Spg17: the list viewport itself ends above Android's bottom navigation bar.
+                    .navigationBarsPadding()
+                    .verticalScrollbar(listState)
             ) {
                 items(items = apps, key = { it.packageName }) { app ->
                     val checked = blacklist.contains(app.packageName)

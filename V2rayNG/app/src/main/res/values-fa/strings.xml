@@ -1229,6 +1229,11 @@
     <string name="network_kind_mobile">موبایل</string>
     <string name="network_kind_ethernet">اترنت</string>
     <string name="network_kind_other">سایر</string>
+    <string name="network_history_show_wifi_name">نمایش نام وای‌فای</string>
+    <string name="network_history_show_wifi_name_hint">اختیاری — اندروید برای گفتن نام وای‌فای به مجوز مکان و روشن بودن مکان نیاز دارد. رد شدن یا خاموش بودن مکان فقط همان «وای‌فای» را نگه می‌دارد.</string>
+    <string name="network_history_carriers">اپراتورها: %1$s</string>
+    <string name="network_history_wifi_name_denied">مجوز مکان داده نشد — رکورد همان «وای‌فای» می‌ماند.</string>
+    <string name="network_history_wifi_name_unavailable">نام وای‌فای خوانده نشد — مکان گوشی خاموش است یا روی وای‌فای نیستی.</string>
 
     <!-- SaeidPG 2.4.9-Spg14: پریست‌های آزمایشی پورت باز WARP (بعد از پریست‌های استاندارد؛ پیش‌فرض خالی / خودکار می‌ماند) -->
     <string name="aether_preset_endpoint_exp_27015">آزمایشی · 162.159.198.1:27015 (گیم/پیشگامان)</string>
@@ -1317,10 +1322,16 @@
     <string name="survival_passphrase_note">رمز با کلید Android Keystore قفل و فقط روی همین دستگاه نگه داشته می‌شود؛ هرگز لاگ نمی‌شود و از شبکه فرستاده نمی‌شود.</string>
     <string name="survival_custom_mirror_label">آدرس آینهٔ سفارشی (اختیاری، لایهٔ ۳)</string>
     <string name="survival_custom_mirror_hint">https://…/survival.enc — پیش‌فرض خالی</string>
+    <string name="survival_custom_mirror_stored">ذخیره شده ✓ — برای تعویض، نشانی تازه بگذار</string>
     <string name="survival_custom_mirror_note">فقط وقتی GitHub و Altare جواب ندهند استفاده می‌شود. باید https باشد؛ برنامه هیچ آدرس سفارشی‌ای از پیش ندارد.</string>
     <string name="survival_live_refresh">به‌روزرسانی از منبع (GitHub ← Altare ← Custom)</string>
     <string name="survival_live_refreshing">در حال به‌روزرسانی…</string>
     <string name="survival_show_qr">نمایش QR تنظیمات</string>
+    <string name="survival_scan_qr">اسکن QR تنظیمات</string>
+    <string name="survival_clear_custom_mirror">پاک کردن آینهٔ سفارشی</string>
+    <string name="rescue_share_offline_html">ذخیره / اشتراک HTML آفلاین</string>
+    <string name="rescue_share_chooser_title">اشتراک ابزارهای نجات آفلاین</string>
+    <string name="rescue_share_failed">ساخت فایل HTML آفلاین ممکن نشد</string>
     <string name="survival_clear_passphrase">پاک کردن رمز</string>
     <string name="survival_reset_cache">بازنشانی بستهٔ کش</string>
     <string name="survival_security_note">AES-256-GCM · PBKDF2-HMAC-SHA256 با ۲۰۰٬۰۰۰ دور · نسخهٔ قدیمی‌تر هرگز روی نسخهٔ تازه‌تر را بازنویسی نمی‌کند · بایت دستکاری‌شده آخرین بستهٔ سالم را دست‌نخورده می‌گذارد.</string>

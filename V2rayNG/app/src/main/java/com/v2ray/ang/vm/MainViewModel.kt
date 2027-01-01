@@ -41,6 +41,7 @@ import com.v2ray.ang.handler.IranPreset
 import com.v2ray.ang.handler.MmkvManager
 import com.v2ray.ang.handler.NetworkMemory
 import com.v2ray.ang.handler.NetworkMemoryHint
+import com.v2ray.ang.handler.NetworkNameStore
 import com.v2ray.ang.handler.NetworkMemoryStore
 import com.v2ray.ang.handler.SettingsManager
 import com.v2ray.ang.handler.SmartSelect
@@ -486,6 +487,9 @@ class MainViewModel(
             MainAction.DismissCloudflareDialog -> _uiState.update { it.copy(cloudflareTarget = null) }
             // SaeidPG 2.4.9-Spg13: the Network history dialog's clear button (already confirmed there).
             MainAction.ClearNetworkMemoryHistory -> clearNetworkMemoryHistory()
+            // SaeidPG 2.4.9-Spg17: the optional "Show Wi-Fi name" button — saves the SSID the user revealed onto the
+            // Wi-Fi records that had no name yet; nothing connects or disconnects.
+            is MainAction.SaveWifiName -> saveWifiNameToHistory(action.ssid)
             is MainAction.SetCloudflareDialMode -> applyCloudflareDialMode(action.guid, action.enabled, action.mode, action.ipv6, action.ipv4, action.domain)
             is MainAction.SetCloudflareAutoRotate -> {
                 val saved = CleanIpAutoRotateRuntime.setProfileAutoRotate(
@@ -1504,20 +1508,36 @@ class MainViewModel(
     }
 
     /**
+     * SaeidPG 2.4.9-Spg17: a Wi-Fi name the user chose to reveal in the history dialog is saved onto the Wi-Fi
+     * records that had none, then the dialog's list is refreshed. A blank or placeholder name changes nothing.
+     */
+    private fun saveWifiNameToHistory(ssid: String) {
+        NetworkMemoryStore.applyWifiName(ssid)
+        viewModelScope.launch(ioDispatcher) {
+            val history = networkHistoryFor()
+            _uiState.update { it.copy(networkHistory = history) }
+        }
+    }
+
+    /**
      * SaeidPG 2.4.9-Spg12: a clean connect (the service's StateStartSuccess) is written to the memory of the network
      * type the phone is on now, with the config's type/mode; every other network type keeps its own memory.
      * SaeidPG 2.4.9-Spg13: the same connection is added to the history behind the clock button.
+     * SaeidPG 2.4.9-Spg17: the network's name is stored with the record when it can be read without asking anyone:
+     * the mobile carrier needs no permission, the Wi-Fi SSID only comes when Location is already granted and on.
      */
     private fun rememberNetworkMemory() {
         val context = hostApplication as? AngApplication ?: return
         val guid = getSelectServer() ?: return
         val profile = decodeServerConfig(guid) ?: return
+        val kind = NetworkMemoryStore.currentKind(context)
         NetworkMemoryStore.remember(
-            NetworkMemoryStore.currentKind(context),
+            kind,
             guid,
             profile.remarks?.trim().orEmpty(),
             NetworkMemory.modeOf(profile),
             profile.configType.name,
+            networkName = NetworkNameStore.currentName(context, kind),
         )
         viewModelScope.launch(ioDispatcher) {
             val history = networkHistoryFor()

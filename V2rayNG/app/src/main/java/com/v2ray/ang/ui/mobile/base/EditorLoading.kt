@@ -3,6 +3,7 @@ package com.v2ray.ang.ui.mobile.base
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
@@ -19,6 +20,6 @@ fun EditorLoading(title: String, onBackClick: () -> Unit) {
         contentWindowInsets = WindowInsets(0),
         topBar = { AppTopBar(title = title, onBackClick = onBackClick, isLoading = true) }
     ) { innerPadding ->
-        Box(Modifier.fillMaxSize().padding(innerPadding))
+        Box(Modifier.fillMaxSize().padding(innerPadding).navigationBarsPadding())
     }
 }

@@ -289,9 +289,11 @@ fun CleanIpScannerScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
+                // SaeidPG 2.4.9-Spg17: the scroll viewport itself ends above the system navigation bar, so no row
+                // ever slides under the 3-button or gesture bar while scrolling.
+                .navigationBarsPadding()
                 .verticalScroll(scrollState)
                 .verticalScrollbar(scrollState)
-                .navigationBarsPadding()
                 .padding(bottom = 16.dp)
         ) {
             Column(

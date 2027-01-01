@@ -1,5 +1,9 @@
 package com.v2ray.ang.ui.mobile.main.component
 
+import android.Manifest
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -48,6 +52,7 @@ import com.v2ray.ang.R
 import com.v2ray.ang.dto.entities.ProfileItem
 import com.v2ray.ang.extension.toastError
 import com.v2ray.ang.handler.CloudflareDialModePreset
+import com.v2ray.ang.handler.NetworkNameStore
 import com.v2ray.ang.ui.mobile.compose.CloudflareDialModeDialog
 import com.v2ray.ang.ui.mobile.compose.LocalDarkTheme
 import com.v2ray.ang.ui.mobile.compose.NetworkHistoryDialog
@@ -118,6 +123,36 @@ fun MainScreen(
     var showSubscriptionUpdateDialog by remember { mutableStateOf(false) }
     // SaeidPG 2.4.9-Spg13: the Network history dialog behind the clock button beside the memory hint chip.
     var showNetworkHistory by rememberSaveable { mutableStateOf(false) }
+    // SaeidPG 2.4.9-Spg17: the optional "Show Wi-Fi name" button. The app never asks for Location on its own: only
+    // this tap requests the permission (Android needs Location granted and ON to reveal the SSID). Denied or
+    // Location off simply leaves the record as plain "Wi-Fi" — no crash, no nagging.
+    val wifiNameLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        val ssid = if (granted) NetworkNameStore.wifiSsid(context) else null
+        if (!ssid.isNullOrBlank()) {
+            onAction(MainAction.SaveWifiName(ssid))
+        } else {
+            Toast.makeText(
+                context,
+                if (granted) R.string.network_history_wifi_name_unavailable
+                else R.string.network_history_wifi_name_denied,
+                Toast.LENGTH_SHORT
+            ).show()
+        }
+    }
+    val onRequestWifiName: () -> Unit = {
+        if (NetworkNameStore.canReadWifiName(context)) {
+            val ssid = NetworkNameStore.wifiSsid(context)
+            if (!ssid.isNullOrBlank()) {
+                onAction(MainAction.SaveWifiName(ssid))
+            } else {
+                Toast.makeText(context, R.string.network_history_wifi_name_unavailable, Toast.LENGTH_SHORT).show()
+            }
+        } else {
+            wifiNameLauncher.launch(Manifest.permission.ACCESS_FINE_LOCATION)
+        }
+    }
     var showRemoveConfirm by rememberSaveable(stateSaver = ServerDeleteTarget.Saver) {
         mutableStateOf<ServerDeleteTarget?>(null)
     }
@@ -236,6 +271,7 @@ fun MainScreen(
                 onAction(MainAction.SelectServer(guid))
             },
             onClear = { onAction(MainAction.ClearNetworkMemoryHistory) },
+            onRequestWifiName = onRequestWifiName,
             onDismiss = { showNetworkHistory = false },
         )
     }

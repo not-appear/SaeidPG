@@ -3,12 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
-<title>ابزارهای نجات — SaeidPG 2.4.9-Spg16</title>
+<title>ابزارهای نجات — SaeidPG 2.4.9-Spg17</title>
 <style>
 :root{--bg:#000;--surface:#0F151D;--surface2:#131922;--line:#22303F;--ink:#E6EDF3;--mut:#93A4B8;--em:#2DD4A0;--em-d:#0F766E;--warn:#F59E0B;--bad:#F87171;--mint:#0E2B29}
 *,*::before,*::after{box-sizing:border-box}
 html,body{margin:0;padding:0;width:100%;max-width:100%;overflow-x:hidden;background:#000;color:var(--ink);font-family:"Vazirmatn","Segoe UI",Tahoma,sans-serif;line-height:1.85;font-size:15.5px;-webkit-text-size-adjust:100%}
-.page{width:100%;max-width:780px;margin:0 auto;padding:10px 10px 46px}
+.page{width:100%;max-width:780px;margin:0 auto;padding:10px 10px calc(26px + env(safe-area-inset-bottom))}
 .hero{width:100%;max-width:100%;background:linear-gradient(135deg,#0B0F14,#0E2B29);border:1px solid var(--line);border-radius:18px;padding:14px 13px;margin:0 0 10px}
 .kicker{color:var(--em);font-size:12px;letter-spacing:.2px;margin-bottom:4px}
 h1{margin:0 0 6px;font-size:20px;line-height:1.5;overflow-wrap:anywhere}
@@ -59,7 +59,7 @@ details.hist[open]>summary{border-bottom:1px dashed var(--line);color:var(--em)}
 .hwhen{font-size:11.4px;color:var(--warn);margin-top:2px;overflow-wrap:anywhere}
 @media (max-width:380px){
   body{font-size:15px}
-  .page{padding:8px 8px 40px}
+  .page{padding:8px 8px calc(22px + env(safe-area-inset-bottom))}
   .hero{padding:12px 10px}
   h1{font-size:18.5px}
   .item{padding:8px 9px}
@@ -71,7 +71,7 @@ details.hist[open]>summary{border-bottom:1px dashed var(--line);color:var(--em)}
 <main class="page">
 
 <div class="hero">
-  <div class="kicker">SaeidPG 2.4.9-Spg16 · Rescue Tools</div>
+  <div class="kicker">SaeidPG 2.4.9-Spg17 · Rescue Tools</div>
   <h1>ابزارهای نجات — داده‌های زنده و آمادهٔ کپی</h1>
   <p class="sub">هر آی‌پی، دامنه، ریزالور، پراکسی و لینک را با یک لمس کپی کن. موارد بومی SaeidPG (آی‌پی تمیز، SNI، پریست WARP) دکمهٔ «اعمال» هم دارند — فقط انتخاب/پر کردن فیلد، هیچ‌وقت اتصال خودکار. برای توضیح کامل هر بخش، «آموزش کامل ←» را بزن.</p>
   <div id="fresh" class="fresh warn">منبع: آفلاین داخلی · آخرین بروزرسانی: 2027-01-01 · نسخهٔ 1</div>
@@ -84,7 +84,7 @@ details.hist[open]>summary{border-bottom:1px dashed var(--line);color:var(--em)}
 
 <div id="sections"></div>
 
-<div class="foot">SaeidPG 2.4.9-Spg16 · ابزارهای نجات (Rescue Tools) · بستهٔ رمزدار AES-256-GCM · بدون لینک خصوصی یا دادهٔ کاربری</div>
+<div class="foot">SaeidPG 2.4.9-Spg17 · ابزارهای نجات (Rescue Tools) · بستهٔ رمزدار AES-256-GCM · بدون لینک خصوصی یا دادهٔ کاربری</div>
 </main>
 <div id="toast" role="status" aria-live="polite"></div>
 
@@ -486,6 +486,8 @@ details.hist[open]>summary{border-bottom:1px dashed var(--line);color:var(--em)}
   var PERSIAN = ['۱', '۲', '۳', '۴', '۵', '۶', '۷', '۸', '۹', '۱۰', '۱۱', '۱۲', '۱۳', '۱۴', '۱۵'];
   var APPLY_KINDS = { clean_ip: 1, sni: 1, warp_masque_h3_1: 1, warp_masque_h3_2: 1, warp_wireguard: 1 };
   var GUIDE_GUIDE = 'guide-saeidpg-android.html#sec-1';
+  /* SaeidPG 2.4.9-Spg17: a page exported by «Save / Share offline HTML» carries exportInfo in its baseline. */
+  var exportMode = false;
 
   function byId(id) { return document.getElementById(id); }
   function el(tag, cls, text) {
@@ -576,6 +578,10 @@ details.hist[open]>summary{border-bottom:1px dashed var(--line);color:var(--em)}
   }
 
   function openSettings() {
+    if (exportMode) {
+      toast('این فایل آفلاین فقط ابزارهای نجات است — تنظیمات بسته در خود برنامهٔ SaeidPG است');
+      return;
+    }
     try {
       if (window.SpgBridge && typeof window.SpgBridge.openSettings === 'function') {
         window.SpgBridge.openSettings();
@@ -587,6 +593,10 @@ details.hist[open]>summary{border-bottom:1px dashed var(--line);color:var(--em)}
 
   function openGuide(anchor) {
     var a = String(anchor || 'sec-1');
+    if (exportMode) {
+      toast('راهنمای کامل در خود برنامهٔ SaeidPG است؛ این فایل فقط ابزارهای نجات را دارد');
+      return;
+    }
     try {
       if (window.SpgBridge && typeof window.SpgBridge.openGuide === 'function') {
         window.SpgBridge.openGuide(a);
@@ -705,18 +715,47 @@ details.hist[open]>summary{border-bottom:1px dashed var(--line);color:var(--em)}
     if (msg) msg.textContent = st.message || '';
   }
 
-  /* Called by the Android WebView (OfflineGuideActivity) — purely local data, never fetched by the page. */
-  window.SpgApplyBundle = function (bundleJson) {
+  /* Called by the Android WebView (OfflineGuideActivity) — purely local data, never fetched by the page.
+     Spg17: returns true only when the data really rendered, so the app can surface a failure instead of
+     silently keeping the old page; SpgChunk/SpgApplyChunks carry a large bundle in pieces. */
+  function applyBundleJson(bundleJson) {
     try {
       var b = typeof bundleJson === 'string' ? JSON.parse(bundleJson) : bundleJson;
-      if (b && b.rescueData) renderSections(b.rescueData);
-    } catch (e) { /* keep the bundled baseline */ }
+      if (!b || !b.rescueData) {
+        window.SpgSetError('دادهٔ بستهٔ رمزدار خالی بود — نسخهٔ قبلی نمایش داده می‌شود');
+        return false;
+      }
+      renderSections(b.rescueData);
+      return true;
+    } catch (e) {
+      window.SpgSetError('دادهٔ بستهٔ رمزدار خوانده نشد — نسخهٔ قبلی نمایش داده می‌شود');
+      return false;
+    }
+  }
+  var spgChunks = [];
+  window.SpgResetChunks = function () { spgChunks = []; return true; };
+  window.SpgChunk = function (part) { spgChunks.push(String(part)); return spgChunks.length; };
+  window.SpgApplyChunks = function () {
+    var json = spgChunks.join('');
+    spgChunks = [];
+    return applyBundleJson(json);
   };
+  window.SpgApplyBundle = function (bundleJson) { return applyBundleJson(bundleJson); };
   window.SpgSetStatus = function (statusJson) {
     try {
       var s = typeof statusJson === 'string' ? JSON.parse(statusJson) : statusJson;
       renderStatus(s);
-    } catch (e) { /* keep the default badge */ }
+      return true;
+    } catch (e) {
+      return false;
+    }
+  };
+  window.SpgSetError = function (msg) {
+    var m = byId('msg');
+    if (m) { m.textContent = String(msg || ''); m.style.color = '#F87171'; }
+    var badge = byId('fresh');
+    if (badge) { badge.className = 'fresh warn'; }
+    return true;
   };
   window.SpgCopy = copyText;
 
@@ -725,14 +764,22 @@ details.hist[open]>summary{border-bottom:1px dashed var(--line);color:var(--em)}
     try {
       var base = JSON.parse(raw);
       if (base && base.rescueData) {
+        var info = base.exportInfo || null;
+        exportMode = !!info;
         renderSections(base.rescueData);
         renderStatus({
-          source: 'offline',
-          sourceLabel: 'آفلاین داخلی',
+          source: info ? 'export' : 'offline',
+          sourceLabel: info ? (info.label || 'خروجی آفلاین SaeidPG') : 'آفلاین داخلی',
           updatedAt: base.updatedAt || '2027-01-01',
           bundleVersion: base.bundleVersion || 1,
-          warn: true
+          warn: !info
         });
+        if (exportMode) {
+          var sb = byId('btnSettings');
+          if (sb) sb.style.display = 'none';
+          var kicker = document.querySelector('.hero .kicker');
+          if (kicker) kicker.textContent = 'SaeidPG · Rescue Tools · نسخهٔ آفلاین';
+        }
       }
     } catch (e) { /* nothing else to do */ }
     var g = byId('btnGuide');

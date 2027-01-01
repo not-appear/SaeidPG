@@ -303,9 +303,14 @@ class NetworkMemoryTest {
         assertFalse(dialog.contains("ToggleService"))
         assertFalse(dialog.contains("RestartService"))
         assertFalse(dialog.contains("startService"))
-        // No SSID / location reading was added anywhere in the history code.
-        assertFalse(dialog.contains("SSID"))
+        // SaeidPG 2.4.9-Spg17: the optional «Show Wi-Fi name» reveal is only a callback — the dialog itself never
+        // reads Location or the SSID (all of that lives in NetworkNameStore, guarded by permission + Location ON).
         assertFalse(dialog.contains("ACCESS_FINE_LOCATION"))
+        assertFalse(dialog.contains("WifiManager"))
+        assertFalse(dialog.contains("ContextCompat"))
+        assertTrue(dialog.contains("onRequestWifiName"))
+        assertTrue(dialog.contains("network_history_show_wifi_name"))
+        assertTrue(dialog.contains("NetworkName.label("))
         // The main screen opens the dialog from the clock button and clears it through an action.
         val screen = source("java/com/v2ray/ang/ui/mobile/main/component/MainScreen.kt")
         assertTrue(screen.contains("NetworkHistoryDialog("))
@@ -422,5 +427,126 @@ class NetworkMemoryTest {
         assertFalse(dialog.contains("horizontalScroll("), "no scrolling row that cuts the last chip at the edge")
         assertTrue(dialog.contains("HISTORY_FILTERS"))
         assertTrue(dialog.contains("NetworkKind.ETHERNET"))
+    }
+
+    // ---------- Spg17: mobile carrier name + optional Wi-Fi SSID ----------
+
+    @Test
+    fun theCarrierNameComesFromOperatorThenSimWithoutAnyPermission() {
+        assertEquals("Irancell", NetworkName.carrier("Irancell", "MCI"))
+        assertEquals("MCI", NetworkName.carrier("  ", "MCI"), "simOperatorName is the fallback")
+        assertEquals("Rightel", NetworkName.carrier(" \"Rightel\" ", null), "quotes and spaces are cleaned")
+        assertEquals("", NetworkName.carrier(null, null))
+        assertEquals("", NetworkName.carrier("", "   "))
+        assertEquals("", NetworkName.carrier("unknown", "unknown"), "placeholders never become a name")
+        // A very long name is capped so a badge never explodes.
+        assertEquals(NetworkName.MAX_CHARS, NetworkName.carrier("x".repeat(200), null).length)
+        // The store reads networkOperatorName then simOperatorName, and the carrier read touches no location API.
+        val store = source("java/com/v2ray/ang/handler/NetworkName.kt")
+        assertTrue(store.contains("networkOperatorName"))
+        assertTrue(store.contains("simOperatorName"))
+        val carrierFn = store.substringAfter("fun carrierName(").substringBefore("fun wifiSsid(")
+        assertFalse(carrierFn.contains("ACCESS_FINE_LOCATION"))
+        assertFalse(carrierFn.contains("WifiManager"))
+    }
+
+    @Test
+    fun anSsidIsStrippedUnknownIsIgnoredAndTheReadNeedsLocation() {
+        assertEquals("HomeNet", NetworkName.clean("\"HomeNet\""), "Android quotes the SSID")
+        assertEquals("HomeNet", NetworkName.clean("  HomeNet  "))
+        assertEquals("", NetworkName.clean("<unknown ssid>"), "no permission / Location off comes back as <unknown ssid>")
+        assertEquals("", NetworkName.clean("unknown"))
+        assertEquals("", NetworkName.clean(null))
+        assertEquals("", NetworkName.clean("\"\""))
+        assertEquals("Café نعناع", NetworkName.clean("\"Café نعناع\""))
+        val net = source("java/com/v2ray/ang/handler/NetworkName.kt")
+        val wifiFn = net.substringAfter("fun wifiSsid(").substringBefore("fun currentName(")
+        assertTrue(wifiFn.contains("canReadWifiName(context)"), "the SSID is only read when Location is permitted AND on")
+        assertTrue(net.contains("ACCESS_FINE_LOCATION"))
+        assertTrue(net.contains("isLocationEnabled"))
+        assertTrue(net.contains("hasLocationPermission(context) && isLocationEnabled(context)"))
+        // currentName: carrier for Mobile, SSID for Wi-Fi only, nothing for Ethernet/Other.
+        val current = net.substringAfter("fun currentName(")
+        assertTrue(current.contains("NetworkKind.MOBILE -> carrierName(context)"))
+        assertTrue(current.contains("NetworkKind.WIFI -> wifiSsid(context).orEmpty()"))
+        assertTrue(current.contains("else -> \"\""))
+    }
+
+    @Test
+    fun aHistoryRecordWithANetworkNameRoundTripsAndLegacyRecordsStillLoad() {
+        val mobile = NetworkMemoryHistoryEntry("g-mob", "Decoy222 DE", "VLESS", NetworkKind.MOBILE, 500L, "Irancell")
+        val parsed = NetworkMemory.parseHistoryEntry(NetworkMemory.encodeHistoryEntry(mobile))
+        assertEquals(mobile, parsed)
+        assertEquals("Irancell", parsed!!.networkName)
+        // A record written before Spg17 has no networkName: it still parses, with an empty name.
+        val legacyRaw = """{"guid":"g-old","remarks":"Old wifi","configType":"AETHER","networkKind":"wifi","timestampMs":123}"""
+        val legacy = NetworkMemory.parseHistoryEntry(legacyRaw)!!
+        assertEquals("", legacy.networkName)
+        assertEquals("Old wifi", legacy.remarks)
+        // Blank names are omitted from the stored JSON, keeping records compact.
+        val unnamed = NetworkMemoryHistoryEntry("g-w", "Wifi", "VLESS", NetworkKind.WIFI, 9L, "")
+        assertFalse(NetworkMemory.encodeHistoryEntry(unnamed).contains("networkName"))
+        // A whole legacy history array (no networkName anywhere) is read without loss.
+        val legacyList = NetworkMemory.parseHistory("[$legacyRaw]")
+        assertEquals(1, legacyList.size)
+        assertEquals("g-old", legacyList.first().guid)
+        assertEquals("", legacyList.first().networkName)
+        // Placeholders never reach storage.
+        val dirty = NetworkMemory.encodeHistoryEntry(unnamed.copy(networkName = "<unknown ssid>"))
+        assertFalse(dirty.contains("networkName"))
+        // The name survives the encodeHistory/parseHistory round trip.
+        val withNames = listOf(mobile, unnamed.copy(networkName = "HomeNet"))
+        assertEquals(withNames, NetworkMemory.parseHistory(NetworkMemory.encodeHistory(withNames)))
+    }
+
+    @Test
+    fun theNetworkLabelShowsTypeAndNameAndWifiNameOnlyFillsBlankWifiRecords() {
+        assertEquals("Wi-Fi · HomeNet", NetworkName.label("Wi-Fi", "HomeNet"))
+        assertEquals("Mobile · Irancell", NetworkName.label("Mobile", "\"Irancell\""))
+        assertEquals("Ethernet", NetworkName.label("Ethernet", ""))
+        assertEquals("Other", NetworkName.label("Other", null))
+        assertEquals("Wi-Fi", NetworkName.label("Wi-Fi", "<unknown ssid>"), "a placeholder never becomes a name")
+        assertEquals("Wi-Fi · VeryLongNetw…", NetworkName.label("Wi-Fi", "VeryLongNetworkNameHere", maxNameChars = 13))
+
+        val wifiBlank = NetworkMemoryHistoryEntry("g1", "A", "VLESS", NetworkKind.WIFI, 3L, "")
+        val wifiNamed = NetworkMemoryHistoryEntry("g2", "B", "VLESS", NetworkKind.WIFI, 2L, "Cafe")
+        val mobile = NetworkMemoryHistoryEntry("g3", "C", "AETHER", NetworkKind.MOBILE, 1L, "MCI")
+        val filled = NetworkName.withWifiName(listOf(wifiBlank, wifiNamed, mobile), "\"HomeNet\"")
+        assertEquals("HomeNet", filled[0].networkName, "a blank Wi-Fi record gets the revealed SSID")
+        assertEquals("Cafe", filled[1].networkName, "an existing Wi-Fi name is never overwritten")
+        assertEquals("MCI", filled[2].networkName, "Mobile carriers are untouched by the Wi-Fi reveal")
+        assertEquals(
+            listOf(wifiBlank, wifiNamed, mobile),
+            NetworkName.withWifiName(listOf(wifiBlank, wifiNamed, mobile), "<unknown ssid>")
+        )
+        assertEquals(
+            listOf(wifiBlank, wifiNamed, mobile),
+            NetworkName.withWifiName(listOf(wifiBlank, wifiNamed, mobile), null)
+        )
+    }
+
+    @Test
+    fun theStoreRemembersTheCarrierOrSsidNameAndFillsWifiNamesOnly() {
+        val src = source("java/com/v2ray/ang/handler/NetworkMemory.kt")
+        val store = src.substringAfter("object NetworkMemoryStore")
+        assertTrue(store.contains("networkName: String = \"\""), "remember carries the optional network name")
+        assertTrue(store.contains("NetworkName.clean(networkName)"))
+        assertTrue(store.contains("kind == NetworkKind.MOBILE || kind == NetworkKind.WIFI"), "only Mobile and Wi-Fi keep a name")
+        assertTrue(store.contains("fun applyWifiName(ssid: String): Boolean"))
+        assertTrue(store.contains("NetworkName.withWifiName(current, clean)"))
+        // MainViewModel names the network on a successful connect and saves a revealed Wi-Fi name.
+        val vm = source("java/com/v2ray/ang/vm/MainViewModel.kt")
+        assertTrue(vm.contains("NetworkNameStore.currentName(context, kind)"))
+        assertTrue(vm.contains("NetworkMemoryStore.applyWifiName(ssid)"))
+        assertTrue(vm.contains("MainAction.SaveWifiName"))
+        // The screen only asks for Location from the optional button; nothing requests it on launch.
+        val screen = source("java/com/v2ray/ang/ui/mobile/main/component/MainScreen.kt")
+        assertTrue(screen.contains("RequestPermission()"))
+        assertTrue(screen.contains("Manifest.permission.ACCESS_FINE_LOCATION"))
+        assertTrue(screen.contains("onRequestWifiName = onRequestWifiName"))
+        assertTrue(screen.contains("NetworkNameStore.wifiSsid(context)"))
+        // Manifest already declares ACCESS_FINE_LOCATION: Spg17 adds no new permission.
+        val manifest = source("AndroidManifest.xml")
+        assertEquals(1, Regex("android.permission.ACCESS_FINE_LOCATION").findAll(manifest).count())
     }
 }

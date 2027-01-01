@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -76,7 +77,6 @@ import com.v2ray.ang.ui.mobile.compose.DeleteConfirmDialog
 import com.v2ray.ang.ui.mobile.compose.InputDialog
 import com.v2ray.ang.ui.mobile.compose.InputField
 import com.v2ray.ang.ui.mobile.compose.ItemDivider
-import com.v2ray.ang.ui.mobile.compose.NavigationBarsBottomPadding
 import com.v2ray.ang.ui.mobile.compose.QRCodeDialog
 import com.v2ray.ang.ui.mobile.compose.ReorderableListItem
 import com.v2ray.ang.ui.mobile.compose.SelectListDialog
@@ -332,8 +332,9 @@ fun SubSettingScreen(
                 state = lazyListState,
                 modifier = Modifier
                     .fillMaxSize()
-                    .verticalScrollbar(lazyListState),
-                contentPadding = NavigationBarsBottomPadding()
+                    // SaeidPG 2.4.9-Spg17: the list viewport itself ends above Android's bottom navigation bar.
+                    .navigationBarsPadding()
+                    .verticalScrollbar(lazyListState)
             ) {
                 sections.forEach { section ->
                     val sectionKey = section.category ?: ""

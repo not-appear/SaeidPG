@@ -442,8 +442,9 @@ class SurvivalBundleTest {
         assertTrue(activity.contains("WebSettings.LayoutAlgorithm.TEXT_AUTOSIZING"))
         assertTrue(activity.contains("isHorizontalScrollBarEnabled = false"))
         assertTrue(activity.contains("addJavascriptInterface(OfflineBridge"))
-        assertTrue(activity.contains("window.SpgApplyBundle"))
         assertTrue(activity.contains("window.SpgSetStatus"))
+        assertTrue(activity.contains("window.SpgApplyChunks"), "Spg17 hands the bundle over in chunks")
+        assertTrue(activity.contains("window.SpgChunk"))
         assertTrue(activity.contains("blockNetworkLoads = true"))
         assertTrue(activity.contains("shouldInterceptRequest"))
         // the bridge only copies / applies a selection / opens screens — no network or file API
@@ -521,8 +522,9 @@ class SurvivalBundleTest {
     @Test
     fun guideKeepsTheMovedRescueWalkthroughsWithCleanAnchors() {
         val guide = source("assets/docs/guide-saeidpg-android.html")
-        assertTrue(guide.contains("2.4.9-Spg16"))
-        assertTrue(guide.contains("4000784"))
+        assertTrue(guide.contains("2.4.9-Spg16"), "the Spg16 chapter stays as history")
+        assertTrue(guide.contains("2.4.9-Spg17"))
+        assertTrue(guide.contains("4000785"))
         listOf(
             "h-cdn-ips", "h-sni", "h-dns-resolvers", "h-psiphon-proxies", "h-radar-table",
             "h-whitedns", "h-thefeed", "h-dns-tunnels", "h-slipnet", "h-psiphon-app",
@@ -597,5 +599,149 @@ class SurvivalBundleTest {
         assertTrue(activity.contains("onboardingQrPayload"))
         // the QR button is disabled until a passphrase is stored (never shown before unlocking)
         assertTrue(activity.contains("enabled = hasPassphrase"))
+    }
+
+    // ------------------------------------------------------------------ Spg17: masking, QR scan, offline export
+
+    @Test
+    fun theScannedOnboardingQrIsParsedBackWithItsPassphraseAndOptionalCustomUrl() {
+        val plain = SurvivalOnboarding.qrPayload(
+            "family-pass", null, SurvivalBundleRunner.TIER1_URL, SurvivalBundleRunner.TIER2_URL
+        )!!
+        val parsed = SurvivalOnboarding.parseQrPayload(plain)!!
+        assertEquals("family-pass", parsed.passphrase)
+        assertNull(parsed.customUrl)
+
+        val withMirror = SurvivalOnboarding.qrPayload(
+            "family-pass", "https://mirror.example.ir/x", "https://t1/x", "https://t2/x"
+        )!!
+        val parsedMirror = SurvivalOnboarding.parseQrPayload(withMirror)!!
+        assertEquals("family-pass", parsedMirror.passphrase)
+        assertEquals("https://mirror.example.ir/x", parsedMirror.customUrl)
+
+        // customUrl is accepted as an alias of tier3 and must still be https.
+        val alias = SurvivalOnboarding.parseQrPayload(
+            """{"type":"survival-onboarding","passphrase":"p","customUrl":"https://m.example.ir/a.enc"}"""
+        )!!
+        assertEquals("https://m.example.ir/a.enc", alias.customUrl)
+        assertNull(
+            SurvivalOnboarding.parseQrPayload(
+                """{"type":"survival-onboarding","passphrase":"p","customUrl":"http://insecure/x"}"""
+            )!!.customUrl,
+            "a non-https mirror never comes out of a scanned QR"
+        )
+
+        // Anything that is not our onboarding QR is refused.
+        assertNull(SurvivalOnboarding.parseQrPayload(null))
+        assertNull(SurvivalOnboarding.parseQrPayload(""))
+        assertNull(SurvivalOnboarding.parseQrPayload("vless://uuid@host:443?type=tcp#name"))
+        assertNull(SurvivalOnboarding.parseQrPayload("""{"app":"SaeidPG","type":"something-else","passphrase":"p"}"""))
+        assertNull(SurvivalOnboarding.parseQrPayload("""{"app":"SaeidPG","type":"survival-onboarding"}"""))
+        assertNull(SurvivalOnboarding.parseQrPayload("""{"app":"SaeidPG","type":"survival-onboarding","passphrase":"   "}"""))
+        assertNull(SurvivalOnboarding.parseQrPayload("{not json"))
+        assertNull(SurvivalOnboarding.parseQrPayload("""{"type":"survival-onboarding","passphrase":123}"""))
+        assertNull(SurvivalOnboarding.parseQrPayload("""{"type":"survival-onboarding","passphrase":"p","pad":"${"x".repeat(5000)}"}"""),
+            "an oversized payload is refused")
+        assertTrue(SurvivalOnboarding.parseQrPayload("""{"type":"survival-onboarding","passphrase":"p"}""" + " ".repeat(5000)) != null,
+            "trailing whitespace around a scanned QR is harmless")
+        // A passphrase with surrounding spaces is trimmed like the typed field.
+        assertEquals(
+            "family-pass",
+            SurvivalOnboarding.parseQrPayload("""{"type":"survival-onboarding","passphrase":"  family-pass  "}""")!!.passphrase
+        )
+    }
+
+    @Test
+    fun aLargeBundleVersion2PayloadFitsTheCodecAndTravelsToThePageInBoundedChunks() {
+        // 12 sections, 110 items, a 3,490-char resolver pack and a 3,675-char config list — the shape of bundleVersion 2.
+        val sections = (1..12).joinToString(",") { s ->
+            val count = if (s == 1) 22 else 8
+            val items = (1..count).joinToString(",") { i ->
+                val value = when {
+                    s == 1 && i == 1 -> "1.1.1.1 ".repeat(437).take(3490)
+                    s == 1 && i == 2 -> "84.200.1.1 ".repeat(400).take(3675)
+                    else -> "10.0.${s % 250}.$i"
+                }
+                """{"label":"item $s-$i","value":"$value","note":"${"n".repeat(260)}"}"""
+            }
+            """{"id":"sec-$s","title":"بخش $s","items":[$items]}"""
+        }
+        val json = """{"schema":1,"bundleVersion":2,"updatedAt":"2027-01-01 19:20 Asia/Tehran","title":"v2","guideVersion":"2.4.9-Spg17","rescueData":{"sections":[$sections]}}"""
+        val bundle = SurvivalBundleCodec.parse(json)!!
+        assertEquals(2, bundle.bundleVersion)
+        assertEquals(12, bundle.rescueData.sections.size)
+        assertEquals(110, bundle.rescueData.sections.sumOf { it.items.size })
+        assertEquals(3490, bundle.rescueData.sections.first().items.first().value.length)
+        assertEquals(3675, bundle.rescueData.sections.first().items[1].value.length)
+        val rescue = SurvivalBundleCodec.toRescueJson(bundle)
+        assertTrue(rescue.length > 40_000, "a v2-sized rescue payload is tens of kilobytes, got ${rescue.length}")
+        assertFalse(rescue.contains("guideHtml"))
+        // It travels to the WebView in bounded chunks that join back to exactly the same JSON.
+        val chunks = SurvivalBundleCodec.chunkForWebView(rescue, maxChars = 12_000)
+        assertTrue(chunks.size >= 3, "the payload is split into bounded pieces, got ${chunks.size}")
+        assertTrue(chunks.all { it.length <= 12_000 })
+        assertEquals(rescue, chunks.joinToString(""))
+        // The default piece size is 48,000 and never exceeds it.
+        assertTrue(SurvivalBundleCodec.chunkForWebView(rescue).all { it.length <= 48_000 })
+        // A small payload is one chunk; an empty one none.
+        assertEquals(listOf(rescue), SurvivalBundleCodec.chunkForWebView(rescue, maxChars = rescue.length + 5))
+        assertTrue(SurvivalBundleCodec.chunkForWebView("").isEmpty())
+        // A cut never lands inside a surrogate pair (an emoji in a note stays whole).
+        val emoji = "a😀b😀c"
+        assertEquals(emoji, SurvivalBundleCodec.chunkForWebView(emoji, maxChars = 2).joinToString(""))
+        SurvivalBundleCodec.chunkForWebView(emoji, maxChars = 3).forEach { piece ->
+            assertFalse(piece.length > 1 && Character.isHighSurrogate(piece.last()), "a chunk never ends on the high half of a pair")
+        }
+        assertEquals(emoji, SurvivalBundleCodec.chunkForWebView(emoji, maxChars = 3).joinToString(""))
+        // The page side: chunk API + error surface exist and the old single-call hook still works.
+        val tips = source("assets/docs/quick-tips.html")
+        listOf(
+            "window.SpgChunk", "window.SpgResetChunks", "window.SpgApplyChunks", "window.SpgSetError",
+            "window.SpgApplyBundle", "window.SpgSetStatus"
+        ).forEach { assertTrue(tips.contains(it), "quick tips must expose $it") }
+        // Spg17: the app re-applies the data on every resume (not only once in onPageFinished) and reports a failed apply.
+        val activity = source("java/com/v2ray/ang/ui/mobile/OfflineGuideActivity.kt")
+        assertTrue(activity.contains("LifecycleEventObserver"))
+        assertTrue(activity.contains("Lifecycle.Event.ON_RESUME"))
+        assertTrue(activity.contains("applyLiveData"))
+        assertTrue(activity.contains("applyRescueBundle"))
+        assertTrue(activity.contains("SurvivalBundleCodec.chunkForWebView(rescueJson)"))
+        assertTrue(activity.contains("SpgApplyChunks"))
+        assertTrue(activity.contains("SpgSetError"))
+        assertTrue(activity.contains("LogUtil.w("))
+    }
+
+    @Test
+    fun theSurvivalScreenMasksTheCustomMirrorBesideThePassphraseAndScansTheQr() {
+        val screen = source("java/com/v2ray/ang/ui/mobile/SurvivalBundleActivity.kt")
+        // Spg17: the saved custom mirror URL is masked exactly like the passphrase — never shown in plain text.
+        assertTrue(screen.contains("survival_passphrase_stored"))
+        assertTrue(screen.contains("survival_custom_mirror_stored"), "a saved custom mirror gets the same «Saved ✓» hint")
+        val mirrorField = screen.substringAfter("text = stringResource(R.string.survival_custom_mirror_label)")
+            .substringBefore("text = stringResource(R.string.survival_custom_mirror_note)")
+        assertTrue(mirrorField.contains("OutlinedTextField("))
+        assertTrue(mirrorField.contains("placeholder = {"), "the URL only appears as a placeholder hint, never as a value")
+        assertTrue(mirrorField.contains("if (hasCustomUrl) stringResource(R.string.survival_custom_mirror_stored)"))
+        assertFalse(mirrorField.contains("value = hasCustomUrl"))
+        assertTrue(screen.contains("survival_clear_custom_mirror"), "there is a clean way to clear the saved mirror")
+        // The saved URL is not overwritten by an empty (masked) field on refresh.
+        assertTrue(screen.contains("if (customUrl.isNotBlank())"))
+        // Spg17: «Scan settings QR» sits beside «Show settings QR» and stores the parsed payload.
+        assertTrue(screen.contains("R.string.survival_show_qr"))
+        assertTrue(screen.contains("R.string.survival_scan_qr"))
+        assertTrue(screen.contains("onScanQrClick"))
+        assertTrue(screen.contains("launchQRCodeScanner"))
+        assertTrue(screen.contains("SurvivalOnboarding.parseQrPayload(raw)"))
+        assertTrue(screen.contains("SurvivalBundleStore.storePassphrase(payload.passphrase)"))
+        assertTrue(screen.contains("SurvivalBundleStore.saveCustomMirrorUrl(it)"))
+        assertTrue(screen.contains("HelperBaseComponentActivity()"), "reuses the app's QR scanner helper, no new dependency")
+        // Spg17: the screen itself ends above Android's bottom navigation bar.
+        assertTrue(screen.contains("navigationBarsPadding()"))
+        // Spg17: both fields persist in MMKV (same signing key, so they survive an update).
+        val store = source("java/com/v2ray/ang/handler/SurvivalBundleStore.kt")
+        assertTrue(store.contains("PREF_CUSTOM_MIRROR_URL = \"pref_survival_custom_mirror_url\""))
+        assertTrue(store.contains("PREF_PASSPHRASE_WRAPPED = \"pref_survival_passphrase_wrapped\""))
+        assertTrue(store.contains("MmkvManager.encodeSettings(PREF_CUSTOM_MIRROR_URL, normalized)"))
+        assertTrue(store.contains("MmkvManager.encodeSettings(PREF_PASSPHRASE_WRAPPED, packed)"))
     }
 }

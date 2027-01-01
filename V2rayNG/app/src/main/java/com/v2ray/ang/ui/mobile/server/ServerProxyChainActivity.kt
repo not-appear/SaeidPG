@@ -49,7 +49,6 @@ import com.v2ray.ang.ui.mobile.base.EditorOutcomeEffect
 import com.v2ray.ang.ui.mobile.compose.AppTopBar
 import com.v2ray.ang.ui.mobile.compose.DeleteConfirmDialog
 import com.v2ray.ang.ui.mobile.compose.FormTextField
-import com.v2ray.ang.ui.mobile.compose.NavigationBarsBottomPadding
 import com.v2ray.ang.ui.mobile.compose.ServerSelectListDialog
 import com.v2ray.ang.ui.mobile.compose.reorderableDragHandle
 import com.v2ray.ang.ui.mobile.compose.verticalScrollbar
@@ -202,9 +201,10 @@ fun ProxyChainScreen(
                 .fillMaxSize()
                 .padding(innerPadding)
                 .consumeWindowInsets(innerPadding)
+                // SaeidPG 2.4.9-Spg17: the list viewport itself ends above Android's bottom navigation bar.
+                .navigationBarsPadding()
                 .imePadding()
-                .verticalScrollbar(lazyListState),
-            contentPadding = NavigationBarsBottomPadding()
+                .verticalScrollbar(lazyListState)
         ) {
             item(key = "remarks_field") {
                 FormTextField(

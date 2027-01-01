@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -34,7 +35,6 @@ import com.v2ray.ang.R
 import com.v2ray.ang.ui.TranslatorsActivity
 import com.v2ray.ang.ui.mobile.base.BaseComponentActivity
 import com.v2ray.ang.ui.mobile.compose.AppTopBar
-import com.v2ray.ang.ui.mobile.compose.NavigationBarsSpacer
 import com.v2ray.ang.ui.mobile.compose.SettingsMenuItem
 import com.v2ray.ang.ui.mobile.compose.VersionInfoBlock
 import com.v2ray.ang.vm.AboutViewModel
@@ -81,6 +81,8 @@ fun AboutScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
+                // SaeidPG 2.4.9-Spg17: the scroll area itself ends above Android's bottom navigation bar.
+                .navigationBarsPadding()
                 .verticalScroll(rememberScrollState())
         ) {
             // SaeidPG 2.4.9-Spg15: the two offline reading rooms of About — the full guide and the short emergency
@@ -160,7 +162,6 @@ fun AboutScreen(
                 versionText = viewModel.versionText,
                 appIdText = viewModel.appIdText
             )
-            NavigationBarsSpacer()
         }
     }
 

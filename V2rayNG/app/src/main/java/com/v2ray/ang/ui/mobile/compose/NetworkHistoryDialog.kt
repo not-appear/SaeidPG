@@ -43,6 +43,7 @@ import com.v2ray.ang.R
 import com.v2ray.ang.handler.NetworkKind
 import com.v2ray.ang.handler.NetworkMemory
 import com.v2ray.ang.handler.NetworkMemoryAge
+import com.v2ray.ang.handler.NetworkName
 import com.v2ray.ang.ui.mobile.main.NetworkHistoryItem
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -71,6 +72,7 @@ fun NetworkHistoryDialog(
     onSelect: (String) -> Unit,
     onClear: () -> Unit,
     onDismiss: () -> Unit,
+    onRequestWifiName: () -> Unit = {},
 ) {
     val colors = MaterialTheme.colorScheme
     var filterKey by rememberSaveable { mutableStateOf<String?>(null) }
@@ -79,6 +81,17 @@ fun NetworkHistoryDialog(
     val nowMillis = remember(items) { System.currentTimeMillis() }
     val shown = remember(items, filter) {
         if (filter == null) items else items.filter { it.entry.networkKind == filter }
+    }
+    // SaeidPG 2.4.9-Spg17: the optional "Show Wi-Fi name" button appears while a Wi-Fi record has no name yet; the
+    // dialog itself never reads Location or the SSID — the screen asks (opt-in) and reports the revealed name back.
+    val wifiWithoutName = items.any {
+        it.entry.networkKind == NetworkKind.WIFI && NetworkName.clean(it.entry.networkName).isEmpty()
+    }
+    val carriers = remember(shown, filter) {
+        if (filter != NetworkKind.MOBILE) emptyList() else shown
+            .map { NetworkName.clean(it.entry.networkName) }
+            .filter { it.isNotEmpty() }
+            .distinct()
     }
 
     AlertDialog(
@@ -159,6 +172,39 @@ fun NetworkHistoryDialog(
                     }
                 }
                 Spacer(modifier = Modifier.height(10.dp))
+                if (wifiWithoutName) {
+                    TextButton(
+                        onClick = onRequestWifiName,
+                        contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)
+                    ) {
+                        Icon(
+                            painter = painterResource(R.drawable.ic_wifi_24dp),
+                            contentDescription = null,
+                            tint = colors.primary,
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text(
+                            text = stringResource(R.string.network_history_show_wifi_name),
+                            style = MaterialTheme.typography.labelMedium,
+                            maxLines = 1
+                        )
+                    }
+                    Text(
+                        text = stringResource(R.string.network_history_show_wifi_name_hint),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colors.onSurfaceVariant
+                    )
+                    Spacer(modifier = Modifier.height(6.dp))
+                }
+                if (carriers.isNotEmpty()) {
+                    Text(
+                        text = stringResource(R.string.network_history_carriers, carriers.joinToString("، ")),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = colors.onSurfaceVariant,
+                        modifier = Modifier.padding(bottom = 6.dp)
+                    )
+                }
                 when {
                     items.isEmpty() -> {
                         Text(
@@ -236,7 +282,8 @@ private fun NetworkHistoryRow(
     val enabled = item.available
     val name = entry.remarks.ifBlank { entry.configType.ifBlank { entry.guid.take(8) } }
     val timeText = historyTimeLabel(entry.timestampMs, nowMillis)
-    val kindLabel = stringResource(NetworkMemory.kindLabelRes(entry.networkKind))
+    // SaeidPG 2.4.9-Spg17: "Wi-Fi · HomeNet" / "Mobile · Irancell" / plain "Ethernet" · "Other".
+    val kindLabel = NetworkName.label(stringResource(NetworkMemory.kindLabelRes(entry.networkKind)), entry.networkName, maxNameChars = 18)
     val subParts = buildList {
         entry.configType.takeIf { it.isNotBlank() }?.let { add(it) }
         add(timeText)

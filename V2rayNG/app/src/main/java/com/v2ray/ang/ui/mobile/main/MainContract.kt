@@ -159,6 +159,12 @@ sealed interface MainAction {
     /** SaeidPG 2.4.9-Spg13: empty the Network Memory history (the per-network hints stay untouched). */
     data object ClearNetworkMemoryHistory : MainAction
 
+    /**
+     * SaeidPG 2.4.9-Spg17: the Wi-Fi name (SSID) the user chose to reveal from the network history dialog — saved
+     * onto the Wi-Fi records that had no name yet. Never connects or disconnects anything.
+     */
+    data class SaveWifiName(val ssid: String) : MainAction
+
     /** SaeidPG: apply the chosen Cloudflare dialMode preset (or turn it off) to [guid]. */
     data class SetCloudflareDialMode(
         val guid: String,

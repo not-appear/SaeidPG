@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -42,7 +43,6 @@ import com.v2ray.ang.ui.mobile.compose.AppTopBar
 import com.v2ray.ang.ui.mobile.compose.DeleteConfirmDialog
 import com.v2ray.ang.ui.mobile.compose.InputDialog
 import com.v2ray.ang.ui.mobile.compose.InputField
-import com.v2ray.ang.ui.mobile.compose.NavigationBarsSpacer
 import com.v2ray.ang.ui.mobile.compose.SaeidPImportPreviewDialog
 import com.v2ray.ang.ui.mobile.compose.SaeidPImportResultDialog
 import com.v2ray.ang.ui.mobile.compose.SelectListDialog
@@ -223,6 +223,8 @@ fun BackupScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
+                // SaeidPG 2.4.9-Spg17: the scroll area itself ends above Android's bottom navigation bar.
+                .navigationBarsPadding()
                 .verticalScroll(rememberScrollState())
         ) {
             SettingsMenuItem(
@@ -268,7 +270,6 @@ fun BackupScreen(
                 subtitle = webDavSummary,
                 onClick = { showWebDavDialog = true }
             )
-            NavigationBarsSpacer()
         }
     }
 

@@ -44,7 +44,12 @@ data class NetworkMemoryHint(
 /**
  * SaeidPG 2.4.9-Spg13: one successful connection kept in the Network Memory history — the config ([guid], its name
  * [remarks] at the moment it connected), its protocol ([configType], e.g. `VLESS` / `AETHER`), the network type it
- * connected on ([networkKind]) and when ([timestampMs]). Never any SSID, BSSID or location.
+ * connected on ([networkKind]) and when ([timestampMs]).
+ *
+ * SaeidPG 2.4.9-Spg17: [networkName] is the optional human name of that network — the mobile carrier (e.g.
+ * `Irancell` / `MCI`, read without any permission) or, only when the user allowed Location, the Wi-Fi SSID. Blank on
+ * Ethernet/Other and on every record written before Spg17 (and on Wi-Fi when Location was off); nothing here ever
+ * holds a BSSID or a location.
  */
 data class NetworkMemoryHistoryEntry(
     val guid: String,
@@ -52,6 +57,7 @@ data class NetworkMemoryHistoryEntry(
     val configType: String,
     val networkKind: NetworkKind,
     val timestampMs: Long,
+    val networkName: String = "",
 )
 
 /** SaeidPG 2.4.9-Spg13: how long ago a history record connected, for its short relative label. */
@@ -175,16 +181,24 @@ object NetworkMemory {
 
     // ---------- History (SaeidPG 2.4.9-Spg13) ----------
 
-    /** One history record as a JSON object: guid, remarks, configType, networkKind (its key) and timestampMs. */
+    /**
+     * One history record as a JSON object: guid, remarks, configType, networkKind (its key), timestampMs and, from
+     * Spg17, the optional networkName (omitted when blank, so old and new records stay compact).
+     */
     fun encodeHistoryEntry(entry: NetworkMemoryHistoryEntry): String = JsonObject().apply {
         addProperty("guid", entry.guid)
         addProperty("remarks", entry.remarks)
         addProperty("configType", entry.configType)
         addProperty("networkKind", entry.networkKind.key)
         addProperty("timestampMs", entry.timestampMs)
+        val name = NetworkName.clean(entry.networkName)
+        if (name.isNotEmpty()) addProperty("networkName", name)
     }.toString()
 
-    /** Reads [encodeHistoryEntry] back; null for anything malformed, without a guid, or with an unknown network type key. */
+    /**
+     * Reads [encodeHistoryEntry] back; null for anything malformed, without a guid, or with an unknown network type
+     * key. A record written before Spg17 has no `networkName` and is read with an empty name (never dropped).
+     */
     fun parseHistoryEntry(raw: String?): NetworkMemoryHistoryEntry? {
         if (raw.isNullOrBlank()) return null
         val obj = runCatching { JsonParser.parseString(raw) }.getOrNull()?.takeIf { it.isJsonObject }?.asJsonObject ?: return null
@@ -196,6 +210,7 @@ object NetworkMemory {
             configType = obj.stringOrNull("configType").orEmpty(),
             networkKind = kind,
             timestampMs = obj.get("timestampMs")?.takeIf { it.isJsonPrimitive }?.let { runCatching { it.asLong }.getOrNull() } ?: 0L,
+            networkName = NetworkName.clean(obj.stringOrNull("networkName")),
         )
     }
 
@@ -344,7 +359,8 @@ object NetworkMemoryStore {
 
     /**
      * Records that [guid] connected cleanly just now on [kind]'s network; the other types' memories stay as they are.
-     * [configType] is the protocol's name (e.g. `VLESS`, `AETHER`) stored with the history record.
+     * [configType] is the protocol's name (e.g. `VLESS`, `AETHER`) stored with the history record. [networkName] is
+     * the optional carrier name (Mobile) or Wi-Fi SSID (Wi-Fi only, when the user allowed Location); blank otherwise.
      */
     fun remember(
         kind: NetworkKind,
@@ -353,12 +369,20 @@ object NetworkMemoryStore {
         mode: String,
         configType: String,
         nowMillis: Long = System.currentTimeMillis(),
+        networkName: String = "",
     ): Boolean {
         val recorded = MmkvManager.encodeSettings(
             NetworkMemory.storeKey(kind),
             NetworkMemory.encode(NetworkMemoryEntry(guid, remarks, mode, nowMillis)),
         )
-        val entry = NetworkMemoryHistoryEntry(guid, remarks, configType, kind, nowMillis)
+        val entry = NetworkMemoryHistoryEntry(
+            guid,
+            remarks,
+            configType,
+            kind,
+            nowMillis,
+            NetworkName.clean(networkName).takeIf { kind == NetworkKind.MOBILE || kind == NetworkKind.WIFI }.orEmpty()
+        )
         val history = NetworkMemory.recordHistory(history(), entry)
         val historySaved = MmkvManager.encodeSettings(
             AppConfig.PREF_NETWORK_MEMORY_HISTORY,
@@ -394,6 +418,23 @@ object NetworkMemoryStore {
     /** The history kept to [filter]'s network type, or all of it for null; newest first. */
     fun getHistory(filter: NetworkKind? = null): List<NetworkMemoryHistoryEntry> =
         NetworkMemory.filterHistory(history(), filter)
+
+    /**
+     * SaeidPG 2.4.9-Spg17: fills [ssid] (the Wi-Fi the phone is on now, read only after the user allowed Location)
+     * into Wi-Fi history records that have no name yet, and saves the history. Never touches Mobile/Ethernet/Other
+     * records and never replaces a name that is already stored. Returns true when something changed.
+     */
+    fun applyWifiName(ssid: String): Boolean {
+        val clean = NetworkName.clean(ssid)
+        if (clean.isEmpty()) return false
+        val current = history()
+        val updated = NetworkName.withWifiName(current, clean)
+        if (updated == current) return false
+        return MmkvManager.encodeSettings(
+            AppConfig.PREF_NETWORK_MEMORY_HISTORY,
+            NetworkMemory.encodeHistory(updated),
+        )
+    }
 
     /** Empties the history; the per-network hints ([last]) are not touched and are not seeded in again. */
     fun clearHistory(): Boolean {

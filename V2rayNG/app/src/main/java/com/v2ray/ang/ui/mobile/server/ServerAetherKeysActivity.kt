@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -51,7 +52,6 @@ import com.v2ray.ang.ui.mobile.base.BaseComponentActivity
 import com.v2ray.ang.ui.mobile.compose.AppTopBar
 import com.v2ray.ang.ui.mobile.compose.FormDropdownField
 import com.v2ray.ang.ui.mobile.compose.FormTextField
-import com.v2ray.ang.ui.mobile.compose.NavigationBarsSpacer
 import com.v2ray.ang.ui.mobile.compose.PreferenceGroupHeader
 import com.v2ray.ang.ui.mobile.compose.SettingsSwitchItem
 import com.v2ray.ang.ui.mobile.compose.verticalScrollbar
@@ -118,6 +118,8 @@ class ServerAetherKeysActivity : BaseComponentActivity() {
                     .fillMaxSize()
                     .padding(innerPadding)
                     .consumeWindowInsets(innerPadding)
+                    // SaeidPG 2.4.9-Spg17: the form itself ends above Android's bottom navigation bar.
+                    .navigationBarsPadding()
                     .imePadding()
                     .verticalScroll(scrollState)
                     .verticalScrollbar(scrollState)
@@ -129,7 +131,6 @@ class ServerAetherKeysActivity : BaseComponentActivity() {
                     KeysForm(settings, exitNodes, isCoreAvailable, isRenewing, session)
                 }
                 AetherLogPanel(entries = log, emptyText = R.string.aether_keys_log_empty)
-                NavigationBarsSpacer()
             }
         }
     }

@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -39,10 +40,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.v2ray.ang.R
 import com.v2ray.ang.handler.SurvivalBundleStore
+import com.v2ray.ang.handler.SurvivalOnboarding
 import com.v2ray.ang.handler.SurvivalStatus
-import com.v2ray.ang.ui.mobile.base.BaseComponentActivity
+import com.v2ray.ang.ui.mobile.base.HelperBaseComponentActivity
 import com.v2ray.ang.ui.mobile.compose.AppTopBar
-import com.v2ray.ang.ui.mobile.compose.NavigationBarsSpacer
 import com.v2ray.ang.util.QRCodeDecoder
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -53,8 +54,15 @@ import kotlinx.coroutines.withContext
  * the passphrase (stored Keystore-wrapped), the optional Tier-3 custom mirror URL (blank by default), the refresh
  * button (GitHub → Altare → Custom) and the offline family onboarding QR (shown only after unlocking, generated
  * strictly on-device, never logged or sent).
+ *
+ * SaeidPG 2.4.9-Spg17: the custom mirror URL is masked exactly like the passphrase — once saved it is never shown
+ * in plain text (the field stays empty with a «Saved ✓» hint and a new URL replaces it); «Scan settings QR» beside
+ * «Show settings QR» reads the family onboarding QR on the receiving phone and stores its passphrase + mirror;
+ * and the whole screen keeps clear of Android's bottom navigation bar.
  */
-class SurvivalBundleActivity : BaseComponentActivity() {
+class SurvivalBundleActivity : HelperBaseComponentActivity() {
+
+    private var scannedQr by mutableStateOf<String?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -62,16 +70,27 @@ class SurvivalBundleActivity : BaseComponentActivity() {
 
     @Composable
     override fun ScreenContent() {
-        SurvivalBundleScreen(onBackClick = { finish() })
+        SurvivalBundleScreen(
+            onBackClick = { finish() },
+            onScanQrClick = { launchQRCodeScanner { text -> scannedQr = text } },
+            scannedQr = scannedQr,
+            onScannedQrConsumed = { scannedQr = null }
+        )
     }
 }
 
 @Composable
-fun SurvivalBundleScreen(onBackClick: () -> Unit) {
+fun SurvivalBundleScreen(
+    onBackClick: () -> Unit,
+    onScanQrClick: () -> Unit = {},
+    scannedQr: String? = null,
+    onScannedQrConsumed: () -> Unit = {},
+) {
     val scope = rememberCoroutineScope()
     var status by remember { mutableStateOf<SurvivalStatus?>(null) }
     var passphrase by rememberSaveable { mutableStateOf("") }
     var customUrl by rememberSaveable { mutableStateOf("") }
+    var hasCustomUrl by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var hasPassphrase by remember { mutableStateOf(false) }
@@ -81,15 +100,35 @@ fun SurvivalBundleScreen(onBackClick: () -> Unit) {
     fun reload() {
         scope.launch {
             val loaded = withContext(Dispatchers.IO) {
-                Triple(SurvivalBundleStore.status(), SurvivalBundleStore.customMirrorUrl(), SurvivalBundleStore.hasPassphrase())
+                Triple(SurvivalBundleStore.status(), SurvivalBundleStore.customMirrorUrl().isNotBlank(), SurvivalBundleStore.hasPassphrase())
             }
             status = loaded.first
-            customUrl = loaded.second
+            hasCustomUrl = loaded.second
             hasPassphrase = loaded.third
         }
     }
 
     LaunchedEffect(Unit) { reload() }
+
+    // SaeidPG 2.4.9-Spg17: a scanned family QR carries the passphrase and (optionally) the Tier-3 mirror URL; both
+    // are stored the same way as typed — the passphrase Keystore-wrapped, the URL in MMKV, never shown again.
+    LaunchedEffect(scannedQr) {
+        val raw = scannedQr ?: return@LaunchedEffect
+        val payload = SurvivalOnboarding.parseQrPayload(raw)
+        if (payload == null) {
+            message = "این QR مربوط به تنظیمات بستهٔ SaeidPG نیست"
+            onScannedQrConsumed()
+            return@LaunchedEffect
+        }
+        val stored = withContext(Dispatchers.IO) {
+            val passOk = SurvivalBundleStore.storePassphrase(payload.passphrase)
+            val urlOk = payload.customUrl?.let { SurvivalBundleStore.saveCustomMirrorUrl(it) } ?: true
+            passOk && urlOk
+        }
+        message = if (stored) "تنظیمات از QR خوانده و ذخیره شد ✓" else "ذخیرهٔ تنظیمات از QR ممکن نشد"
+        onScannedQrConsumed()
+        reload()
+    }
 
     fun refresh() {
         if (busy) return
@@ -105,18 +144,23 @@ fun SurvivalBundleScreen(onBackClick: () -> Unit) {
                 }
                 passphrase = ""
             }
-            val urlOk = withContext(Dispatchers.IO) { SurvivalBundleStore.saveCustomMirrorUrl(customUrl) }
-            if (!urlOk) {
-                message = "آدرس آینهٔ سفارشی باید یک نشانی https با دامنهٔ درست باشد (یا خالی بماند)"
-                busy = false
-                return@launch
+            // The field starts empty even when a mirror URL is saved (it is masked), so only a newly typed URL is
+            // saved; an empty field leaves the saved one untouched.
+            if (customUrl.isNotBlank()) {
+                val urlOk = withContext(Dispatchers.IO) { SurvivalBundleStore.saveCustomMirrorUrl(customUrl) }
+                if (!urlOk) {
+                    message = "آدرس آینهٔ سفارشی باید یک نشانی https با دامنهٔ درست باشد (یا خالی بماند)"
+                    busy = false
+                    return@launch
+                }
+                customUrl = ""
             }
             val outcome = SurvivalBundleStore.refresh()
             val loaded = withContext(Dispatchers.IO) {
-                Triple(SurvivalBundleStore.status(), SurvivalBundleStore.customMirrorUrl(), SurvivalBundleStore.hasPassphrase())
+                Triple(SurvivalBundleStore.status(), SurvivalBundleStore.customMirrorUrl().isNotBlank(), SurvivalBundleStore.hasPassphrase())
             }
             status = loaded.first
-            customUrl = loaded.second
+            hasCustomUrl = loaded.second
             hasPassphrase = loaded.third
             message = outcome.message
             busy = false
@@ -136,6 +180,7 @@ fun SurvivalBundleScreen(onBackClick: () -> Unit) {
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
+                .navigationBarsPadding()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -191,7 +236,12 @@ fun SurvivalBundleScreen(onBackClick: () -> Unit) {
                 onValueChange = { customUrl = it },
                 modifier = Modifier.fillMaxWidth(),
                 singleLine = true,
-                placeholder = { Text(stringResource(R.string.survival_custom_mirror_hint)) }
+                placeholder = {
+                    Text(
+                        if (hasCustomUrl) stringResource(R.string.survival_custom_mirror_stored)
+                        else stringResource(R.string.survival_custom_mirror_hint)
+                    )
+                }
             )
             Text(
                 text = stringResource(R.string.survival_custom_mirror_note),
@@ -233,8 +283,20 @@ fun SurvivalBundleScreen(onBackClick: () -> Unit) {
                     enabled = hasPassphrase,
                     modifier = Modifier.weight(1f)
                 ) {
-                    Text(stringResource(R.string.survival_show_qr))
+                    Text(stringResource(R.string.survival_show_qr), maxLines = 1)
                 }
+                OutlinedButton(
+                    onClick = { onScanQrClick() },
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text(stringResource(R.string.survival_scan_qr), maxLines = 1)
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 OutlinedButton(
                     onClick = {
                         scope.launch {
@@ -247,7 +309,21 @@ fun SurvivalBundleScreen(onBackClick: () -> Unit) {
                     enabled = hasPassphrase,
                     modifier = Modifier.weight(1f)
                 ) {
-                    Text(stringResource(R.string.survival_clear_passphrase))
+                    Text(stringResource(R.string.survival_clear_passphrase), maxLines = 1)
+                }
+                OutlinedButton(
+                    onClick = {
+                        scope.launch {
+                            withContext(Dispatchers.IO) { SurvivalBundleStore.saveCustomMirrorUrl("") }
+                            customUrl = ""
+                            message = "آدرس آینهٔ سفارشی پاک شد"
+                            reload()
+                        }
+                    },
+                    enabled = hasCustomUrl,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text(stringResource(R.string.survival_clear_custom_mirror), maxLines = 1)
                 }
             }
 
@@ -270,7 +346,6 @@ fun SurvivalBundleScreen(onBackClick: () -> Unit) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
             Spacer(Modifier.height(8.dp))
-            NavigationBarsSpacer()
         }
     }
 
