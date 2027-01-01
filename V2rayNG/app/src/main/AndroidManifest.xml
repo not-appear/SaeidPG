@@ -202,6 +202,11 @@
         <activity
             android:name=".ui.mobile.OfflineGuideActivity"
             android:exported="false" />
+        <!-- SaeidPG 2.4.9-Spg16: the encrypted survival bundle settings (passphrase, Tier-3 mirror URL, refresh,
+             offline family QR). Declared here like every concrete ui.mobile Activity. -->
+        <activity
+            android:name=".ui.mobile.SurvivalBundleActivity"
+            android:exported="false" />
         <!-- SaeidPG 2.4.9-Spg7: the shared clean-IP scanner screen (drawer, overflow menu and the
              Cloudflare dialMode fields). It must be declared here or launching it throws
              ActivityNotFoundException and closes the app. -->

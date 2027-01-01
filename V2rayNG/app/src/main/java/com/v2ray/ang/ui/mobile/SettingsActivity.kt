@@ -1,5 +1,6 @@
 package com.v2ray.ang.ui.mobile
 
+import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.viewModels
@@ -22,6 +23,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -89,6 +91,7 @@ fun SettingsScreen(
     onSystemVpnSettingsClicked: () -> Unit
 ) {
     val scrollState = rememberScrollState()
+    val context = LocalContext.current
     val settingsScope = rememberCoroutineScope()
     val isLoading by viewModel.isLoading.collectAsStateWithLifecycle()
     val systemVpnSettingsAvailable by viewModel.systemVpnSettingsAvailable.collectAsStateWithLifecycle()
@@ -99,6 +102,8 @@ fun SettingsScreen(
     var observatorySettingsExpanded by rememberSaveable { mutableStateOf(false) }
     var advancedSettingsExpanded by rememberSaveable { mutableStateOf(true) }
     var modeSettingsExpanded by rememberSaveable { mutableStateOf(true) }
+    // SaeidPG 2.4.9-Spg16: the encrypted survival bundle settings (passphrase, Tier-3 mirror, QR).
+    var survivalSettingsExpanded by rememberSaveable { mutableStateOf(false) }
 
     var localDns by rememberMmkvBool(AppConfig.PREF_LOCAL_DNS_ENABLED, true)
     var fakeDns by rememberMmkvBool(AppConfig.PREF_FAKE_DNS_ENABLED, true)
@@ -726,6 +731,21 @@ fun SettingsScreen(
                         } else {
                             lanSharing = newValue
                         }
+                    }
+                )
+            }
+
+            CollapsiblePreferenceGroupHeader(
+                title = stringResource(R.string.title_survival_bundle),
+                expanded = survivalSettingsExpanded,
+                onExpandedChange = { survivalSettingsExpanded = it }
+            )
+            if (survivalSettingsExpanded) {
+                SettingsMenuItem(
+                    title = stringResource(R.string.title_survival_bundle),
+                    subtitle = stringResource(R.string.summary_survival_bundle),
+                    onClick = {
+                        context.startActivity(Intent(context, SurvivalBundleActivity::class.java))
                     }
                 )
             }

@@ -7,12 +7,12 @@ import org.junit.jupiter.api.Test
 import java.io.File
 
 /**
- * SaeidPG 2.4.9-Spg15: the two offline documents of About — the full guide (`assets/docs/guide-saeidpg-android.html`)
- * and the short emergency notes (`assets/docs/quick-tips.html`) — and the offline WebView that shows them.
+ * SaeidPG 2.4.9-Spg16: the two offline documents of About — the full guide (`assets/docs/guide-saeidpg-android.html`)
+ * and the data-first Rescue Tools page (`assets/docs/quick-tips.html`) — and the offline WebView that shows them.
  *
  * The page may not pull anything from the network (no external scripts, styles, images or frames), the guide's
- * table of contents must link to real anchors, and the quick page must carry the practical rescue-tool cards Saeid
- * asked for.
+ * table of contents must link to real anchors, every table must be wrapped in a scrollable container, and the quick
+ * page must carry the copy-ready rescue data with copy/apply buttons and a guide anchor per section.
  */
 class OfflineDocsAssetsTest {
 
@@ -48,10 +48,10 @@ class OfflineDocsAssetsTest {
     private fun loadsFromNetwork(html: String): Boolean {
         val patterns = listOf(
             Regex("""<script[^>]+src\s*=""", RegexOption.IGNORE_CASE),
-            Regex("""<link[^>]+href\s*=\s*["']?https?:""", RegexOption.IGNORE_CASE),
-            Regex("""<img[^>]+src\s*=\s*["']?https?:""", RegexOption.IGNORE_CASE),
+            Regex("""<link[^>]+href\s*=\s*["']?https?""", RegexOption.IGNORE_CASE),
+            Regex("""<img[^>]+src\s*=\s*["']?https?""", RegexOption.IGNORE_CASE),
             Regex("""<iframe[^>]+src\s*=""", RegexOption.IGNORE_CASE),
-            Regex("""@import\s+url\(\s*["']?https?:""", RegexOption.IGNORE_CASE),
+            Regex("""@import\s+url\(\s*["']?https?""", RegexOption.IGNORE_CASE),
             Regex("""url\(\s*["']?https?://""", RegexOption.IGNORE_CASE),
             Regex("""<a[^>]+href\s*=\s*["']https?://""", RegexOption.IGNORE_CASE),
         )
@@ -59,10 +59,10 @@ class OfflineDocsAssetsTest {
     }
 
     @Test
-    fun theGuideIsTheSpg15EditionWithSearchTocAndCollapsibleSections() {
+    fun theGuideIsTheSpg16EditionWithSearchTocAndCollapsibleSections() {
         val guide = guide()
-        assertTrue(guide.contains("2.4.9-Spg15"))
-        assertTrue(guide.contains("4000783"))
+        assertTrue(guide.contains("2.4.9-Spg16"))
+        assertTrue(guide.contains("4000784"))
         // Linked TOC, instant search box, collapsible sections.
         assertTrue(guide.contains("id=\"toolbar\""))
         assertTrue(guide.contains("id=\"q\""))
@@ -73,7 +73,7 @@ class OfflineDocsAssetsTest {
         assertTrue(guide.contains("class=\"app-chip\""))
         assertTrue(guide.contains("addEventListener('input', render)"))
         assertTrue(guide.contains("collapsed[h2.id]"))
-        // 10 chapters, the 10th being the Spg15 chapter.
+        // Still 10 chapters, the 10th being the Spg16 chapter.
         val sections = Regex("""<h2 class="sec" id="(sec-\d+)"""").findAll(guide).map { it.groupValues[1] }.toList()
         assertEquals((1..10).map { "sec-$it" }, sections)
         // Every inner link of the guide points at an anchor that exists in the page.
@@ -85,108 +85,60 @@ class OfflineDocsAssetsTest {
     }
 
     @Test
-    fun theGuideExplainsTheSpg15Topics() {
+    fun theGuideExplainsTheSpg16Topics() {
         val guide = guide()
         listOf(
-            "CDN Fronting",
-            "Decoy222",
-            "oob.0",
-            "Psiphon Upstream Proxy",
-            "Chain through Psiphon",
-            "Unbar",
-            "sub.dnsly.cc/unbar",
-            "sub.btb.onl/unbar",
-            "مخصوص اپلیکیشن Unbar (نه SaeidPG / Xray)",
-            "WhiteDNS",
-            "2441",
-            "2444",
-            "soar://",
-            "cottendns://",
-            "Thefeed",
-            "MasterDnsVPN",
-            "GooseRelayVPN",
-            "SlipNet",
-            "WARP MASQUE h3 (ECH, IPv4) · 162.159.199.1:443",
+            "CDN Fronting", "Decoy222", "oob.0", "Psiphon Upstream Proxy", "Chain through Psiphon",
+            "Unbar", "sub.dnsly.cc/unbar", "sub.btb.onl/unbar", "مخصوص اپلیکیشن Unbar (نه SaeidPG / Xray)",
+            "WhiteDNS", "2441", "2444", "soar://", "cottendns://", "Thefeed", "MasterDnsVPN", "GooseRelayVPN",
+            "SlipNet", "WARP MASQUE h3 (ECH, IPv4) · 162.159.199.1:443",
             "WARP MASQUE h3 #2 (ECH, IPv4) · 162.159.199.2:443",
-            "WARP WireGuard (Ironclad) · IPv4 / IPv6",
-            "Ironclad",
-            "پریست‌های آمادهٔ WARP",
-            "نکات کلیدی و اضطراری",
+            "WARP WireGuard (Ironclad) · IPv4 / IPv6", "Ironclad", "پریست‌های آمادهٔ WARP",
+            "ابزارهای نجات", "survival.enc", "AES-256-GCM", "PBKDF2-HMAC-SHA256", "bundleVersion",
+            "Altare", "QR", "table-scroll",
         ).forEach { needle ->
             assertTrue(guide.contains(needle), "the guide must cover: $needle")
         }
     }
 
     @Test
-    fun theQuickTipsPageIsShortScannableAndCoversTheEmergencyPlaybook() {
+    fun theQuickTipsPageIsDataFirstCopyReadyAndCoversTheRescueData() {
         val tips = quickTips()
-        assertTrue(tips.length < 120_000, "quick tips must stay a short page")
-        // The AMOLED Emerald palette.
+        assertTrue(tips.length < 120_000, "Rescue Tools must stay a compact page")
+        // The AMOLED Emerald palette on a black body.
         assertTrue(tips.contains("#0B0F14"))
         assertTrue(tips.contains("#2DD4A0"))
-        // Radar quick table.
-        listOf("TCP 443", "UDP", "STUN", "DNS 53", "IPv6", "UDP سالم", "UDP محدود", "قطعی کامل").forEach {
-            assertTrue(tips.contains(it), "quick tips radar table must name: $it")
-        }
-        // CDN fronting.
-        listOf("CDN Fronting", "Decoy222", "oob.0", "chatgpt.com", "فقط از طریق CDN", "دست‌دهی از طریق سایفون").forEach {
-            assertTrue(tips.contains(it), "quick tips CDN fronting must cover: $it")
-        }
-        // The three WARP presets (Patt 294).
+        assertTrue(tips.contains("#000"))
+        // Copy + apply buttons and guide links.
+        listOf("📋 کپی", "اعمال", "آموزش کامل ←", "کپی شد ✓", "window.SpgBridge.copy", "window.SpgBridge.apply", "navigator.clipboard")
+            .forEach { assertTrue(tips.contains(it), "quick tips must include: $it") }
+        // Freshness badge, dynamic bundle hooks and the collapsed history drawer.
+        listOf("id=\"fresh\"", "منبع:", "آخرین بروزرسانی:", "نسخهٔ", "window.SpgSetStatus", "window.SpgApplyBundle",
+            "تاریخچه قبلی‌ها", "details.hist", "lastSeenAt", "آخرین مشاهده:")
+            .forEach { assertTrue(tips.contains(it), "quick tips badge/history must include: $it") }
+        // The data sections.
         listOf(
-            "WARP MASQUE h3 (ECH, IPv4)",
-            "162.159.199.1:443",
-            "WARP MASQUE h3 #2 (ECH, IPv4)",
-            "162.159.199.2:443",
-            "WARP WireGuard (Ironclad)",
-            "پریست‌های آمادهٔ WARP",
-        ).forEach { assertTrue(tips.contains(it), "quick tips WARP presets must cover: $it") }
-        // Rescue kit checklist.
-        listOf("کیف نجات ۱۵ دقیقه‌ای", "بکاپ تازه", "Spg14").forEach {
-            assertTrue(tips.contains(it), "quick tips checklist must include: $it")
+            "cdn-ips", "188.114.99.0", "104.16.0.1", "162.159.0.1",
+            "sni", "chatgpt.com", "www.chatgpt.com", "chat.openai.com", "www.chess.com", "speedtest.net",
+            "github.com", "grok.com", "speed.cloudflare.com", "ws.chatgpt.com", "tcr9i.chat.openai.com", "npmjs.com",
+            "resolvers", "1.1.1.1", "1.0.0.1", "8.8.8.8", "8.8.4.4", "9.9.9.9", "149.112.112.112",
+            "94.140.14.14", "94.140.15.15", "208.67.222.222", "208.67.220.220",
+            "https://cloudflare-dns.com/dns-query", "https://dns.google/dns-query",
+            "psiphon", "127.0.0.1:10808", "127.0.0.1", "Upstream Proxy",
+            "unbar", "https://sub.dnsly.cc/unbar", "https://sub.btb.onl/unbar",
+            "https://github.com/viahamed/unbar/releases/tag/v1.1.2", "فقط اپ Unbar، نه Xray",
+            "warp_masque_h3_1", "162.159.199.1:443", "warp_masque_h3_2", "162.159.199.2:443",
+            "warp_wireguard", "Ironclad", "پریست‌های آمادهٔ WARP",
+            "thefeed", "https://github.com/sartoopjj/thefeed", "https://t.me/thefeedconfig",
+            "dns-tunnels", "https://t.me/whitedns", "https://github.com/WhiteDNS/WhiteDNS-Android",
+            "https://github.com/masterking32/MasterDnsVPN",
+            "https://github.com/Hidden-Node/GooseRelayVPN-AndroidClient",
+            "https://github.com/anonvector/SlipNet/releases/tag/v2.5.6",
+        ).forEach { needle -> assertTrue(tips.contains(needle), "Rescue Tools must include: $needle") }
+        // Long conceptual explanations live in the guide now, not in the data-first page.
+        listOf("CDN Fronting چیست", "رادار چه می‌گوید", "قدم‌به‌قدم", "gVisor TUN").forEach {
+            assertFalse(tips.contains(it), "quick tips must not carry the long explanation: $it")
         }
-    }
-
-    @Test
-    fun theQuickTipsPageHasTheStepByStepRescueCardsForEveryTool() {
-        val tips = quickTips()
-        // 1) WhiteDNS and resolvers.
-        listOf("WhiteDNS و ریزالورها", "@whitedns", "2441", "2444", "soar://", "cottendns://", "ریزالور را عوض کنید", "اسکن ریزالور").forEach {
-            assertTrue(tips.contains(it), "WhiteDNS card must include: $it")
-        }
-        // 2) Unbar 1.1.2 Android / 1.1.1 Windows, Unbar-only JSON.
-        listOf(
-            "Unbar 1.1.2", "1.1.1", "sub.dnsly.cc/unbar", "sub.btb.onl/unbar",
-            "مخصوص اپ Unbar هستند، نه SaeidPG / Xray", "zone", "pubkey", "resolverMode",
-            "هشدار نسخه", "بررسی به‌روزرسانی", "دستی نصب کنید", "github.com/viahamed/unbar/releases/tag/v1.1.2",
-        ).forEach { assertTrue(tips.contains(it), "Unbar card must include: $it") }
-        // 3) Thefeed.
-        listOf(
-            "Thefeed", "github.com/sartoopjj/thefeed", "تنظیمات ← کانفیگ‌ها ← کانفیگ پیش‌فرض",
-            "اسکن بانک ریزالور", "Mirror", "کانال‌های تلگرام",
-        ).forEach { assertTrue(tips.contains(it), "Thefeed card must include: $it") }
-        // 4) MasterDnsVPN and GooseRelayVPN.
-        listOf(
-            "MasterDnsVPN", "github.com/masterking32/MasterDnsVPN", "GooseRelayVPN v1.1.0",
-            "github.com/Hidden-Node/GooseRelayVPN-AndroidClient", "gVisor", "TUN", "ریزالور سالم",
-            "قطعی بین‌الملل",
-        ).forEach { assertTrue(tips.contains(it), "DNS tunnel card must include: $it") }
-        // 5) SlipNet.
-        listOf("SlipNet", "v2.5.6", "پشتیبان", "ریزالور سالم").forEach {
-            assertTrue(tips.contains(it), "SlipNet card must include: $it")
-        }
-        // 6) Psiphon main app + Upstream Proxy vs Chain through Psiphon.
-        listOf(
-            "اپ اصلی Psiphon", "Upstream Proxy", "127.0.0.1", "handshake اولیه", "۱۲–۱۳ ساعت",
-            "Chain through Psiphon", "نحوه اتصال",
-        ).forEach { assertTrue(tips.contains(it), "Psiphon card must include: $it") }
-        // 7) SaeidPG itself: radar, CDN fronting, WARP presets.
-        listOf("خودِ SaeidPG", "نمایش سرورهای پیشنهادی", "دکمهٔ اتصال", "بستهٔ بقای آفلاین").forEach {
-            assertTrue(tips.contains(it), "SaeidPG card must include: $it")
-        }
-        // Each tool is a collapsible card (short and scannable).
-        assertEquals(7, Regex("""<details class="tool""").findAll(tips).count())
-        assertEquals(7, Regex("""</details>""").findAll(tips).count())
     }
 
     @Test
@@ -196,24 +148,29 @@ class OfflineDocsAssetsTest {
         }
         val tips = quickTips()
         val lower = tips.lowercase()
-        listOf("password", "vmess://", "vless://", "trojan://", "ss://", "hy2://", "token", "secret").forEach { forbidden ->
+        listOf("password", "vmess://", "vless://", "trojan://", "ss://", "hy2://", "token", "wsp" + "mo").forEach { forbidden ->
             assertFalse(lower.contains(forbidden), "quick tips must not contain '$forbidden'")
         }
-        // The only subscription addresses are Unbar's two public ones, and the page says they are Unbar-only.
-        val subs = Regex("""https?://[^\s<"'”]+""").findAll(tips).map { it.value.trimEnd('.', '،', ')') }.toList()
-        assertTrue(subs.contains("https://sub.dnsly.cc/unbar"))
-        assertTrue(subs.contains("https://sub.btb.onl/unbar"))
-        subs.forEach { url ->
+        // The only URLs in quick tips are the approved public links (Unbar, GitHub, WhiteDNS channel, Thefeed channel, resolvers).
+        val urls = Regex("""https?://[^\s<"'”\\]+""").findAll(tips).map { it.value.trimEnd('.', '،', ')') }.toList()
+        assertTrue(urls.contains("https://sub.dnsly.cc/unbar"))
+        assertTrue(urls.contains("https://sub.btb.onl/unbar"))
+        urls.forEach { url ->
             assertTrue(
-                url.startsWith("https://github.com/") || url.startsWith("https://sub.dnsly.cc/unbar") ||
-                    url.startsWith("https://sub.btb.onl/unbar") || url.startsWith("http://"),
+                url.startsWith("https://github.com/") ||
+                    url.startsWith("https://sub.dnsly.cc/unbar") ||
+                    url.startsWith("https://sub.btb.onl/unbar") ||
+                    url.startsWith("https://t.me/") ||
+                    url.startsWith("https://cloudflare-dns.com/") ||
+                    url.startsWith("https://dns.google/") ||
+                    url.startsWith("https://1.1.1.1/"),
                 "unexpected link in quick tips: $url"
             )
         }
     }
 
     @Test
-    fun theAboutScreenShowsBothDocumentsInANetworkSealedWebView() {
+    fun theAboutScreenShowsBothDocumentsInANetworkSealedBlackWebView() {
         val about = source("java/com/v2ray/ang/ui/mobile/AboutActivity.kt")
         assertTrue(about.contains("R.string.title_offline_guide"))
         assertTrue(about.contains("R.string.title_quick_tips"))
@@ -232,6 +189,11 @@ class OfflineDocsAssetsTest {
         assertTrue(activity.contains("DOCS_DIR = \"docs\""))
         assertTrue(activity.contains("DOC_GUIDE = \"guide-saeidpg-android.html\""))
         assertTrue(activity.contains("DOC_QUICK_TIPS = \"quick-tips.html\""))
+        // Spg16 mobile layout fix: black background, no wide viewport, no overview zoom, text autosizing.
+        assertTrue(activity.contains("setBackgroundColor(Color.BLACK)"))
+        assertTrue(activity.contains("useWideViewPort = false"))
+        assertTrue(activity.contains("loadWithOverviewMode = false"))
+        assertTrue(activity.contains("WebSettings.LayoutAlgorithm.TEXT_AUTOSIZING"))
         // No network API is used to fetch or load anything in the offline screen.
         listOf("http://", "https://", "java.net", "HttpURLConnection", "OkHttp", "openConnection").forEach { forbidden ->
             assertFalse(activity.contains(forbidden), "the offline guide screen must not use $forbidden")

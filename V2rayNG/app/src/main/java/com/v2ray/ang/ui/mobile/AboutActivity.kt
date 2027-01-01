@@ -113,6 +113,15 @@ fun AboutScreen(
                     )
                 }
             )
+            // SaeidPG 2.4.9-Spg16: encrypted dynamic survival bundle — passphrase, custom mirror and offline QR.
+            SettingsMenuItem(
+                icon = painterResource(R.drawable.ic_lock_24dp),
+                title = stringResource(R.string.title_survival_bundle),
+                subtitle = stringResource(R.string.summary_survival_bundle),
+                onClick = {
+                    context.startActivity(Intent(context, SurvivalBundleActivity::class.java))
+                }
+            )
             SettingsMenuItem(
                 icon = painterResource(R.drawable.ic_source_code_24dp),
                 title = stringResource(R.string.title_source_code),

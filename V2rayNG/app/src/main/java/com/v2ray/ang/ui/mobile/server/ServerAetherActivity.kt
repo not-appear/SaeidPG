@@ -79,6 +79,7 @@ import com.v2ray.ang.extension.toastSuccess
 import com.v2ray.ang.fmt.AetherFmt
 import com.v2ray.ang.handler.AetherPresetKind
 import com.v2ray.ang.handler.AetherPresets
+import com.v2ray.ang.handler.RescueApplyStore
 import com.v2ray.ang.handler.WarpRecipe
 import com.v2ray.ang.ui.mobile.compose.CollapsiblePreferenceGroupHeader
 import com.v2ray.ang.ui.mobile.compose.FormDropdownField
@@ -122,6 +123,16 @@ class ServerAetherActivity : BaseServerActivity() {
             ServerUiState.from(initialConfig = initialConfig)
         }.apply {
             configType = serverConfigType
+            // SaeidPG 2.4.9-Spg16: a WARP preset / SNI picked with «اعمال» in Rescue Tools fills a new editor once.
+            // It only sets fields — nothing is scanned, connected or saved automatically.
+            if (editGuid.isBlank()) {
+                RescueApplyStore.consumePendingWarpIndex()?.let { index ->
+                    AetherPresets.WARP_RECIPES.getOrNull(index)?.let { applyWarpRecipe(this, it) }
+                }
+                RescueApplyStore.consumePendingSni()?.let { sni ->
+                    aetherMasqueSni = sni
+                }
+            }
         }
         val isCoreAvailable by aetherViewModel.isCoreAvailable.collectAsStateWithLifecycle()
         val isPsiphonAvailable by aetherViewModel.isPsiphonAvailable.collectAsStateWithLifecycle()

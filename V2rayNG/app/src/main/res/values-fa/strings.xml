@@ -1304,8 +1304,29 @@
     <!-- SaeidPG 2.4.9-Spg15: اسناد آفلاین About و بستهٔ بقای آفلاین اصلاح‌شده -->
     <string name="title_offline_guide">راهنمای کامل SaeidPG (آفلاین)</string>
     <string name="summary_offline_guide">آموزش کامل برنامه با فهرست لینک‌دار و جست‌وجوی لحظه‌ای — بدون اینترنت</string>
-    <string name="title_quick_tips">نکات کلیدی و اضطراری</string>
-    <string name="summary_quick_tips">خلاصهٔ یک‌دقیقه‌ای: رادار، CDN Fronting، سایفون، Unbar و کیف نجات ۱۵ دقیقه‌ای — آفلاین</string>
+    <string name="title_quick_tips">ابزارهای نجات (Rescue Tools)</string>
+    <string name="summary_quick_tips">داده‌های زنده با یک لمس کپی: آی‌پی تمیز CDN، SNI، ریزالور DNS، پراکسی سایفون، Unbar، پریست WARP و لینک تونل‌های DNS</string>
+    <!-- SaeidPG 2.4.9-Spg16: بستهٔ بقای رمزدار پویا (۳ لایه، ضدبازگشت، QR آفلاین خانواده) -->
+    <string name="title_survival_bundle">بستهٔ بقای رمزدار</string>
+    <string name="summary_survival_bundle">رمز، آینهٔ سفارشی اختیاری (لایهٔ ۳)، به‌روزرسانی ۳لایه و QR آفلاین خانواده</string>
+    <string name="survival_status_title">وضعیت بسته</string>
+    <string name="survival_loading">در حال خواندن وضعیت بسته…</string>
+    <string name="survival_passphrase_label">رمز بسته</string>
+    <string name="survival_passphrase_hint">رمز مشترک خانواده را وارد کن</string>
+    <string name="survival_passphrase_stored">ذخیره شده ✓ — برای تعویض رمز تازه بگذار</string>
+    <string name="survival_passphrase_note">رمز با کلید Android Keystore قفل و فقط روی همین دستگاه نگه داشته می‌شود؛ هرگز لاگ نمی‌شود و از شبکه فرستاده نمی‌شود.</string>
+    <string name="survival_custom_mirror_label">آدرس آینهٔ سفارشی (اختیاری، لایهٔ ۳)</string>
+    <string name="survival_custom_mirror_hint">https://…/survival.enc — پیش‌فرض خالی</string>
+    <string name="survival_custom_mirror_note">فقط وقتی GitHub و Altare جواب ندهند استفاده می‌شود. باید https باشد؛ برنامه هیچ آدرس سفارشی‌ای از پیش ندارد.</string>
+    <string name="survival_live_refresh">به‌روزرسانی از منبع (GitHub ← Altare ← Custom)</string>
+    <string name="survival_live_refreshing">در حال به‌روزرسانی…</string>
+    <string name="survival_show_qr">نمایش QR تنظیمات</string>
+    <string name="survival_clear_passphrase">پاک کردن رمز</string>
+    <string name="survival_reset_cache">بازنشانی بستهٔ کش</string>
+    <string name="survival_security_note">AES-256-GCM · PBKDF2-HMAC-SHA256 با ۲۰۰٬۰۰۰ دور · نسخهٔ قدیمی‌تر هرگز روی نسخهٔ تازه‌تر را بازنویسی نمی‌کند · بایت دستکاری‌شده آخرین بستهٔ سالم را دست‌نخورده می‌گذارد.</string>
+    <string name="survival_qr_title">QR آفلاین آشنایی خانواده</string>
+    <string name="survival_qr_note">کاملاً روی همین گوشی ساخته می‌شود و رمز و آدرس‌های آینه را دارد — روی گوشی خانواده اسکن کن و تصویرش را جایی ذخیره نکن.</string>
+    <string name="survival_qr_unavailable">هنوز رمزی ذخیره نشده — اول بسته را باز کن.</string>
     <string name="survival_unbar_note">این دو لینک خروجی JSON اختصاصی اپلیکیشن Unbar (zone / pubkey / resolverMode) هستند و در SaeidPG و Xray اجرا نمی‌شوند؛ فقط داخل اپ Unbar واردشان کن.</string>
     <string name="survival_dns_title">تونل‌های DNS برای روز قطعی بین‌الملل</string>
     <string name="survival_dns_note">برنامه‌های جداگانه و رایگان، نه بخشی از SaeidPG. قبل از قطعی روی گوشی و لپ‌تاپ نصبشان کن؛ هیچ چیز خصوصی اینجا ذخیره نمی‌شود.</string>

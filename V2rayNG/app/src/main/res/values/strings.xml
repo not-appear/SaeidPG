@@ -1413,8 +1413,29 @@
     <!-- SaeidPG 2.4.9-Spg15: offline documentation of About and the corrected/enriched offline survival pack -->
     <string name="title_offline_guide">Full SaeidPG guide (offline)</string>
     <string name="summary_offline_guide">The complete guide with a linked table of contents and instant search — works with no internet</string>
-    <string name="title_quick_tips">Key tips &amp; emergency playbook</string>
-    <string name="summary_quick_tips">A one-minute summary: radar, CDN fronting, Psiphon, Unbar and the 15-minute rescue kit — offline</string>
+    <string name="title_quick_tips">Rescue Tools (offline)</string>
+    <string name="summary_quick_tips">Live data with one-tap copy: clean CDN IPs, SNIs, DNS resolvers, Psiphon upstream proxies, Unbar, WARP presets and DNS-tunnel links</string>
+    <!-- SaeidPG 2.4.9-Spg16: encrypted dynamic survival bundle (3-tier fetch, anti-rollback, offline onboarding QR) -->
+    <string name="title_survival_bundle">Encrypted survival bundle</string>
+    <string name="summary_survival_bundle">Passphrase, optional Tier-3 mirror URL, 3-tier refresh and the offline family QR</string>
+    <string name="survival_status_title">Bundle status</string>
+    <string name="survival_loading">Reading the bundle status…</string>
+    <string name="survival_passphrase_label">Bundle passphrase</string>
+    <string name="survival_passphrase_hint">Enter the family passphrase</string>
+    <string name="survival_passphrase_stored">Saved ✓ — enter a new one to replace it</string>
+    <string name="survival_passphrase_note">The passphrase is wrapped with an Android Keystore key and stored only on this device. It is never logged and never sent over the network.</string>
+    <string name="survival_custom_mirror_label">Custom mirror URL (optional, Tier 3)</string>
+    <string name="survival_custom_mirror_hint">https://…/survival.enc — blank by default</string>
+    <string name="survival_custom_mirror_note">Only used when GitHub and Altare fail. Must be an https URL; the app ships no custom URL.</string>
+    <string name="survival_live_refresh">Refresh from source (GitHub → Altare → Custom)</string>
+    <string name="survival_live_refreshing">Refreshing…</string>
+    <string name="survival_show_qr">Show settings QR</string>
+    <string name="survival_clear_passphrase">Clear passphrase</string>
+    <string name="survival_reset_cache">Reset cached bundle</string>
+    <string name="survival_security_note">AES-256-GCM · PBKDF2-HMAC-SHA256 200,000 rounds · an older bundleVersion never overwrites a newer one · tampered bytes keep the last valid cached bundle.</string>
+    <string name="survival_qr_title">Offline family onboarding QR</string>
+    <string name="survival_qr_note">Generated strictly on this device. It contains the passphrase and mirror URLs — scan it on the family phone, never save or share the picture anywhere.</string>
+    <string name="survival_qr_unavailable">No passphrase stored yet — unlock first.</string>
     <string name="survival_unbar_note">These two links return Unbar\'s own JSON (zone / pubkey / resolverMode). SaeidPG and Xray cannot run them; paste them only inside the Unbar app.</string>
     <string name="survival_dns_title">DNS tunnels for a full international blackout</string>
     <string name="survival_dns_note">Separate free apps, not part of SaeidPG. Keep them installed before a blackout; nothing private is stored here.</string>

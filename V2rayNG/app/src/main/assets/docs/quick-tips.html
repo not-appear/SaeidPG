@@ -2,250 +2,751 @@
 <html lang="fa" dir="rtl">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>نکات کلیدی و اضطراری — SaeidPG 2.4.9-Spg15</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0">
+<title>ابزارهای نجات — SaeidPG 2.4.9-Spg16</title>
 <style>
-:root{--bg:#0B0F14;--surface:#131922;--surface2:#18202B;--line:#22303F;--ink:#E6EDF3;--mut:#93A4B8;--em:#2DD4A0;--em-d:#0F766E;--warn:#F59E0B;--bad:#F87171;--mint:#0E2B29}
-*{box-sizing:border-box}
-html,body{margin:0;padding:0;background:var(--bg);color:var(--ink);font-family:"Vazirmatn","Segoe UI",Tahoma,sans-serif;line-height:1.9;font-size:15.5px}
-.page{max-width:780px;margin:0 auto;padding:14px 12px 48px}
-.hero{background:linear-gradient(135deg,#0B0F14,#0E2B29);border:1px solid var(--line);border-radius:20px;padding:18px 16px;margin-bottom:12px}
-.kicker{color:var(--em);font-size:12.5px;letter-spacing:.2px;margin-bottom:4px}
-h1{margin:0 0 6px;font-size:22px;line-height:1.5}
-.sub{color:var(--mut);font-size:13.5px;margin:0}
-.badges{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
-.badge{background:var(--surface);border:1px solid var(--line);color:var(--em);border-radius:999px;padding:2px 10px;font-size:12px}
-h2{font-size:17.5px;margin:22px 4px 8px;color:var(--em);display:flex;align-items:center;gap:8px}
-h2 .n{background:var(--em);color:#06231C;border-radius:9px;min-width:26px;height:26px;display:inline-flex;align-items:center;justify-content:center;font-size:13.5px;font-weight:700}
-.card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:12px 13px;margin:8px 0}
-.card p{margin:0 0 7px;font-size:14.8px}
-.card p:last-child{margin-bottom:0}
-.mut{color:var(--mut)}
-.em{color:var(--em)}
-.warn{color:var(--warn)}
-.bad{color:var(--bad)}
-code,.ltr{direction:ltr;unicode-bidi:isolate;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:13.5px;background:#0C1219;border:1px solid var(--line);border-radius:6px;padding:0 5px;color:#8FE9CE}
-table{width:100%;border-collapse:separate;border-spacing:0;margin:6px 0 2px;background:#0F151D;border:1px solid var(--line);border-radius:14px;overflow:hidden;font-size:13.8px}
-th{background:#07110F;color:var(--em);font-weight:700;padding:9px 8px;text-align:right;font-size:13px}
-td{padding:9px 8px;border-top:1px solid var(--line);vertical-align:top;line-height:1.8}
-tr:first-child td{border-top:none}
-.ok{color:var(--em);font-weight:700}
-.mid{color:var(--warn);font-weight:700}
-.down{color:var(--bad);font-weight:700}
-.callout{border-radius:14px;padding:11px 12px;margin:8px 0;border-right:4px solid var(--em);background:var(--mint);font-size:14.5px}
-.callout.w{border-right-color:var(--warn);background:#2A2110}
-.callout.r{border-right-color:var(--bad);background:#2A1414}
-.callout b{color:#fff}
-ol.steps,ul.list{margin:6px 0 2px;padding-right:20px}
-ol.steps li,ul.list li{margin-bottom:5px;font-size:14.6px}
-ol.steps li::marker{color:var(--em);font-weight:700}
-ul.list li::marker{color:var(--em)}
-details.tool{background:var(--surface);border:1px solid var(--line);border-radius:16px;margin:8px 0;overflow:hidden}
-details.tool[open]{border-color:var(--em-d)}
-details.tool>summary{list-style:none;cursor:pointer;padding:12px 13px;display:flex;gap:10px;align-items:flex-start}
-details.tool>summary::-webkit-details-marker{display:none}
-details.tool>summary .ico{flex:0 0 auto;width:30px;height:30px;border-radius:10px;background:#07110F;color:var(--em);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px;border:1px solid var(--line)}
-details.tool>summary .t{display:flex;flex-direction:column;gap:1px;flex:1}
-details.tool>summary .t b{font-size:15.5px;color:#fff}
-details.tool>summary .t span{font-size:12.8px;color:var(--mut)}
-details.tool>summary .arw{color:var(--em);font-size:16px;line-height:30px}
-details.tool[open]>summary .arw{transform:rotate(90deg)}
-.tbody{padding:0 13px 12px;border-top:1px dashed var(--line)}
-.tbody p{margin:8px 0 0;font-size:14.6px}
-.kv{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
-.kv span{background:var(--surface2);border:1px solid var(--line);border-radius:9px;padding:2px 8px;font-size:12.6px;color:var(--em)}
-.check li{list-style:none;margin-bottom:7px}
-.check li::marker{content:""}
-.check{padding-right:4px}
-.box{display:inline-block;width:15px;height:15px;border:1.6px solid var(--em);border-radius:4px;vertical-align:-2px;margin-left:6px}
-.foot{margin-top:26px;color:var(--mut);font-size:12.5px;text-align:center}
-@media (max-width:420px){body{font-size:15px}table{font-size:13px}td,th{padding:7px 6px}}
+:root{--bg:#000;--surface:#0F151D;--surface2:#131922;--line:#22303F;--ink:#E6EDF3;--mut:#93A4B8;--em:#2DD4A0;--em-d:#0F766E;--warn:#F59E0B;--bad:#F87171;--mint:#0E2B29}
+*,*::before,*::after{box-sizing:border-box}
+html,body{margin:0;padding:0;width:100%;max-width:100%;overflow-x:hidden;background:#000;color:var(--ink);font-family:"Vazirmatn","Segoe UI",Tahoma,sans-serif;line-height:1.85;font-size:15.5px;-webkit-text-size-adjust:100%}
+.page{width:100%;max-width:780px;margin:0 auto;padding:10px 10px 46px}
+.hero{width:100%;max-width:100%;background:linear-gradient(135deg,#0B0F14,#0E2B29);border:1px solid var(--line);border-radius:18px;padding:14px 13px;margin:0 0 10px}
+.kicker{color:var(--em);font-size:12px;letter-spacing:.2px;margin-bottom:4px}
+h1{margin:0 0 6px;font-size:20px;line-height:1.5;overflow-wrap:anywhere}
+.sub{color:var(--mut);font-size:13px;margin:0;overflow-wrap:anywhere}
+.fresh{display:block;width:100%;max-width:100%;margin-top:10px;border-radius:12px;padding:7px 10px;font-size:12.6px;line-height:1.8;border:1px solid var(--line);background:#0B1118;color:var(--ink);overflow-wrap:anywhere;word-break:break-word}
+.fresh.ok{border-color:#1F5A4E;color:#8FE9CE;background:#071815}
+.fresh.warn{border-color:#7A5410;color:#FCD34D;background:#211808}
+.toprow{display:flex;flex-wrap:wrap;gap:6px;margin-top:9px}
+.tbtn{background:#0B1118;color:var(--em);border:1px solid #1F5A4E;border-radius:10px;padding:7px 11px;font-size:12.6px;font-family:inherit;min-height:36px;cursor:pointer}
+.tbtn:active{background:#17332D}
+.msg{margin-top:8px;font-size:12.4px;color:var(--mut);overflow-wrap:anywhere}
+.msg:empty{display:none}
+section.sec{width:100%;max-width:100%;margin:14px 0 0}
+.sec-h{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 2px 6px}
+.sec-h h2{flex:1 1 180px;min-width:0;margin:0;font-size:16.5px;color:var(--em);display:flex;align-items:center;gap:8px;line-height:1.55;overflow-wrap:anywhere}
+.sec-h h2 .n{flex:0 0 auto;background:var(--em);color:#06231C;border-radius:8px;min-width:24px;height:24px;display:inline-flex;align-items:center;justify-content:center;font-size:12.5px;font-weight:700}
+a.learn{flex:0 0 auto;text-decoration:none;color:#8FE9CE;background:#071815;border:1px solid #1F5A4E;border-radius:999px;padding:5px 11px;font-size:12.4px;min-height:32px;display:inline-flex;align-items:center;line-height:1.4}
+a.learn:active{background:#17332D}
+.note{color:var(--mut);font-size:12.8px;margin:0 4px 7px;overflow-wrap:anywhere}
+.warnbox{width:100%;max-width:100%;border-radius:13px;padding:9px 11px;margin:0 0 8px;border-right:4px solid var(--bad);background:#2A1414;color:#FECACA;font-size:12.9px;line-height:1.85;overflow-wrap:anywhere}
+.warnbox.tip{border-right-color:var(--warn);background:#2A2110;color:#FDE68A}
+.warnbox b{color:#fff}
+.items{width:100%;max-width:100%}
+.item{width:100%;max-width:100%;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:9px 11px;margin:6px 0}
+.iv{flex:1 1 170px;min-width:0;max-width:100%}
+.ilabel{font-size:13.4px;color:#fff;font-weight:600;line-height:1.6;overflow-wrap:anywhere}
+.ival{display:block;width:100%;max-width:100%;margin-top:2px;direction:ltr;text-align:left;unicode-bidi:isolate;font-family:ui-monospace,Menlo,Consolas,monospace;font-size:12.8px;line-height:1.7;color:#8FE9CE;background:#0B1118;border:1px solid var(--line);border-radius:8px;padding:4px 7px;white-space:normal;overflow-wrap:anywhere;word-break:break-all}
+.inote{font-size:11.9px;color:var(--mut);margin-top:3px;line-height:1.75;overflow-wrap:anywhere}
+.acts{display:flex;gap:6px;flex:0 0 auto;align-items:center}
+button.cp,button.ap{min-height:38px;padding:7px 11px;border-radius:10px;font-size:13px;font-family:inherit;cursor:pointer;white-space:nowrap;line-height:1.4}
+button.cp{background:#0E2B29;color:var(--em);border:1px solid #1F5A4E}
+button.cp:active{background:#17332D}
+button.ap{background:var(--em);color:#04231A;border:1px solid var(--em);font-weight:700}
+button.ap:active{background:#25b98a}
+button.cp.ok,button.ap.ok{background:#064E3B;color:#D1FAE5;border-color:#10B981}
+button.cp.err,button.ap.err{background:#450A0A;color:#FCA5A5;border-color:#B91C1C}
+.foot{margin-top:22px;color:var(--mut);font-size:12px;text-align:center;line-height:1.9;overflow-wrap:anywhere}
+#toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);max-width:88vw;background:#052E22;color:#D1FAE5;border:1px solid #10B981;border-radius:12px;padding:9px 14px;font-size:13.2px;box-shadow:0 10px 24px rgba(0,0,0,.55);opacity:0;pointer-events:none;transition:opacity .18s ease;z-index:99;overflow-wrap:anywhere;text-align:center}
+#toast.show{opacity:1}
+details.hist{width:100%;max-width:100%;margin:7px 0 0;background:#0B1118;border:1px dashed var(--line);border-radius:12px;overflow:hidden}
+details.hist>summary{cursor:pointer;list-style:none;padding:8px 11px;color:var(--mut);font-size:12.4px;min-height:36px;display:flex;align-items:center;overflow-wrap:anywhere}
+details.hist>summary::-webkit-details-marker{display:none}
+details.hist>summary::before{content:"▸";color:var(--em);margin-left:6px;font-size:12px}
+details.hist[open]>summary::before{content:"▾"}
+details.hist[open]>summary{border-bottom:1px dashed var(--line);color:var(--em)}
+.hitems{width:100%;max-width:100%;padding:4px 7px 7px}
+.hitem{background:#0D141C;margin:5px 0;padding:8px 9px}
+.hwhen{font-size:11.4px;color:var(--warn);margin-top:2px;overflow-wrap:anywhere}
+@media (max-width:380px){
+  body{font-size:15px}
+  .page{padding:8px 8px 40px}
+  .hero{padding:12px 10px}
+  h1{font-size:18.5px}
+  .item{padding:8px 9px}
+  button.cp,button.ap{padding:6px 9px;font-size:12.4px}
+}
 </style>
 </head>
 <body>
 <main class="page">
 
 <div class="hero">
-  <div class="kicker">SaeidPG 2.4.9-Spg15 — بدون اینترنت هم کار می‌کند</div>
-  <h1>نکات کلیدی و اضطراری</h1>
-  <p class="sub">خلاصهٔ یک‌دقیقه‌ای برای روز قطعی و فیلترینگ شدید: رادار چه می‌گوید، CDN Fronting کِی به کار می‌آید، سه پریست WARP، و راهنمای قدم‌به‌قدم هر ابزار نجات. روی هر کارت بزنید تا باز شود.</p>
-  <div class="badges"><span class="badge">آفلاین ۱۰۰٪</span><span class="badge">AMOLED Emerald</span><span class="badge">صفر نشتی</span><span class="badge">بدون لینک خصوصی</span></div>
+  <div class="kicker">SaeidPG 2.4.9-Spg16 · Rescue Tools</div>
+  <h1>ابزارهای نجات — داده‌های زنده و آمادهٔ کپی</h1>
+  <p class="sub">هر آی‌پی، دامنه، ریزالور، پراکسی و لینک را با یک لمس کپی کن. موارد بومی SaeidPG (آی‌پی تمیز، SNI، پریست WARP) دکمهٔ «اعمال» هم دارند — فقط انتخاب/پر کردن فیلد، هیچ‌وقت اتصال خودکار. برای توضیح کامل هر بخش، «آموزش کامل ←» را بزن.</p>
+  <div id="fresh" class="fresh warn">منبع: آفلاین داخلی · آخرین بروزرسانی: 2027-01-01 · نسخهٔ 1</div>
+  <div class="toprow">
+    <button type="button" class="tbtn" id="btnGuide">📖 راهنمای کامل</button>
+    <button type="button" class="tbtn" id="btnSettings">⚙️ تنظیمات بستهٔ رمزدار</button>
+  </div>
+  <div id="msg" class="msg"></div>
 </div>
 
-<h2><span class="n">۱</span>رادار چه می‌گوید ← الان چه کار کنم؟</h2>
-<div class="card">
-<p class="mut">در <b>Diagnostics → رادار شبکه</b> دکمهٔ «اسکن وضعیت شبکه» را بزنید. سه سیگنال سنجیده می‌شود: <b>TCP 443</b> (باز بودن مسیر معمولی)، <b>UDP: DNS 53 + STUN 3478</b> (باز بودن UDP برای تونل) و <b>IPv6</b>.</p>
-<table>
-<thead><tr><th>وضعیت رادار</th><th>یعنی چه؟</th><th>الان چه کار کنم؟</th></tr></thead>
-<tbody>
-<tr><td><span class="ok">UDP سالم</span><br><span class="mut">DNS 53 و STUN 3478 هر دو سبز</span></td><td>UDP باز است؛ سریع‌ترین راه‌ها جواب می‌دهند.</td><td>نردبان: <b>Aether H3 + STUN</b> ← Hysteria2 ← WireGuard ← Reality TCP. «نمایش سرورهای پیشنهادی» را بزنید و یکی را انتخاب کنید، بعد خودتان دکمهٔ اتصال را بزنید.</td></tr>
-<tr><td><span class="mid">UDP محدود</span><br><span class="mut">DNS 53 باز، STUN 3478 بسته</span></td><td>فیلتر هدفمند پورت: UDP برای تونل بسته است ولی DNS و TCP بازند.</td><td>نردبان: <b>VLESS Reality TCP + Decoy222</b> ← WS/gRPC روی SNI مجاز ← <b>Psiphon CDN</b> ← Aether H2. در Aether پریست <b>WARP WireGuard (Ironclad)</b> را امتحان کنید. اگر کانفیگ مستقیم جواب نداد: <b>CDN Fronting</b> (بخش ۲).</td></tr>
-<tr><td><span class="down">قطعی کامل</span><br><span class="mut">TCP 443 هم قرمز</span></td><td>مسیر معمولی بسته است؛ فقط DNS ممکن است باز باشد.</td><td>تونل <b>DNS</b>: Unbar / WhiteDNS / Thefeed / MasterDnsVPN / GooseRelayVPN / SlipNet (کارت‌های ۳ تا ۸). و اپ اصلی <b>Psiphon با Upstream Proxy</b> (کارت ۹).</td></tr>
-</tbody>
-</table>
-<p class="mut" style="margin-top:8px">لمس هر سرور در «سرورهای پیشنهادی» فقط همان را <b>انتخاب</b> می‌کند؛ هیچ اتصال یا قطع خودکاری رخ نمی‌دهد.</p>
-</div>
+<div id="sections"></div>
 
-<h2><span class="n">۲</span>CDN Fronting — کِی و چطور؟</h2>
-<div class="card">
-<p><b>چیست؟</b> به‌جای اتصال مستقیم به سرور خودتان، به لبهٔ Cloudflare وصل می‌شوید و در TLS نام دامنه‌ای مجاز (مثل <code>chatgpt.com</code>) را می‌گویید؛ فیلترکننده فقط اتصال به Cloudflare با دامنهٔ مجاز را می‌بیند، ولی مقصد واقعی داخل همان تونل رمزنگاری‌شده است.</p>
-<p><b>کِی؟</b> وقتی رادار «UDP محدود/مسدود» است، یا سرور مستقیم بسته است ولی دامنه‌های مجاز بازند، یا فقط چند IP کلادفلر در دسترس‌اند.</p>
-<table>
-<thead><tr><th>گزینه</th><th>کجا</th><th>نکته</th></tr></thead>
-<tbody>
-<tr><td><b>Cloudflare dialMode</b></td><td>کارت کانفیگ (منوی سه‌نقطه) یا اشتراک → «Cloudflare dialMode»</td><td>کانفیگ‌های عادی Xray. حالت <b>Decoy222</b>: <code>188.114.99.0</code> + <code>Decoy222.auto.chatgpt.com</code> + فینگرپرینت <code>chrome</code>. حالت <b>oob.0</b>: IPv6 کلادفلر.</td></tr>
-<tr><td><b>Psiphon «فقط از طریق CDN»</b></td><td>کانفیگ عادی → «Chain through Psiphon»؛ یا Aether → سایفون → «نحوه اتصال سایفون»</td><td>ترنسپورت‌های FRONTED-MEEK سایفون از لبهٔ CDN رد می‌شوند.</td></tr>
-<tr><td><b>CDN fronting IPs / server names</b></td><td>Aether → سایفون (وقتی حالت CDN یا خودکار است)</td><td>می‌توانید IP لبه یا نام دامنه را خودتان بدهید؛ پریست‌های آماده: <code>188.114.99.0</code>، <code>104.16.0.1</code>، <code>162.159.0.1</code>.</td></tr>
-<tr><td><b>دست‌دهی از طریق سایفون</b></td><td>Aether، فقط MASQUE + HTTP/3</td><td>فقط handshake اولیه از سایفون رد می‌شود و بعد تونل روی خط خودتان با سرعت کامل ادامه می‌دهد.</td></tr>
-</tbody>
-</table>
-<p><b>دامنه‌های پیشنهادی SNI (قابل استفاده در dialMode و CDN fronting):</b> <code>chatgpt.com</code> · <code>www.chatgpt.com</code> · <code>chat.openai.com</code> · <code>speed.cloudflare.com</code> · <code>ws.chatgpt.com</code> · <code>tcr9i.chat.openai.com</code> · <code>npmjs.com</code> · <code>github.com</code> · <code>grok.com</code> · <code>speedtest.net</code> · <code>www.chess.com</code></p>
-<div class="callout w"><b>یادت باشد:</b> dialMode فقط برای کانفیگ‌های عادی Xray است؛ برای Aether از پریست‌های WARP و تنظیمات سایفون استفاده کن.</div>
-</div>
-
-<h2><span class="n">۳</span>سه پریست آمادهٔ WARP در Aether (پست ۲۹۴ کانال Patt)</h2>
-<div class="card">
-<p>مسیر: ویرایشگر <b>Aether</b> → زیر «کلید تازهٔ WARP» → دکمهٔ <b>«پریست‌های آمادهٔ WARP ▾»</b>. یک پریست را بزنید تا فقط فیلدهایش پر شوند؛ هیچ اسکن یا اتصال خودکاری رخ نمی‌دهد و پیش‌فرض همه‌چیز خالی / Auto / Off است.</p>
-<table>
-<thead><tr><th>پریست</th><th>تنظیمات</th></tr></thead>
-<tbody>
-<tr><td><b>WARP MASQUE h3 (ECH, IPv4)</b><br><code>162.159.199.1:443</code></td><td>Protocol = MASQUE · Transport = HTTP/3 · MASQUE SNI = <code>chatgpt.com</code> · ECH روشن · Scan mode = Balanced · Obfuscation = Automatic · Fingerprint = Chrome · Opener = STUN · IP version = IPv4</td></tr>
-<tr><td><b>WARP MASQUE h3 #2 (ECH, IPv4)</b><br><code>162.159.199.2:443</code></td><td>همان، روی درگاه دوم <code>162.159.199.2:443</code></td></tr>
-<tr><td><b>WARP WireGuard (Ironclad)</b><br>IPv4 / IPv6</td><td>Protocol = WireGuard · Scan mode = <b>Ironclad</b> · Obfuscation = Automatic؛ بعد خودتان IP version را <b>IPv4</b> یا <b>IPv6</b> انتخاب کنید و «اسکن برای یافتن سرور» را بزنید.</td></tr>
-</tbody>
-</table>
-<p class="mut">در قطعی UDP، پریست WireGuard با Ironclad (اسکن کامل و سرسخت‌گیرانه) شانس بیشتری دارد؛ وقتی UDP سالم است، MASQUE h3 با ECH سریع‌ترین است.</p>
-</div>
-
-<h2><span class="n">۴</span>ابزارهای نجات — راهنمای قدم‌به‌قدم (این‌ها را قبل از قطعی نصب و تمرین کنید)</h2>
-
-<details class="tool" open>
-<summary><span class="ico">W</span><span class="t"><b>WhiteDNS و ریزالورها</b><span>کانال <code>@whitedns</code> · پست 2441 لیست ریزالور · پست 2444 دو کانفیگ عمومی</span></span><span class="arw">›</span></summary>
-<div class="tbody">
-<p><b>چرا مهم است؟</b> WhiteDNS یک تونل DNS است و برای روز قطعی بین‌الملل چند سرور و کانفیگ عمومی رایگان منتشر کرده است. ربات ریزالورش موقتاً خراب شده (پست 2447)، پس لیست ریزالور را از پست <b>2441</b> بردارید.</p>
-<ol class="steps">
-<li><b>قبل از قطعی:</b> در کانال <code>@whitedns</code> پست <b>2444</b> را باز کنید. دو کانفیگ عمومی آن‌جا هست («whitedns public 2» و «WhiteDNS Public») در قالب‌های <code>soar://</code> و <code>cottendns://</code> (ریزالور <code>1.1.1.1</code> / <code>8.8.8.8</code>، انقضای نامعلوم). <b>متن کامل هر دو را کپی و در یادداشت/گالری ذخیره کنید</b> و از پست <b>2441</b> هم اسکرین‌شات لیست ریزالورها بگیرید.</li>
-<li>اپ سازگار را نصب کنید: <b>Unbar</b> (هستهٔ Soar) — که <code>soar://</code> را می‌پذیرد — و کلاینتی که <code>cottendns://</code> را باز می‌کند (کارت بعدی).</li>
-<li>در اپ، بخش «افزودن کانفیگ / Import» را بزنید و متن <code>soar://…</code> (یا <code>cottendns://…</code>) را paste کنید و ذخیره کنید. اگر اپ قالب را نشناخت، سراغ اپ دیگری که همان قالب را پشتیبانی می‌کند بروید.</li>
-<li>در بخش <b>ریزالور / Resolver</b>، یکی از ریزالورهای پست 2441 را وارد کنید (به شکل <code>IP</code> یا <code>IP:port</code>). اتصال را بزنید.</li>
-<li><b>اگر جواب نداد:</b> ریزالور را عوض کنید (یکی دیگر از پست 2441) یا اگر اپ گزینهٔ «اسکن ریزالور» دارد بزنید تا سالم‌ها را پیدا کند. هر ریزالور ممکن است روی یک اپراتور جواب بدهد و روی دیگری نه؛ دو سه ریزالور را امتحان کنید. اگر ربات <code>@whitedns</code> جواب نداد، دستی از لیست 2441 بردارید.</li>
-</ol>
-<div class="callout w"><b>توجه:</b> این کانفیگ‌ها عمومی‌اند و برای روز قطعی «فعال خواهند شد»؛ برای کارهای حساس و بانکی از آن‌ها استفاده نکنید.</div>
-</div>
-</details>
-
-<details class="tool" open>
-<summary><span class="ico">U</span><span class="t"><b>Unbar 1.1.2 اندروید · 1.1.1 ویندوز</b><span>لینک‌های <code>sub.dnsly.cc/unbar</code> و <code>sub.btb.onl/unbar</code> مخصوص اپ Unbar هستند، نه SaeidPG / Xray</span></span><span class="arw">›</span></summary>
-<div class="tbody">
-<div class="callout r"><b>مهم:</b> خروجی این دو لینک، JSON اختصاصی خود Unbar است (کلیدهایی مثل <code>zone</code>، <code>pubkey</code> و <code>resolverMode</code>). <b>Xray و SaeidPG این قالب را نمی‌شناسند و نمی‌توانند اجرایش کنند.</b> این لینک‌ها را فقط داخل خود اپ <b>Unbar</b> وارد کنید.</div>
-<ol class="steps">
-<li>فایل <b>Unbar 1.1.2 اندروید</b> را از <code>github.com/viahamed/unbar/releases/tag/v1.1.2</code> دانلود و نصب کنید (نسخهٔ ویندوز: <code>1.1.1</code>). هستهٔ <b>Soar v0.2.7</b> دارد: زیر بار سنگین پایدارتر و اتصال تازه سریع‌تر.</li>
-<li><b>هشدار نسخه:</b> در <b>1.1.1</b> اندروید دکمهٔ «بررسی به‌روزرسانی» اپ را کرش می‌کند (بسته می‌شود). اگر 1.1.1 دارید، روی آن دکمه نزنید و <b>1.1.2 را دستی نصب کنید</b>.</li>
-<li>اپ را باز کنید → بخش <b>اشتراک / Subscription</b> → «افزودن» → یکی از دو نشانی <code>https://sub.dnsly.cc/unbar</code> یا <code>https://sub.btb.onl/unbar</code> را paste کنید → ذخیره و به‌روزرسانی.</li>
-<li>سرور را از لیست انتخاب کنید و اتصال را بزنید؛ اجازهٔ VPN اندروید را بدهید. اگر یکی از دو نشانی سرور نداد یا وصل نشد، <b>نشانی دوم</b> را امتحان کنید.</li>
-<li>هر چند روز یک‌بار داخل Unbar ساب را به‌روز کنید تا سرورهای تازه بیایند.</li>
-</ol>
-</div>
-</details>
-
-<details class="tool">
-<summary><span class="ico">T</span><span class="t"><b>Thefeed</b><span><code>github.com/sartoopjj/thefeed</code> · کانفیگ پیش‌فرض + اسکن بانک ریزالور + Mirror برای کانال‌های تلگرام روی DNS</span></span><span class="arw">›</span></summary>
-<div class="tbody">
-<p>Thefeed یکی از مطمئن‌ترین‌ها برای «اینترنت ملی» است: روی DNS کار می‌کند و حتی می‌تواند کانال‌های تلگرام را هم از روی DNS بخواند.</p>
-<ol class="steps">
-<li>از <code>github.com/sartoopjj/thefeed</code> نصب کنید و یک بار قبل از قطعی بازش کنید.</li>
-<li><b>تنظیمات ← کانفیگ‌ها ← کانفیگ پیش‌فرض</b>: کانفیگ پیش‌فرض (سرور داخلی) را انتخاب و ذخیره کنید.</li>
-<li>در همان بخش ریزالورها، <b>«اسکن بانک ریزالور»</b> را بزنید تا ریزالورهای سالم روی اپراتور شما پیدا شوند؛ این اسکن را در روز قطعی دوباره بزنید.</li>
-<li><b>Mirror (خواندن کانال‌های تلگرام روی DNS):</b> اول فقط لینک‌های اشتراک خود اپ بود؛ بعد قابلیت Mirror اضافه شد که هر کانالی را انتخابی اضافه می‌کنید. کانال‌هایی که برای اخبار روز قطعی مهم‌اند را از بخش Mirror اضافه کنید.</li>
-<li>اتصال را بزنید. اگر وصل نشد، بانک ریزالور را دوباره اسکن کنید یا کانفیگ پیش‌فرض را عوض کنید.</li>
-</ol>
-</div>
-</details>
-
-<details class="tool">
-<summary><span class="ico">M</span><span class="t"><b>MasterDnsVPN و GooseRelayVPN v1.1.0</b><span>اصول انتخاب و تست ریزالور · <code>gVisor TUN</code> · چرا در قطعی بین‌الملل باز می‌مانند</span></span><span class="arw">›</span></summary>
-<div class="tbody">
-<p><b>چرا در قطعی بین‌الملل کار می‌کنند؟</b> وقتی فقط DNS از شبکه بیرون می‌رود، این اپ‌ها ترافیک شما را داخل کوئری‌های DNS به یک ریزالور سالم می‌پیچند. فیلترینگ تا وقتی ریزالور بسته نشده، این مسیر را نمی‌بیند.</p>
-<p><b>MasterDnsVPN</b> (<code>github.com/masterking32/MasterDnsVPN</code>):</p>
-<ol class="steps">
-<li>نصب و باز کردن؛ در بخش کانفیگ/سرور، یک کانفیگ یا سرور عمومی اضافه کنید.</li>
-<li><b>ریزالور سالم را انتخاب و تست کنید:</b> از لیست بانک ریزالور یا گزینهٔ تست/اسکن ریزالور اپ استفاده کنید؛ اگر اتصال برقرار نشد، ریزالور بعدی را امتحان کنید.</li>
-<li>بعد از اتصال، اگر سرعت کم بود ریزالور دیگری را امتحان کنید — کیفیت ریزالور از خود سرور مهم‌تر است.</li>
-</ol>
-<p><b>GooseRelayVPN v1.1.0 اندروید</b> (<code>github.com/Hidden-Node/GooseRelayVPN-AndroidClient</code>):</p>
-<ol class="steps">
-<li>روی هستهٔ v1.7.1 است و لینک ساب، QR و دیپ‌لینک <code>goose-relay://</code> را می‌پذیرد؛ پشتیبانی فارسی هم دارد.</li>
-<li>لینک ساب یا QR را در اپ اضافه کنید و سرور را انتخاب کنید.</li>
-<li><b>gVisor TUN چیست و چه فرقی دارد؟</b> در نسخه‌های قبلی، اپ از <code>tun2socks</code> و FakeDNS جدا برای هدایت ترافیک استفاده می‌کرد؛ این نسخه <b>TUN را با موتور gVisor</b> پیاده کرده و Fake-IP DNS داخلی دارد. نتیجه: نشتی fd کمتر، پایداری بیشتر زیر فشار و مصرف کمتر — دقیقاً چیزی که در قطعی بین‌الملل لازم است.</li>
-</ol>
-</div>
-</details>
-
-<details class="tool">
-<summary><span class="ico">S</span><span class="t"><b>SlipNet</b><span>اتصال پشتیبان تونل DNS · نکتهٔ انتخاب ریزالور سالم</span></span><span class="arw">›</span></summary>
-<div class="tbody">
-<p>SlipNet (نسخهٔ v2.5.6) را به‌عنوان <b>اتصال پشتیبان</b> کنار Unbar/WhiteDNS نگه دارید؛ وقتی یکی روی اپراتور شما بسته شد، دیگری معمولاً باز است.</p>
-<ol class="steps">
-<li>قبل از قطعی نصبش کنید و یک بار باز کنید تا مجوز VPN گرفته شود.</li>
-<li>در بخش کانفیگ/سرور اپ، کانفیگ یا ساب عمومی را اضافه کنید (اگر همراه اپ لیست داخلی دارد، همان را انتخاب کنید).</li>
-<li>اگر گزینهٔ <b>تست/اسکن ریزالور</b> دارد، ریزالور سالم را پیدا و انتخاب کنید؛ ریزالور سالم = اولین شرط اتصال.</li>
-<li>اتصال را بزنید. اگر وصل نشد: ریزالور دیگری، سرور دیگری، یا در صورت داشتن حالت جایگزین (مثلاً DoH/DoT) آن را امتحان کنید.</li>
-</ol>
-</div>
-</details>
-
-<details class="tool">
-<summary><span class="ico">P</span><span class="t"><b>اپ اصلی Psiphon + ترفند Upstream Proxy</b><span>تجربهٔ ۱۲–۱۳ ساعت اتصال پیوسته در قطعی · فرقش با <code>Chain through Psiphon</code></span></span><span class="arw">›</span></summary>
-<div class="tbody">
-<p>این ترفند مال <b>اپ مستقل Psiphon</b> است: اول با یک پراکسی بالادستی (Upstream Proxy) handshake اولیه را رد می‌کنی، بعد سایفون خودش تونل را ساعت‌ها زنده نگه می‌دارد.</p>
-<ol class="steps">
-<li>اپ اصلی Psiphon را قبل از قطعی نصب و یک بار باز کنید.</li>
-<li>برو به <b>تنظیمات (Options) → Upstream Proxy</b>.</li>
-<li>یک <b>IP و Port</b> پراکسی بالادستی وارد کن: مثلاً یک پراکسی عمومی کُند از کانال‌هایی که هر چند روز پروکسی می‌گذارند — یا پراکسی لوکال <code>127.0.0.1</code> با پورت HTTP/SOCKS اپ دیگری (مثل Xray/SaeidPG) که در همان لحظه وصل است.</li>
-<li>دکمهٔ اتصال Psiphon را بزن. سایفون اول از همان پراکسی به سرورهای خودش می‌رسد (handshake اولیه) و بعد تونل خودش را با سرورهای سایفون ادامه می‌دهد. با این روش در قطعی قبلی تا <b>۱۲–۱۳ ساعت پیوسته</b> وصل ماندم.</li>
-<li>اگر پروکسی از کار افتاد، پروکسی دیگری بگذار و دوباره وصل کن.</li>
-</ol>
-<table>
-<thead><tr><th></th><th>Upstream Proxy (اپ Psiphon)</th><th>Chain through Psiphon (داخل SaeidPG)</th></tr></thead>
-<tbody>
-<tr><td>جهت</td><td>اول پروکسی شما، بعد سایفون</td><td>اول سایفون داخلی برنامه، بعد کانفیگ انتخابی شما</td></tr>
-<tr><td>کجا</td><td>تنظیمات اپ مستقل Psiphon</td><td>منوی کانفیگ → «Chain through Psiphon»؛ در Aether: بخش سایفون (نحوه اتصال) و «دست‌دهی از طریق سایفون»</td></tr>
-<tr><td>کِی</td><td>سایفون مستقیم به‌زور وصل می‌شود ولی یک پروکسی کُند دارید</td><td>کانفیگ خودتان بسته است ولی سایفون (یا CDN آن) وصل می‌شود</td></tr>
-</tbody>
-</table>
-</div>
-</details>
-
-<details class="tool">
-<summary><span class="ico">S</span><span class="t"><b>خودِ SaeidPG در سه قدم</b><span>رادار → انتخاب شاخه → اتصال دستی · CDN Fronting · پریست‌های WARP</span></span><span class="arw">›</span></summary>
-<div class="tbody">
-<ol class="steps">
-<li><b>Diagnostics → رادار شبکه → اسکن:</b> جدول بخش ۱ همین صفحه را بخوان (TCP 443 / UDP DNS+STUN / IPv6).</li>
-<li>بر اساس شاخه: اگر کانفیگ سازگار در لیست دارید، «نمایش سرورهای پیشنهادی» را بزنید و یکی را انتخاب کنید؛ بعد در صفحهٔ اصلی <b>دکمهٔ اتصال را خودتان</b> بزنید. اگر سازگاری پیدا نشد، فصل «نردبان» را در «بستهٔ بقای آفلاین» ببینید.</li>
-<li><b>CDN Fronting:</b> وقتی UDP محدود/مسدود است: روی کانفیگ عادی <b>Cloudflare dialMode (Decoy222 / oob.0)</b> را روشن کنید (دامنه‌های مجاز: <code>chatgpt.com</code> و بقیهٔ لیست بخش ۲)، یا در Aether سایفون را <b>«فقط از طریق CDN»</b> بگذارید و CDN fronting IPs/SNI را از پریست‌ها بدهید.</li>
-<li><b>سه پریست WARP:</b> Aether → «پریست‌های آمادهٔ WARP ▾» → MASQUE h3 (ECH, IPv4) روی <code>162.159.199.1:443</code> یا نسخهٔ دوم <code>162.159.199.2:443</code>، یا WireGuard با Scan mode = Ironclad و IPv4/IPv6 (بخش ۳).</li>
-<li><b>بستهٔ بقای آفلاین:</b> Diagnostics → «بستهٔ بقای آفلاین» — نردبان، ۱۱ دامنهٔ SNI، پورت‌های آزمایشی، سه پریست WARP، تونل‌های DNS و دو آدرس Unbar (مخصوص اپ Unbar، نه SaeidPG/Xray) همه بدون اینترنت.</li>
-</ol>
-</div>
-</details>
-
-<h2><span class="n">۵</span>کیف نجات ۱۵ دقیقه‌ای — همین امروز ذخیره کن</h2>
-<div class="card">
-<ul class="list check">
-<li><span class="box"></span><b>SaeidPG 2.4.9-Spg15</b> نصب و نگه‌داشتن فایل APK نسخهٔ قبلی (Spg14) برای فالبک</li>
-<li><span class="box"></span><b>Unbar 1.1.2</b> اندروید + <b>1.1.1</b> ویندوز (فایل نصب روی گوشی و لپ‌تاپ)</li>
-<li><span class="box"></span><b>WhiteDNS:</b> متن دو کانفیگ <code>soar://</code> و <code>cottendns://</code> (پست 2444) + اسکرین‌شات لیست ریزالورها (پست 2441) در یادداشت/گالری</li>
-<li><span class="box"></span><b>Thefeed:</b> نصب + یک بار اجرای «اسکن بانک ریزالور» و ذخیرهٔ کانفیگ پیش‌فرض + افزودن کانال‌های مهم در Mirror</li>
-<li><span class="box"></span><b>MasterDnsVPN</b> + <b>GooseRelayVPN v1.1.0</b> + <b>SlipNet</b> (اپ‌های پشتیبان تونل DNS)</li>
-<li><span class="box"></span><b>اپ اصلی Psiphon</b> (برای ترفند Upstream Proxy) و یک بار تمرین آن</li>
-<li><span class="box"></span>دو سند آفلاین: <b>About → راهنمای کامل SaeidPG (آفلاین)</b> و <b>About → نکات کلیدی و اضطراری</b> — همین صفحه بدون اینترنت باز می‌شود</li>
-<li><span class="box"></span>یک <b>بکاپ تازه</b> از تنظیمات SaeidPG (منو → پشتیبان‌گیری / بازیابی)</li>
-<li><span class="box"></span>لیست کوتاه دامنه‌های مجاز و ریزالورهای سالم روی اپراتور خودت را در یادداشت گوشی نگه دار</li>
-</ul>
-<div class="callout"><b>قاعدهٔ طلایی روز قطعی:</b> اول رادار (یا اگر اینترنت نیست، از جدول بخش ۱ حدس بزن) → مناسب‌ترین تونل → اتصال دستی → اگر جواب نداد، مورد بعدی. هیچ‌کدام از این ابزارها جای کارهای بانکی/حساس روی شبکهٔ ناشناس را نمی‌گیرد.</div>
-</div>
-
-<div class="foot">SaeidPG 2.4.9-Spg15 • نکات کلیدی و اضطراری • ۱۰۰٪ آفلاین • بدون هیچ لینک اشتراک خصوصی یا دادهٔ کاربری</div>
+<div class="foot">SaeidPG 2.4.9-Spg16 · ابزارهای نجات (Rescue Tools) · بستهٔ رمزدار AES-256-GCM · بدون لینک خصوصی یا دادهٔ کاربری</div>
 </main>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<script id="baseline" type="application/json">
+{
+  "schema": 1,
+  "bundleVersion": 1,
+  "updatedAt": "2027-01-01",
+  "title": "SaeidPG Survival Bundle (offline baseline)",
+  "guideVersion": "2.4.9-Spg16",
+  "rescueData": {
+    "sections": [
+      {
+        "id": "cdn-ips",
+        "title": "آی‌پی‌های تمیز CDN (Cloudflare)",
+        "note": "داده‌های زندهٔ 2027-01-01 — در dialMode (Decoy222) و CDN fronting IPs در Aether استفاده می‌شوند.",
+        "guideAnchor": "h-cdn-ips",
+        "items": [
+          {
+            "label": "Cloudflare · dialMode Decoy222 (پیش‌فرض)",
+            "value": "188.114.99.0",
+            "kind": "clean_ip",
+            "note": "اولین گزینهٔ CDN fronting؛ امروز با chatgpt.com روی ۴۴۳ جواب داده است."
+          },
+          {
+            "label": "Cloudflare CDN · گزینهٔ دوم",
+            "value": "104.16.0.1",
+            "kind": "clean_ip",
+            "note": "اگر ۱۸۸ بسته شد امتحانش کن."
+          },
+          {
+            "label": "Cloudflare CDN · گزینهٔ سوم",
+            "value": "162.159.0.1",
+            "kind": "clean_ip",
+            "note": "برای چرخش بین چند لبهٔ CDN."
+          }
+        ],
+        "history": [
+          {
+            "label": "Aether MASQUE gateway قبلی",
+            "value": "162.159.198.2:443",
+            "kind": "url",
+            "note": "از endpointهای آمادهٔ قبلی Aether",
+            "lastSeenAt": "2026-12-31"
+          },
+          {
+            "label": "Aether MASQUE gateway قبلی",
+            "value": "162.159.198.1:443",
+            "kind": "url",
+            "note": "پایهٔ پریست‌های آزمایشی Spg14",
+            "lastSeenAt": "2026-12-31"
+          },
+          {
+            "label": "WARP WireGuard peer قبلی",
+            "value": "162.159.192.1:2408",
+            "kind": "url",
+            "note": "از endpointهای آمادهٔ قبلی Aether",
+            "lastSeenAt": "2026-12-31"
+          }
+        ]
+      },
+      {
+        "id": "sni",
+        "title": "دامنه‌های SNI / Decoy (۱۱ دامنه)",
+        "note": "برای MASQUE SNI، Decoy222 و CDN fronting. دامنه‌ای انتخاب کن که روی اپراتور تو باز باشد.",
+        "guideAnchor": "h-sni",
+        "items": [
+          {
+            "label": "SNI #1",
+            "value": "chatgpt.com",
+            "kind": "sni"
+          },
+          {
+            "label": "SNI #2",
+            "value": "www.chatgpt.com",
+            "kind": "sni"
+          },
+          {
+            "label": "SNI #3",
+            "value": "chat.openai.com",
+            "kind": "sni"
+          },
+          {
+            "label": "SNI #4",
+            "value": "www.chess.com",
+            "kind": "sni"
+          },
+          {
+            "label": "SNI #5",
+            "value": "speedtest.net",
+            "kind": "sni"
+          },
+          {
+            "label": "SNI #6",
+            "value": "github.com",
+            "kind": "sni"
+          },
+          {
+            "label": "SNI #7",
+            "value": "grok.com",
+            "kind": "sni"
+          },
+          {
+            "label": "SNI #8",
+            "value": "speed.cloudflare.com",
+            "kind": "sni"
+          },
+          {
+            "label": "SNI #9",
+            "value": "ws.chatgpt.com",
+            "kind": "sni"
+          },
+          {
+            "label": "SNI #10",
+            "value": "tcr9i.chat.openai.com",
+            "kind": "sni"
+          },
+          {
+            "label": "SNI #11",
+            "value": "npmjs.com",
+            "kind": "sni"
+          }
+        ],
+        "history": [
+          {
+            "label": "SNI قبلی (Reality)",
+            "value": "www.apple.com",
+            "lastSeenAt": "2026-12-31"
+          },
+          {
+            "label": "SNI قبلی (Reality)",
+            "value": "www.cloudflare.com",
+            "lastSeenAt": "2026-12-31"
+          },
+          {
+            "label": "SNI قبلی (Reality)",
+            "value": "deepl.com",
+            "lastSeenAt": "2026-12-31"
+          },
+          {
+            "label": "SNI قبلی (Reality)",
+            "value": "www.samsung.com",
+            "lastSeenAt": "2026-12-31"
+          }
+        ]
+      },
+      {
+        "id": "resolvers",
+        "title": "ریزالورهای DNS و DoH",
+        "note": "برای گزینهٔ DNS داخل Aether و اپ‌های تونل DNS. اگر اولی جواب نداد بعدی را امتحان کن.",
+        "guideAnchor": "h-dns-resolvers",
+        "items": [
+          {
+            "label": "Cloudflare DNS #1",
+            "value": "1.1.1.1",
+            "kind": "resolver"
+          },
+          {
+            "label": "Cloudflare DNS #2",
+            "value": "1.0.0.1",
+            "kind": "resolver"
+          },
+          {
+            "label": "Google DNS #1",
+            "value": "8.8.8.8",
+            "kind": "resolver"
+          },
+          {
+            "label": "Google DNS #2",
+            "value": "8.8.4.4",
+            "kind": "resolver"
+          },
+          {
+            "label": "Quad9 DNS #1",
+            "value": "9.9.9.9",
+            "kind": "resolver"
+          },
+          {
+            "label": "Quad9 DNS #2",
+            "value": "149.112.112.112",
+            "kind": "resolver"
+          },
+          {
+            "label": "AdGuard DNS #1",
+            "value": "94.140.14.14",
+            "kind": "resolver"
+          },
+          {
+            "label": "AdGuard DNS #2",
+            "value": "94.140.15.15",
+            "kind": "resolver"
+          },
+          {
+            "label": "OpenDNS #1",
+            "value": "208.67.222.222",
+            "kind": "resolver"
+          },
+          {
+            "label": "OpenDNS #2",
+            "value": "208.67.220.220",
+            "kind": "resolver"
+          },
+          {
+            "label": "Cloudflare DoH",
+            "value": "https://cloudflare-dns.com/dns-query",
+            "kind": "resolver"
+          },
+          {
+            "label": "Google DoH",
+            "value": "https://dns.google/dns-query",
+            "kind": "resolver"
+          },
+          {
+            "label": "Cloudflare DoH (IP)",
+            "value": "https://1.1.1.1/dns-query",
+            "kind": "resolver"
+          }
+        ],
+        "history": [
+          {
+            "label": "ریزالور داخلی قبلی (شکن)",
+            "value": "178.22.122.100",
+            "kind": "resolver",
+            "lastSeenAt": "2026-12-30"
+          },
+          {
+            "label": "ریزالور داخلی قبلی (شکن)",
+            "value": "185.51.200.2",
+            "kind": "resolver",
+            "lastSeenAt": "2026-12-30"
+          },
+          {
+            "label": "ریزالور داخلی قبلی (403)",
+            "value": "10.202.10.202",
+            "kind": "resolver",
+            "lastSeenAt": "2026-12-30"
+          }
+        ]
+      },
+      {
+        "id": "psiphon",
+        "title": "پراکسی بالادستی سایفون (Upstream Proxy)",
+        "note": "در اپ مستقل Psiphon → تنظیمات → Upstream Proxy یک IP:Port وارد کن تا handshake اولیه رد شود؛ بعد Psiphon خودش تونل را ساعت‌ها زنده نگه می‌دارد.",
+        "warn": "هشدار صادقانه: پراکسی‌های عمومی کامیونیتی کند، ناپایدار و متغیرند (ممکن است یک ساعت کار کنند و بعد بمیرند). امروز 2027-01-01 پروکسی عمومی تأییدشده‌ای ثبت نشده؛ از کانال‌های پروکسی هر چند روز یکی سالم بردار و در یادداشت ذخیره کن. هیچ‌وقت کار banking/حساس را روی آن انجام نده.",
+        "guideAnchor": "h-psiphon-proxies",
+        "items": [
+          {
+            "label": "پراکسی لوکال SaeidPG/Xray (وقتی وصل است) · IP:Port",
+            "value": "127.0.0.1:10808",
+            "kind": "psiphon_proxy",
+            "note": "پورت پیش‌فرض SOCKS/HTTP در SaeidPG؛ اگر در تنظیمات عوض کردی همان را بگذار."
+          },
+          {
+            "label": "پراکسی لوکال · فقط IP",
+            "value": "127.0.0.1",
+            "kind": "psiphon_proxy",
+            "note": "در اپ Psiphon، IP و Port جدا وارد می‌شوند."
+          }
+        ]
+      },
+      {
+        "id": "unbar",
+        "title": "اشتراک‌های Unbar (فقط اپ Unbar، نه Xray)",
+        "note": "این دو لینک را فقط داخل خود اپ Unbar وارد کن؛ Xray و SaeidPG این قالب JSON اختصاصی Unbar را نمی‌شناسند.",
+        "warn": "مهم: خروجی این لینک‌ها JSON اختصاصی Unbar است (zone / pubkey / resolverMode) — در SaeidPG / Xray اجرا نمی‌شود. نسخهٔ 1.1.1 اندروید دکمهٔ «بررسی به‌روزرسانی» کرش می‌کند؛ 1.1.2 را دستی نصب کن.",
+        "guideAnchor": "h-unbar",
+        "items": [
+          {
+            "label": "Unbar subscription #1",
+            "value": "https://sub.dnsly.cc/unbar",
+            "kind": "url",
+            "note": "مخصوص اپ Unbar (نه Xray)"
+          },
+          {
+            "label": "Unbar subscription #2",
+            "value": "https://sub.btb.onl/unbar",
+            "kind": "url",
+            "note": "اگر اولی سرور نداد این یکی را امتحان کن."
+          },
+          {
+            "label": "Unbar 1.1.2 Android · 1.1.1 Windows",
+            "value": "https://github.com/viahamed/unbar/releases/tag/v1.1.2",
+            "kind": "url",
+            "note": "هستهٔ Soar v0.2.7"
+          }
+        ],
+        "history": [
+          {
+            "label": "Unbar Setup ویندوز (نصب دستی)",
+            "value": "https://github.com/viahamed/unbar-windows/releases/download/v1.1.1/Unbar-Setup-1.1.1.exe",
+            "kind": "url",
+            "note": "نسخهٔ ویندوز 1.1.1",
+            "lastSeenAt": "2027-01-01"
+          }
+        ]
+      },
+      {
+        "id": "warp",
+        "title": "پریست‌های آمادهٔ WARP (پست ۲۹۴ کانال Patt)",
+        "note": "در ویرایشگر Aether زیر «کلید تازهٔ WARP» → «پریست‌های آمادهٔ WARP ▾». «اعمال» فقط انتخاب می‌کند تا در ویرایشگر Aether یک‌لمسی پر شود؛ هیچ اتصال خودکاری رخ نمی‌دهد.",
+        "guideAnchor": "h-warp294",
+        "items": [
+          {
+            "label": "WARP MASQUE h3 (ECH, IPv4)",
+            "value": "162.159.199.1:443",
+            "kind": "warp_masque_h3_1",
+            "note": "MASQUE · HTTP/3 · SNI chatgpt.com · ECH روشن · Balanced · Obfuscation Automatic · IPv4"
+          },
+          {
+            "label": "WARP MASQUE h3 #2 (ECH, IPv4)",
+            "value": "162.159.199.2:443",
+            "kind": "warp_masque_h3_2",
+            "note": "همان روی درگاه دوم"
+          },
+          {
+            "label": "WARP WireGuard (Ironclad)",
+            "value": "IPv4 / IPv6",
+            "kind": "warp_wireguard",
+            "note": "WireGuard · Scan mode = Ironclad · Obfuscation Automatic؛ IPv4 یا IPv6 را خودت انتخاب کن."
+          }
+        ]
+      },
+      {
+        "id": "thefeed",
+        "title": "Thefeed — کانفیگ و Mirror",
+        "note": "تنظیمات ← کانفیگ‌ها ← کانفیگ پیش‌فرض + اسکن بانک ریزالور؛ Mirror برای خواندن کانال‌های تلگرام روی DNS.",
+        "guideAnchor": "h-thefeed",
+        "items": [
+          {
+            "label": "Thefeed repository",
+            "value": "https://github.com/sartoopjj/thefeed",
+            "kind": "url"
+          },
+          {
+            "label": "Thefeed config channel",
+            "value": "https://t.me/thefeedconfig",
+            "kind": "url",
+            "note": "کانفیگ‌ها و آینه‌های تازه"
+          }
+        ]
+      },
+      {
+        "id": "dns-tunnels",
+        "title": "ابزارهای تونل DNS و لینک انتشار",
+        "note": "این‌ها اپ‌های جدا از SaeidPG‌اند برای روز قطعی کامل بین‌الملل. قبل از قطعی نصب و یک بار تمرین کن. اپ رسمی Psiphon را از کانال/سایت خودش نصب کن.",
+        "guideAnchor": "h-dns-tunnels",
+        "items": [
+          {
+            "label": "WhiteDNS channel",
+            "value": "https://t.me/whitedns",
+            "kind": "url",
+            "note": "پست 2444 دو کانفیگ عمومی soar:// و cottendns:// · پست 2441 لیست ریزالورها"
+          },
+          {
+            "label": "WhiteDNS Android repository",
+            "value": "https://github.com/WhiteDNS/WhiteDNS-Android",
+            "kind": "url"
+          },
+          {
+            "label": "MasterDnsVPN",
+            "value": "https://github.com/masterking32/MasterDnsVPN",
+            "kind": "url"
+          },
+          {
+            "label": "GooseRelayVPN v1.1.0 (Android)",
+            "value": "https://github.com/Hidden-Node/GooseRelayVPN-AndroidClient",
+            "kind": "url",
+            "note": "هستهٔ v1.7.1 — تونل DNS پایدار برای قطعی بین‌الملل"
+          },
+          {
+            "label": "SlipNet v2.5.6",
+            "value": "https://github.com/anonvector/SlipNet/releases/tag/v2.5.6",
+            "kind": "url",
+            "note": "اتصال پشتیبان تونل DNS · کانال رسمی @SlipNet_app"
+          }
+        ],
+        "history": [
+          {
+            "label": "WhiteDNS Desktop repository",
+            "value": "https://github.com/WhiteDNS/WhiteDNS-Desktop",
+            "kind": "url",
+            "lastSeenAt": "2027-01-01"
+          },
+          {
+            "label": "SlipNet repository",
+            "value": "https://github.com/anonvector/SlipNet",
+            "kind": "url",
+            "lastSeenAt": "2027-01-01"
+          }
+        ]
+      }
+    ]
+  }
+}
+</script>
+
+<script>
+(function () {
+  var PERSIAN = ['۱', '۲', '۳', '۴', '۵', '۶', '۷', '۸', '۹', '۱۰', '۱۱', '۱۲', '۱۳', '۱۴', '۱۵'];
+  var APPLY_KINDS = { clean_ip: 1, sni: 1, warp_masque_h3_1: 1, warp_masque_h3_2: 1, warp_wireguard: 1 };
+  var GUIDE_GUIDE = 'guide-saeidpg-android.html#sec-1';
+
+  function byId(id) { return document.getElementById(id); }
+  function el(tag, cls, text) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text !== undefined && text !== null) n.textContent = String(text);
+    return n;
+  }
+
+  var toastTimer = null;
+  function toast(msg) {
+    var t = byId('toast');
+    if (!t) return;
+    t.textContent = String(msg || '');
+    t.className = 'show';
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { t.className = ''; }, 1900);
+  }
+
+  function flash(btn, ok) {
+    if (!btn) return;
+    if (!btn.getAttribute('data-label')) {
+      btn.setAttribute('data-label', btn.textContent);
+      btn.setAttribute('data-cls', btn.className);
+    }
+    btn.textContent = ok ? '✓ شد' : '✕ نشد';
+    btn.className = btn.getAttribute('data-cls') + (ok ? ' ok' : ' err');
+    setTimeout(function () {
+      btn.textContent = btn.getAttribute('data-label');
+      btn.className = btn.getAttribute('data-cls');
+    }, 1300);
+  }
+
+  function bridgeCopy(text) {
+    try {
+      if (window.SpgBridge && typeof window.SpgBridge.copy === 'function') {
+        return !!window.SpgBridge.copy(String(text));
+      }
+    } catch (e) { /* no bridge (desktop preview) */ }
+    return false;
+  }
+
+  function legacyCopy(text) {
+    try {
+      var ta = document.createElement('textarea');
+      ta.value = String(text);
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.top = '0';
+      ta.style.left = '0';
+      ta.style.opacity = '0';
+      document.body.appendChild(ta);
+      ta.focus();
+      ta.select();
+      var ok = false;
+      try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+      document.body.removeChild(ta);
+      return ok;
+    } catch (e) { return false; }
+  }
+
+  function copyText(text, btn) {
+    var ok = bridgeCopy(text);
+    if (!ok && navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      try {
+        var p = navigator.clipboard.writeText(String(text));
+        if (p && typeof p.catch === 'function') p.catch(function () {});
+        ok = true;
+      } catch (e) { ok = false; }
+    }
+    if (!ok) ok = legacyCopy(text);
+    flash(btn, ok);
+    toast(ok ? 'کپی شد ✓' : 'کپی نشد — متن را دستی انتخاب کن');
+  }
+
+  function applyItem(kind, value, btn) {
+    var res = '';
+    try {
+      if (window.SpgBridge && typeof window.SpgBridge.apply === 'function') {
+        res = String(window.SpgBridge.apply(String(kind), String(value)) || '');
+      }
+    } catch (e) { res = ''; }
+    if (!res) { toast('اعمال در این محیط ممکن نیست'); flash(btn, false); return; }
+    var ok = res.indexOf('OK:') === 0;
+    var msg = res.replace(/^(OK|ERR):/, '');
+    flash(btn, ok);
+    toast(msg || (ok ? 'اعمال شد ✓' : 'اعمال نشد'));
+  }
+
+  function openSettings() {
+    try {
+      if (window.SpgBridge && typeof window.SpgBridge.openSettings === 'function') {
+        window.SpgBridge.openSettings();
+        return;
+      }
+    } catch (e) { /* ignore */ }
+    toast('در نسخهٔ اندروید SaeidPG باز می‌شود');
+  }
+
+  function openGuide(anchor) {
+    var a = String(anchor || 'sec-1');
+    try {
+      if (window.SpgBridge && typeof window.SpgBridge.openGuide === 'function') {
+        window.SpgBridge.openGuide(a);
+        return;
+      }
+    } catch (e) { /* ignore */ }
+    toast('راهنمای کامل در نسخهٔ اندروید باز می‌شود');
+  }
+
+  function renderSections(data) {
+    var wrap = byId('sections');
+    if (!wrap) return;
+    while (wrap.firstChild) wrap.removeChild(wrap.firstChild);
+    var sections = (data && data.sections) || [];
+    sections.forEach(function (sec, index) {
+      var section = el('section', 'sec');
+      section.id = 'sec-' + (sec.id || index);
+      var head = el('div', 'sec-h');
+      var h2 = el('h2');
+      h2.appendChild(el('span', 'n', PERSIAN[index] || String(index + 1)));
+      h2.appendChild(el('span', 'st', sec.title || ''));
+      head.appendChild(h2);
+      if (sec.guideAnchor) {
+        var a = el('a', 'learn', 'آموزش کامل ←');
+        a.href = 'guide-saeidpg-android.html#' + sec.guideAnchor;
+        a.setAttribute('data-anchor', sec.guideAnchor);
+        a.addEventListener('click', function (ev) {
+          ev.preventDefault();
+          openGuide(sec.guideAnchor);
+        });
+        head.appendChild(a);
+      }
+      section.appendChild(head);
+      if (sec.note) section.appendChild(el('p', 'note', sec.note));
+      if (sec.warn) {
+        var w = el('div', 'warnbox');
+        w.appendChild(el('b', '', 'مهم: '));
+        w.appendChild(document.createTextNode(String(sec.warn)));
+        section.appendChild(w);
+      }
+      var items = el('div', 'items');
+      (sec.items || []).forEach(function (item) {
+        var row = el('div', 'item');
+        var iv = el('div', 'iv');
+        iv.appendChild(el('div', 'ilabel', item.label || ''));
+        if (item.value) {
+          var code = el('code', 'ival', item.value);
+          code.setAttribute('dir', 'ltr');
+          iv.appendChild(code);
+        }
+        if (item.note) iv.appendChild(el('div', 'inote', item.note));
+        row.appendChild(iv);
+        var acts = el('div', 'acts');
+        if (item.value) {
+          var cp = el('button', 'cp', '📋 کپی');
+          cp.type = 'button';
+          cp.addEventListener('click', function () { copyText(item.value, cp); });
+          acts.appendChild(cp);
+        }
+        if (item.kind && APPLY_KINDS[item.kind]) {
+          var ap = el('button', 'ap', 'اعمال');
+          ap.type = 'button';
+          ap.setAttribute('data-kind', 'apply');
+          ap.addEventListener('click', function () { applyItem(item.kind, item.value || '', ap); });
+          acts.appendChild(ap);
+        }
+        if (acts.childNodes.length) row.appendChild(acts);
+        items.appendChild(row);
+      });
+      section.appendChild(items);
+      var hist = sec.history || [];
+      if (hist.length) {
+        var det = el('details', 'hist');
+        det.appendChild(el('summary', '', 'تاریخچه قبلی‌ها (' + hist.length + ')'));
+        var hwrap = el('div', 'hitems');
+        hist.forEach(function (hitem) {
+          var row = el('div', 'item hitem');
+          var iv = el('div', 'iv');
+          iv.appendChild(el('div', 'ilabel', hitem.label || ''));
+          if (hitem.value) {
+            var code = el('code', 'ival', hitem.value);
+            code.setAttribute('dir', 'ltr');
+            iv.appendChild(code);
+          }
+          if (hitem.note) iv.appendChild(el('div', 'inote', hitem.note));
+          if (hitem.lastSeenAt) iv.appendChild(el('div', 'hwhen', 'آخرین مشاهده: ' + hitem.lastSeenAt));
+          row.appendChild(iv);
+          if (hitem.value) {
+            var acts = el('div', 'acts');
+            var cp = el('button', 'cp', '📋 کپی');
+            cp.type = 'button';
+            cp.addEventListener('click', function () { copyText(hitem.value, cp); });
+            acts.appendChild(cp);
+            row.appendChild(acts);
+          }
+          hwrap.appendChild(row);
+        });
+        det.appendChild(hwrap);
+        section.appendChild(det);
+      }
+      wrap.appendChild(section);
+    });
+  }
+
+  function renderStatus(status) {
+    var badge = byId('fresh');
+    if (!badge) return;
+    var st = status || {};
+    var label = st.sourceLabel || st.source || 'آفلاین داخلی';
+    var parts = ['منبع: ' + label];
+    if (st.updatedAt) parts.push('آخرین بروزرسانی: ' + st.updatedAt);
+    if (st.bundleVersion) parts.push('نسخهٔ ' + st.bundleVersion);
+    badge.textContent = parts.join(' · ');
+    badge.className = 'fresh ' + (st.warn ? 'warn' : 'ok');
+    var msg = byId('msg');
+    if (msg) msg.textContent = st.message || '';
+  }
+
+  /* Called by the Android WebView (OfflineGuideActivity) — purely local data, never fetched by the page. */
+  window.SpgApplyBundle = function (bundleJson) {
+    try {
+      var b = typeof bundleJson === 'string' ? JSON.parse(bundleJson) : bundleJson;
+      if (b && b.rescueData) renderSections(b.rescueData);
+    } catch (e) { /* keep the bundled baseline */ }
+  };
+  window.SpgSetStatus = function (statusJson) {
+    try {
+      var s = typeof statusJson === 'string' ? JSON.parse(statusJson) : statusJson;
+      renderStatus(s);
+    } catch (e) { /* keep the default badge */ }
+  };
+  window.SpgCopy = copyText;
+
+  function boot() {
+    var raw = byId('baseline') ? byId('baseline').textContent : '';
+    try {
+      var base = JSON.parse(raw);
+      if (base && base.rescueData) {
+        renderSections(base.rescueData);
+        renderStatus({
+          source: 'offline',
+          sourceLabel: 'آفلاین داخلی',
+          updatedAt: base.updatedAt || '2027-01-01',
+          bundleVersion: base.bundleVersion || 1,
+          warn: true
+        });
+      }
+    } catch (e) { /* nothing else to do */ }
+    var g = byId('btnGuide');
+    if (g) g.addEventListener('click', function () { openGuide('sec-1'); });
+    var s = byId('btnSettings');
+    if (s) s.addEventListener('click', openSettings);
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', boot);
+  } else {
+    boot();
+  }
+})();
+</script>
 </body>
 </html>

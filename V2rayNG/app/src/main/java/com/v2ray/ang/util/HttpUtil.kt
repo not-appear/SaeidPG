@@ -137,6 +137,45 @@ object HttpUtil {
     }
 
     /**
+     * SaeidPG 2.4.9-Spg16: retrieves a URL as raw bytes (for the encrypted survival bundle). Uses the same client and
+     * proxy rules as [getUrlContent]: a direct fetch when [httpPort] is 0, otherwise the local tunnel proxy. The
+     * response is capped at 8 MiB so a hostile mirror cannot exhaust memory.
+     */
+    fun getUrlBytes(
+        url: String,
+        timeout: Int,
+        httpPort: Int = 0,
+        proxyUsername: String? = null,
+        proxyPassword: String? = null,
+    ): ByteArray? {
+        val httpUrl = url.toHttpUrlOrNull() ?: return null
+        val client = buildOkHttpClient(timeout, httpPort, proxyUsername, proxyPassword, followRedirects = true)
+        val requestBuilder = Request.Builder()
+            .url(httpUrl)
+            .get()
+            .header("Connection", "close")
+        if (httpPort != 0 && !proxyUsername.isNullOrBlank() && !proxyPassword.isNullOrBlank()) {
+            requestBuilder.header("Proxy-Authorization", Credentials.basic(proxyUsername, proxyPassword))
+        }
+        try {
+            client.newCall(requestBuilder.build()).execute().use { response ->
+                if (!response.isSuccessful) {
+                    LogUtil.w(AppConfig.TAG, "Failed to get URL bytes, code=${response.code}")
+                    return null
+                }
+                val bytes = response.body?.bytes() ?: return null
+                if (bytes.size > MAX_SURVIVAL_BLOB_BYTES) return null
+                return bytes
+            }
+        } catch (e: Exception) {
+            LogUtil.e(AppConfig.TAG, "Failed to get URL bytes", e)
+        }
+        return null
+    }
+
+    private const val MAX_SURVIVAL_BLOB_BYTES = 8 * 1024 * 1024
+
+    /**
      * Retrieves the content of a URL as a string with a custom User-Agent header.
      *
      * @param url The URL to fetch content from.
